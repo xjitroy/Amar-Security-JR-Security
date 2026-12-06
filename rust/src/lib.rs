@@ -5,3 +5,5 @@ pub mod audit;
 mod android;
 
 pub mod classification;
+
+pub mod appops;
