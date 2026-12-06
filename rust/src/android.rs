@@ -29,3 +29,9 @@ pub extern "system" fn Java_in_amar_security_NativeCore_classify(
     });
     env.new_string(label(result)).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_readAppOps(mut env: JNIEnv, _obj: JObject, raw: JString) -> jstring {
+    let value: String = match env.get_string(&raw) { Ok(v)=>v.into(), Err(_)=>return std::ptr::null_mut() };
+    crate::appops::describe(&value).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
