@@ -62,3 +62,14 @@ pub extern "system" fn Java_in_amar_security_NativeCore_snapshotDiff(mut env: JN
     let new:String=match env.get_string(&new){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::snapshots::diff(&old,&new).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_firewallCheck(
+    _env: JNIEnv, _obj: JObject, system: jboolean, protected: jboolean,
+    complete: jboolean, current: jboolean, single: jboolean, identity: jboolean
+)->jboolean {
+    u8::from(crate::firewall::eligible(crate::firewall::Evidence {
+        system:system!=0,protected_role:protected!=0,roles_complete:complete!=0,
+        current_user:current!=0,single_uid:single!=0,identity_matches:identity!=0
+    }))
+}
