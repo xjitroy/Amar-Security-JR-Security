@@ -16,7 +16,8 @@ internal data class RoleEvidence(val protectedPackages: Set<String>, val complet
 /** Conservative read-only evidence. System app review and privileged writes are not enabled here. */
 internal fun readProtectedRoles(context: Context): RoleEvidence {
     val result=mutableSetOf(context.packageName, "moe.shizuku.privileged.api",
-        "com.google.android.gms", "com.android.systemui", "android")
+        "com.google.android.gms", "com.android.systemui", "android",
+        "com.whatsapp", "com.whatsapp.w4b", "org.thoughtcrime.securesms", "com.google.android.apps.messaging")
     var complete=true
     fun read(block: () -> Unit) {
         runCatching(block).onFailure { complete=false }
@@ -40,6 +41,19 @@ internal fun readProtectedRoles(context: Context): RoleEvidence {
     read {
         context.getSystemService(DevicePolicyManager::class.java)?.activeAdmins
             ?.forEach { result.add(it.packageName) }
+    }
+    read {
+        for(key in listOf("enabled_notification_listeners","enabled_accessibility_services")) {
+            Settings.Secure.getString(context.contentResolver,key)?.split(':')
+                ?.filter { it.isNotBlank() }?.forEach { flattened ->
+                    val component=android.content.ComponentName.unflattenFromString(flattened)
+                    if(component==null)complete=false else result.add(component.packageName)
+                }
+        }
+    }
+    read {
+        Settings.Secure.getString(context.contentResolver,"always_on_vpn_app")
+            ?.takeIf { it.isNotBlank() }?.let { result.add(it) }
     }
     return RoleEvidence(result,complete)
 }
