@@ -29,9 +29,13 @@ internal object FirewallState {
 }
 
 @Suppress("DEPRECATION")
-internal fun firewallEligible(context:Context,app:AppEntry):Boolean = runCatching {
+internal fun firewallEligible(context:Context,app:AppEntry):Boolean =
+    firewallEligible(context,app.packageName,app.uid,app.signatureSha256,app.lastUpdated)
+
+@Suppress("DEPRECATION")
+private fun firewallEligible(context:Context,pkg:String,uid:Int,signature:String?,updated:Long):Boolean = runCatching {
     val pm=context.packageManager
-    val info=pm.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
+    val info=pm.getPackageInfo(pkg,PackageManager.GET_SIGNING_CERTIFICATES)
     val a=info.applicationInfo ?: return@runCatching false
     val roles=readProtectedRoles(context)
     val accessibility=context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
@@ -41,12 +45,12 @@ internal fun firewallEligible(context:Context,app:AppEntry):Boolean = runCatchin
     ).map { it.resolveInfo.serviceInfo.packageName }
     NativeCore.firewallEligible(
         a.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)!=0,
-        app.packageName in roles.protectedPackages || app.packageName in activeAccessibility,
+        pkg in roles.protectedPackages || pkg in activeAccessibility || a.uid % 100000 < 10000,
         roles.complete && a.enabled,
         currentUser(a.uid) && Process.myUid()/100000==0,
-        singlePackageUid(pm,a.uid,app.packageName),
-        app.signatureSha256!=null && signingDigest(info)==app.signatureSha256 &&
-            a.uid==app.uid && info.lastUpdateTime==app.lastUpdated
+        singlePackageUid(pm,a.uid,pkg),
+        signature!=null && signingDigest(info)==signature &&
+            a.uid==uid && info.lastUpdateTime==updated
     )
 }.getOrDefault(false)
 
@@ -95,9 +99,7 @@ class LocalFirewallService:VpnService() {
             if(Build.VERSION.SDK_INT>=33) registerReceiver(packageChanges,filter,Context.RECEIVER_NOT_EXPORTED)
             else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(packageChanges,filter)
             registered=true
-            val app=inventory(this).firstOrNull{it.packageName==pkg && it.uid==uid &&
-                it.signatureSha256==signature && it.lastUpdated==updated} ?: error("Identity changed")
-            check(firewallEligible(this,app)){"Target not eligible"}
+            check(firewallEligible(this,pkg,uid,signature,updated)){"Target identity or eligibility changed"}
             check(prepare(this)==null){"VPN consent missing"}
             check(!isAlwaysOn && !isLockdownEnabled){"Always-on/lockdown not supported"}
             // Do not establish with an empty app allowlist: Android would route all apps.
