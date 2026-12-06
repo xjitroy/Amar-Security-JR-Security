@@ -54,3 +54,29 @@ mod tests {
     #[test] fn unknown_never_assumed() { for v in ["No operations.","","Error: denied","RUN_ANY_IN_BACKGROUND: mystery","RUN_ANY_IN_BACKGROUND: allow\nRUN_ANY_IN_BACKGROUND: ignore","No operations.\nRUN_ANY_IN_BACKGROUND: allow"] { assert_eq!(parse(v),None); } }
     #[test] fn bounded() { assert!(parse(&"a".repeat(8193)).is_none()); }
 }
+
+/// Only a single package-level allow/ignore mode, or the reported default
+/// allow/ignore when no operation exists, is eligible for reversible changes.
+/// UID overrides, foreground, denied and unknown modes are not writable here.
+pub fn reversible_mode(raw:&str)->Option<&'static str> {
+    let e=parse(raw)?;
+    if e.uid.is_some() {return None;}
+    match e.package.or(e.default) {
+        Some(Mode::Allow)=>Some("allow"),
+        Some(Mode::Ignore)=>Some("ignore"),
+        _=>None,
+    }
+}
+#[cfg(test)]
+mod reversible_tests {
+    use super::*;
+    #[test] fn actual_modes() {
+        assert_eq!(reversible_mode("RUN_ANY_IN_BACKGROUND: ignore"),Some("ignore"));
+        assert_eq!(reversible_mode("No operations.\nDefault mode: allow"),Some("allow"));
+    }
+    #[test] fn refuses_overrides_and_unknowns() {
+        for raw in ["Uid mode: RUN_ANY_IN_BACKGROUND: ignore\nRUN_ANY_IN_BACKGROUND: allow",
+                    "RUN_ANY_IN_BACKGROUND: foreground","RUN_ANY_IN_BACKGROUND: default","No operations.",
+                    "RUN_ANY_IN_BACKGROUND: deny"] {assert_eq!(reversible_mode(raw),None);}
+    }
+}
