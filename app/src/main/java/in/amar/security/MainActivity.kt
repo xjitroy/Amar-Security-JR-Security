@@ -91,6 +91,12 @@ class MainActivity: ComponentActivity() {
                         Text(a.label,style=MaterialTheme.typography.titleLarge); Text(a.packageName)
                         Text("Version ${a.version} · SDK ${a.targetSdk} · UID ${a.uid}")
                         Text(if(a.system) "System app · review required" else "User app")
+                        Text(a.protectionStatus ?: "Protection evidence unavailable")
+                        Text("UID scope: ${if(a.uniqueUid) "One visible package" else "Shared or unverified"}")
+                        Text("Signing SHA-256: ${a.signatureSha256 ?: "Unavailable"}",style=MaterialTheme.typography.bodySmall)
+                        val dateFormat=remember { java.text.DateFormat.getDateTimeInstance() }
+                        Text("Installed: ${dateFormat.format(java.util.Date(a.firstInstalled))}")
+                        Text("Updated: ${dateFormat.format(java.util.Date(a.lastUpdated))}")
                         Text("Installer: ${a.installer ?: "Unknown"}")
                         Text("Foreground use (OS daily usage buckets): ${formatUsage(usage.foregroundMs?.get(a.packageName))}")
                         val exemption=remember(a.packageName,refresh) { batteryExemption(this@MainActivity,a.packageName) }
