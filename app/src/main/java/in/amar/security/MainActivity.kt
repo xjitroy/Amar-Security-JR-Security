@@ -74,15 +74,31 @@ class MainActivity: ComponentActivity() {
             usage=withContext(Dispatchers.IO) { readUsageEvidence(this@MainActivity) }
         }
         val status=remember(refresh) { connection() }
+        val setupState=remember(refresh) { ShizukuSetup.state(this@MainActivity) }
+        fun setupAction() {
+            val ok=when(ShizukuSetup.state(this@MainActivity)) {
+                ShizukuState.MISSING -> ShizukuSetup.download(this@MainActivity)
+                ShizukuState.STOPPED, ShizukuState.READY -> ShizukuSetup.open(this@MainActivity)
+                ShizukuState.CONSENT -> runCatching { Shizuku.requestPermission(101); true }.getOrDefault(false)
+                ShizukuState.UNKNOWN -> ShizukuSetup.guide(this@MainActivity)
+            }
+            if(!ok) message="Unable to open Shizuku setup"
+        }
         val battery=remember(refresh) { registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
         val level=battery?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1) ?: -1
         val scale=battery?.getIntExtra(BatteryManager.EXTRA_SCALE,-1) ?: -1
         val percent=if(level>=0 && scale>0) "${level*100/scale}%" else "Unavailable"
-        Scaffold(bottomBar={NavigationBar { listOf("Home","Apps","Monitor","Security","Settings").forEach { item ->
+        Scaffold(topBar={
+            Surface {
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=16.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Brand(false)
+                    ShizukuSetupCard(setupState, onAction={setupAction()}, onHelp={if(!ShizukuSetup.guide(this@MainActivity)) message="Setup guide unavailable"})
+                }
+            }
+        }, bottomBar={NavigationBar { listOf("Home","Apps","Monitor","Security","Settings").forEach { item ->
             NavigationBarItem(selected=page==item,onClick={page=item;selected=null;filter="All";query=""},icon={Text(item.take(1))},label={Text(item)})
         } } }) { pad ->
             LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(pad).fillMaxSize()) {
-                item { Brand(false); Text(status,style=MaterialTheme.typography.bodyMedium) }
                 if(message.isNotEmpty()) item { Text(message); TextButton(onClick={message=""}){Text("Dismiss")} }
                 if(selected!=null) {
                     val a=selected!!
@@ -163,7 +179,7 @@ class MainActivity: ComponentActivity() {
                     }
                     "Settings" -> {
                         item { Text("Shizuku authorization",style=MaterialTheme.typography.titleLarge);Text(status)
-                            Button(onClick={runCatching{if(Shizuku.pingBinder() && Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED) Shizuku.requestPermission(101) else message="Start Shizuku first or authorization already granted"}.onFailure{message="Authorization unavailable"}}){Text("Authorize Shizuku")}
+                            Text("Use the Shizuku setup card above to install, start or authorize.")
                             Text("No privileged actions are enabled in this development version.")
                             TextButton(onClick={runCatching{ startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.onFailure{message="Usage Access settings unavailable"}}) {
                                 Text(if(usage.accessGranted) "Usage Access: granted" else "Manage Usage Access")
