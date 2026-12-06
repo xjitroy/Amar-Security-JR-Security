@@ -3,8 +3,11 @@ object NativeCore {
     private val loaded = runCatching { System.loadLibrary("amar_security") }.isSuccess
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
+    private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
     fun findings(debug: Boolean, sdk: Int, permissions: List<String>): String? =
         if (loaded) runCatching { audit(debug, sdk, permissions.joinToString("\n")) }.getOrNull() else null
+    fun protection(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String? =
+        if (loaded) runCatching { classify(system, protectedRole, coreUid, currentUser, singleUid, signingKnown, rolesComplete) }.getOrNull() else null
     fun recommendation(packageName: String): String? =
         if (loaded) runCatching { suggestion(packageName) }.getOrNull() else null
 }
