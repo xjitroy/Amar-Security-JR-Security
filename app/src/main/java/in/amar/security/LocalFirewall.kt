@@ -33,7 +33,7 @@ internal fun firewallEligible(context:Context,app:AppEntry):Boolean =
     firewallEligible(context,app.packageName,app.uid,app.signatureSha256,app.lastUpdated)
 
 @Suppress("DEPRECATION")
-private fun firewallEligible(context:Context,pkg:String,uid:Int,signature:String?,updated:Long):Boolean = runCatching {
+internal fun firewallEligible(context:Context,pkg:String,uid:Int,signature:String?,updated:Long):Boolean = runCatching {
     val pm=context.packageManager
     val info=pm.getPackageInfo(pkg,PackageManager.GET_SIGNING_CERTIFICATES)
     val a=info.applicationInfo ?: return@runCatching false
