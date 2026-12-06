@@ -55,6 +55,14 @@ internal fun readProtectedRoles(context: Context): RoleEvidence {
         Settings.Secure.getString(context.contentResolver,"always_on_vpn_app")
             ?.takeIf { it.isNotBlank() }?.let { result.add(it) }
     }
+    read {
+        // Conservatively protect all installed VPN-service packages, not only the always-on one.
+        context.packageManager.queryIntentServices(Intent("android.net.VpnService"),
+            PackageManager.MATCH_DISABLED_COMPONENTS).forEach { info ->
+            if(info.serviceInfo.permission=="android.permission.BIND_VPN_SERVICE")
+                result.add(info.serviceInfo.packageName)
+        }
+    }
     return RoleEvidence(result,complete)
 }
 
