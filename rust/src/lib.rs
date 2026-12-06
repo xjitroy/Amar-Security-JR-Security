@@ -3,3 +3,5 @@ pub mod policy;
 pub mod audit;
 #[cfg(target_os = "android")]
 mod android;
+
+pub mod classification;
