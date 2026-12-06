@@ -191,6 +191,7 @@ class MainActivity: ComponentActivity() {
                         item { Tile("Intelligent Power Saver","Review policy suggestions; no automatic writes"){page="Power Saver"} }
                         item { Text("Battery: $percent · Installed packages: ${list?.size ?: "Loading"}"); Text("Device-reported battery level; no estimated savings.") }
                         item { Tile("Security Center","Local static indicators"){page="Security"} }
+                        item { Tile("Time Machine","Private configuration snapshot and diff"){page="Time Machine"} }
                         item { Tile("Network & power","Battery data; network engine not implemented"){page="Monitor"} }
                     }
                     "Apps","Background Activity","Notifications","Power Saver" -> {
@@ -292,6 +293,7 @@ class MainActivity: ComponentActivity() {
                         if(findings.isEmpty()) item { Text("No reported indicators; this is not a clean-device guarantee.") }
                         if(list?.any{it.findings==null}!=false) item { Text("Coverage incomplete: native audit unavailable for some or all apps.") }
                     }
+                    "Time Machine" -> { item { SnapshotPanel() } }
                     "Settings" -> {
                         item { Text("Shizuku authorization",style=MaterialTheme.typography.titleLarge);Text(status)
                             Text("Use the Shizuku setup card above to install, start or authorize.")
