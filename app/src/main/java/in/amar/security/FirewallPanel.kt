@@ -1,0 +1,82 @@
+package `in`.amar.security
+
+import android.app.Activity
+import android.content.Intent
+import android.net.VpnService
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun FirewallStatusPanel() {
+    val context=LocalContext.current
+    val state by FirewallState.state.collectAsState()
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text("Local firewall: "+state.phase,style=MaterialTheme.typography.bodyMedium)
+        state.target?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+        if(state.target!=null || state.phase=="Starting") {
+            OutlinedButton(onClick={
+                context.stopService(Intent(context,LocalFirewallService::class.java))
+                FirewallState.update("Stopped")
+            }){Text("Stop firewall")}
+        }
+    }
+}
+
+@Composable
+internal fun FirewallPanel(app:AppEntry) {
+    val context=LocalContext.current
+    val state by FirewallState.state.collectAsState()
+    var eligible by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    LaunchedEffect(app.packageName,app.lastUpdated) {
+        eligible=withContext(Dispatchers.IO){firewallEligible(context,app)}
+        checked=true
+    }
+    fun start() {
+        if(FirewallState.state.value.target!=null || FirewallState.state.value.phase=="Starting"){
+            message="Stop the active firewall first";return
+        }
+        runCatching {
+            FirewallState.update("Starting")
+            LocalFirewallService.start(context,app)
+        }.onFailure {
+            FirewallState.update("Not started")
+            message="Android refused firewall startup"
+        }
+    }
+    val consent=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){ result ->
+        pending=false
+        if(result.resultCode==Activity.RESULT_OK) start() else message="VPN consent not granted"
+    }
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text("Local internet block",style=MaterialTheme.typography.titleMedium)
+        Text("Routes only this selected app to a local discard tunnel. No remote server or packet logging. Other apps normally bypass it. Not yet device-certified.",style=MaterialTheme.typography.bodySmall)
+        if(!checked)Text("Checking app eligibility…")
+        else if(!eligible)Text("Not eligible: system, protected, shared UID or identity evidence unavailable.")
+        OutlinedButton(enabled=eligible && !pending && state.target==null && state.phase!="Starting",onClick={confirm=true}){
+            Text("Block selected app internet")
+        }
+        FirewallStatusPanel()
+        if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
+    }
+    if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Block internet for "+app.label+"?")},
+        text={Text("This stops the selected app's routed IPv4 and IPv6 traffic while the local VPN is active. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. No always-on or lockdown mode is supported.")},
+        confirmButton={TextButton(onClick={
+            confirm=false
+            runCatching {
+                val request=VpnService.prepare(context)
+                if(request==null)start() else {pending=true;consent.launch(request)}
+            }.onFailure{pending=false;message="VPN setup unavailable"}
+        }){Text("Continue")}},
+        dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
+}
