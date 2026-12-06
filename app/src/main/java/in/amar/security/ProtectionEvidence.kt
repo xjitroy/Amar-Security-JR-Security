@@ -1,0 +1,60 @@
+package `in`.amar.security
+
+import android.app.admin.DevicePolicyManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Process
+import android.os.UserHandle
+import android.provider.Settings
+import android.provider.Telephony
+import android.telecom.TelecomManager
+import java.security.MessageDigest
+
+internal data class RoleEvidence(val protectedPackages: Set<String>, val complete: Boolean)
+
+/** Conservative read-only evidence. System app review and privileged writes are not enabled here. */
+internal fun readProtectedRoles(context: Context): RoleEvidence {
+    val result=mutableSetOf(context.packageName, "moe.shizuku.privileged.api",
+        "com.google.android.gms", "com.android.systemui", "android")
+    var complete=true
+    fun read(block: () -> Unit) {
+        runCatching(block).onFailure { complete=false }
+    }
+    read {
+        val intent=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val home=context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+        if(home==null) complete=false else result.add(home)
+    }
+    read {
+        val dialer=context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+        if(dialer!=null) result.add(dialer)
+    }
+    read { Telephony.Sms.getDefaultSmsPackage(context)?.let { result.add(it) } }
+    read {
+        val ime=Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        if(ime.isNullOrBlank() || !ime.contains('/')) complete=false
+        else result.add(ime.substringBefore('/'))
+    }
+    read {
+        context.getSystemService(DevicePolicyManager::class.java)?.activeAdmins
+            ?.forEach { result.add(it.packageName) }
+    }
+    return RoleEvidence(result,complete)
+}
+
+internal fun signingDigest(info: android.content.pm.PackageInfo): String? = runCatching {
+    val signers=info.signingInfo?.apkContentsSigners ?: return@runCatching null
+    if(signers.isEmpty()) return@runCatching null
+    signers.map { sig ->
+        MessageDigest.getInstance("SHA-256").digest(sig.toByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+    }.sorted().joinToString(":")
+}.getOrNull()
+
+internal fun currentUser(uid: Int): Boolean =
+    runCatching { UserHandle.getUserHandleForUid(uid)==Process.myUserHandle() }.getOrDefault(false)
+
+internal fun singlePackageUid(pm: PackageManager, uid: Int, packageName: String): Boolean =
+    runCatching { pm.getPackagesForUid(uid)?.toSet()==setOf(packageName) }.getOrDefault(false)
