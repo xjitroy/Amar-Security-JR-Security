@@ -167,7 +167,7 @@ class MainActivity: ComponentActivity() {
                         Text("OS app storage: ${storageSize(inspection?.storageAppBytes)}")
                         Text("OS data size (includes cache): ${storageSize(inspection?.storageDataBytes)}")
                         Text("OS cache: ${storageSize(inspection?.storageCacheBytes)}")
-                        key(a.packageName,a.lastUpdated) { ApkExportPanel(a) }
+                        key(a.packageName,a.lastUpdated) { ApkExportPanel(a); FirewallPanel(a) }
                         if(notificationAccess && notificationCounts.active) {
                             val count=notificationCounts.counts[a.packageName] ?: 0
                             Text("Observed notification post events: $count")
@@ -196,6 +196,7 @@ class MainActivity: ComponentActivity() {
                         item { Tile("Intelligent Power Saver","Review policy suggestions; no automatic writes"){page="Power Saver"} }
                         item { Text("Battery: $percent · Installed packages: ${list?.size ?: "Loading"}"); Text("Device-reported battery level; no estimated savings.") }
                         item { Tile("Security Center","Local static indicators"){page="Security"} }
+                        item { FirewallStatusPanel() }
                         item { Tile("Time Machine","Private configuration snapshot and diff"){page="Time Machine"} }
                         item { Tile("Network & power","Battery data; network engine not implemented"){page="Monitor"} }
                     }
@@ -289,6 +290,7 @@ class MainActivity: ComponentActivity() {
                             Text("Mobile received: ${size(d?.mobileRxBytes)} · Sent: ${size(d?.mobileTxBytes)}")
                             Text("Sample: ${d?.sampledAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "Unavailable"}")
                             Text("Device counters, not per-app flows. No VPN forwarding or payload monitoring enabled.")
+                            FirewallStatusPanel()
                         }
                     }
                     "Security" -> {
