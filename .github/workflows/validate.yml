@@ -48,5 +48,21 @@ jobs:
           rustup default stable
           rustup target add aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --version 3.5.4 --locked
-      - name: Compile and lint only (no APK assembly)
-        run: gradle --no-daemon :app:compileDebugKotlin :app:lintDebug
+      - name: Compile source (no APK assembly)
+        run: gradle --no-daemon :app:compileDebugKotlin
+      - name: Android Lint (no APK assembly)
+        run: gradle --no-daemon :app:lintDebug
+      - name: Print full lint report
+        if: always()
+        run: |
+          find app/build -type f -name 'lint-results-debug.txt' -print -exec cat {} \; || true
+      - name: Preserve Android lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-reports
+          path: |
+            app/build/reports/lint-results-debug.*
+            app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if-no-files-found: ignore
+          retention-days: 7
