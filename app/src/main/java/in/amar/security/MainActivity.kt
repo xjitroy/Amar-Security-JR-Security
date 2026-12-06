@@ -16,10 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.saveable.rememberSaveable
-import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +37,12 @@ class MainActivity: ComponentActivity() {
         Shizuku.addRequestPermissionResultListener(permissionResult)
         setContent {
             val dark=isSystemInDarkTheme()
-            MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF65D9B9),background=Color(0xFF101715)) else lightColorScheme(primary=Color(0xFF087F68),background=Color(0xFFF7F9F8))) { var opening by rememberSaveable { mutableStateOf(true) }; LaunchedEffect(Unit) { delay(950); opening=false }; if(opening) Surface(modifier=Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { Brand(true) } } else Screen(revision) }
+            MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF65D9B9),background=Color(0xFF101715)) else lightColorScheme(primary=Color(0xFF087F68),background=Color(0xFFF7F9F8))) {
+                var opening by rememberSaveable { mutableStateOf(true) }
+                if (opening) Surface(modifier=Modifier.fillMaxSize()) {
+                    OpeningBrand { opening=false }
+                } else Screen(revision)
+            }
         }
     }
     override fun onResume() { super.onResume(); revision++ }
