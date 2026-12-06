@@ -1,5 +1,6 @@
 package `in`.amar.security
 
+import org.amar.security.ipc.IBackgroundProbe
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
