@@ -1,0 +1,116 @@
+package `in`.amar.security
+
+import android.content.Context
+import android.util.AtomicFile
+import java.io.File
+import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+internal data class BackgroundRecord(
+    val pkg:String,val uid:Int,val signature:String,val updated:Long,
+    val before:String,val after:String,val phase:String,val created:Long
+) {
+    fun matches(app:AppEntry)=pkg==app.packageName && uid==app.uid &&
+        signature==app.signatureSha256 && updated==app.lastUpdated
+    fun json()=JSONObject().put("schema",1).put("package",pkg).put("uid",uid)
+        .put("signature",signature).put("updated",updated).put("before",before)
+        .put("after",after).put("phase",phase).put("created",created)
+}
+
+private val transactionMutex=Mutex()
+internal class BackgroundChangeStore(context:Context) {
+    private val appContext=context.applicationContext
+    private val dir=File(appContext.noBackupFilesDir,"background-undo")
+    private fun file(pkg:String):AtomicFile {
+        require(pkg.length in 1..255 && pkg.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)*")))
+        return AtomicFile(File(dir,pkg+".json"))
+    }
+    private fun load(pkg:String):BackgroundRecord? {
+        val file=file(pkg)
+        val raw=try{file.openRead().use{input->
+            val buffer=ByteArray(8193)
+            var n=0
+            while(n<buffer.size){
+                val count=input.read(buffer,n,buffer.size-n)
+                if(count<0)break
+                n+=count
+            }
+            check(n<=8192)
+            String(buffer,0,n,Charsets.UTF_8)
+        }}catch(_:java.io.FileNotFoundException){return null}
+        val j=JSONObject(raw)
+        check(j.getInt("schema")==1)
+        val record=BackgroundRecord(j.getString("package"),j.getInt("uid"),j.getString("signature"),
+            j.getLong("updated"),j.getString("before"),j.getString("after"),j.getString("phase"),j.getLong("created"))
+        check(record.pkg==pkg && record.uid in 10000..99999 && record.signature.length in 1..4096 &&
+            record.before in setOf("allow","ignore") && record.after in setOf("allow","ignore") &&
+            record.before!=record.after && record.phase in setOf("PENDING","VERIFIED","UNCERTAIN"))
+        return record
+    }
+    private fun save(record:BackgroundRecord){
+        check(dir.isDirectory || dir.mkdirs())
+        val bytes=record.json().toString().toByteArray(Charsets.UTF_8)
+        check(bytes.size<=8192)
+        val f=file(record.pkg)
+        val output=f.startWrite()
+        try{output.write(bytes);f.finishWrite(output)}
+        catch(e:Exception){f.failWrite(output);throw e}
+    }
+    suspend fun read(app:AppEntry):BackgroundRecord? = transactionMutex.withLock {
+        withContext(Dispatchers.IO){load(app.packageName)}
+    }
+    suspend fun currentMode(app:AppEntry):String? = withBackgroundService(appContext){service->
+        service.readBackground(app.packageName)?.let(NativeCore::writableBackgroundMode)
+    }
+    suspend fun change(app:AppEntry,expected:String,desired:String):String = transactionMutex.withLock {
+        if(expected !in setOf("allow","ignore") || desired !in setOf("allow","ignore") || expected==desired)
+            return@withLock "No eligible mode change"
+        val eligible=withContext(Dispatchers.IO){firewallEligible(appContext,app)}
+        if(!eligible || app.signatureSha256==null)return@withLock "Target is protected or not eligible"
+        if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock "Resolve the previous undo record first"
+        if(currentMode(app)!=expected)return@withLock "Mode changed since preview; read it again"
+        val record=BackgroundRecord(app.packageName,app.uid,app.signatureSha256,app.lastUpdated,expected,desired,"PENDING",System.currentTimeMillis())
+        withContext(Dispatchers.IO){save(record)}
+        val result=withBackgroundService(appContext){service->
+            service.changeBackground(record.pkg,record.uid,record.signature,record.updated,record.before,record.after)
+        }
+        withContext(Dispatchers.IO){
+            if(result=="VERIFIED")save(record.copy(phase="VERIFIED"))
+            else if(result=="REJECTED" || result=="STALE" || result=="UNCHANGED")file(record.pkg).delete()
+            else save(record.copy(phase="UNCERTAIN"))
+        }
+        when(result){
+            "VERIFIED"->"AOSP AppOps mode changed and read back; undo record saved"
+            "REJECTED"->"Rejected by target safety checks"
+            "STALE"->"Mode changed before write; read it again"
+            "UNCHANGED"->"Original mode still reported"
+            else->"Outcome uncertain; original mode retained for recovery"
+        }
+    }
+    suspend fun undo(app:AppEntry):String = transactionMutex.withLock {
+        val r=withContext(Dispatchers.IO){load(app.packageName)} ?: return@withLock "No undo record"
+        if(!r.matches(app))return@withLock "App identity changed; automatic undo refused"
+        val current=currentMode(app)
+        if(current==r.before){
+            withContext(Dispatchers.IO){file(r.pkg).delete()}
+            return@withLock "Original mode already reported; record resolved"
+        }
+        if(current!=r.after)return@withLock "Current mode unknown or changed externally; no overwrite"
+        val result=withBackgroundService(appContext){service->
+            service.changeBackground(r.pkg,r.uid,r.signature,r.updated,r.after,r.before)
+        }
+        if(result=="VERIFIED"){
+            withContext(Dispatchers.IO){file(r.pkg).delete()}
+            "Original AOSP mode restored and verified"
+        }else{
+            withContext(Dispatchers.IO){save(r.copy(phase="UNCERTAIN"))}
+            "Undo not verified; record retained"
+        }
+    }
+    suspend fun forget(app:AppEntry)=transactionMutex.withLock {
+        withContext(Dispatchers.IO){file(app.packageName).delete()}
+    }
+}
