@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
@@ -68,6 +69,9 @@ class MainActivity: ComponentActivity() {
         var list by remember { mutableStateOf<List<AppEntry>?>(null) }
         var usage by remember { mutableStateOf(UsageEvidence(false, null, null)) }
         var selected by remember { mutableStateOf<AppEntry?>(null) }
+        val scope=rememberCoroutineScope()
+        var backgroundEvidence by remember(selected?.packageName, refresh) { mutableStateOf<String?>(null) }
+        var probing by remember { mutableStateOf(false) }
         var inspection by remember { mutableStateOf<AppInspection?>(null) }
         var diagnostics by remember { mutableStateOf<DeviceDiagnostics?>(null) }
         var sampleRequest by remember { mutableIntStateOf(0) }
@@ -132,6 +136,18 @@ class MainActivity: ComponentActivity() {
                         val exemption=remember(a.packageName,refresh) { batteryExemption(this@MainActivity,a.packageName) }
                         Text("Battery optimization exemption: ${when(exemption){true->"Exempt";false->"Not exempt";null->"Unavailable"}}")
                         Text("Actual OEM background restriction: not verified")
+                        OutlinedButton(enabled=!probing && setupState==ShizukuState.READY,onClick={
+                            probing=true
+                            val packageAtStart=a.packageName
+                            scope.launch {
+                                try {
+                                    val value=probeBackground(this@MainActivity,a)
+                                    if(selected?.packageName==packageAtStart) backgroundEvidence=value
+                                } finally { probing=false }
+                            }
+                        }) { Text(if(probing) "Reading…" else "Read background AppOps") }
+                        backgroundEvidence?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
+                        Text("Read-only AOSP evidence; OEM settings may differ.",style=MaterialTheme.typography.bodySmall)
                         Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
                         Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                         OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
