@@ -25,7 +25,8 @@ class NotificationEvidenceService : NotificationListenerService() {
         super.onDestroy()
     }
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        val pkg = sbn?.packageName ?: return
+        if (sbn == null || sbn.user != android.os.Process.myUserHandle()) return
+        val pkg = sbn.packageName
         if (pkg != packageName) NotificationEvidence.posted(pkg)
     }
 }
