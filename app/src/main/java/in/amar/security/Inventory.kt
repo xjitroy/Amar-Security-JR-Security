@@ -15,7 +15,7 @@ fun inventory(context: Context): List<AppEntry> {
         val a=p.applicationInfo ?: return@mapNotNull null
         val declared=p.requestedPermissions?.toList().orEmpty()
         val flags=p.requestedPermissionsFlags
-        val granted=declared.filterIndexed { i,_ -> (flags?.getOrNull(i) ?: 0) and PackageManager.REQUESTED_PERMISSION_GRANTED != 0 }.toSet()
+        val granted=declared.filterIndexed { i,_ -> (flags?.getOrNull(i) ?: 0) and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED != 0 }.toSet()
         val system=a.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
         val signing=signingDigest(p)
         val uniqueUid=singlePackageUid(pm,a.uid,p.packageName)
