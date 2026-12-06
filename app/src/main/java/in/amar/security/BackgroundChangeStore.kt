@@ -40,7 +40,10 @@ internal class BackgroundChangeStore(context:Context) {
             }
             check(n<=8192)
             String(buffer,0,n,Charsets.UTF_8)
-        }}catch(_:java.io.FileNotFoundException){return null}
+        }}catch(e:java.io.FileNotFoundException){
+            if(file.baseFile.exists() || File(file.baseFile.path+".bak").exists() || File(file.baseFile.path+".new").exists())throw e
+            return null
+        }
         val j=JSONObject(raw)
         check(j.getInt("schema")==1)
         val record=BackgroundRecord(j.getString("package"),j.getInt("uid"),j.getString("signature"),
