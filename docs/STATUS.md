@@ -19,3 +19,11 @@ Build target pinned to API 35 and NDK 27.2 as an initial toolchain; API 36 compi
 - Android-reported foreground usage and battery-optimization exemption, signing certificate digest, UID scope and conservative Rust protection classifier added. Foreground usage is not proof of background activity; system role discovery deliberately marked incomplete.
 - Earlier Rust unit tests and Clippy passed. Android CI failed initially because sdkmanager was missing, then because SDK setup requested removed legacy tools. Workflow now pins setup-android v4.0.3 and platform-tools explicitly; outcome pending. No APK assembled.
 - Direct background and notification mutation, VPN forwarding, database, rollback, automation, full feature matrix coverage, device validation and complete localization remain unfinished.
+
+## Approved old APK cancelled — next implementation batch
+The owner canceled the previous test APK and requested all 183 features before the next APK. Do not assemble or publish an incomplete replacement as the final app.
+- Added a bounded current-user Shizuku v13+ shell-mode read-only service for RUN_ANY_IN_BACKGROUND, strict Rust parser, JNI bridge and on-demand UI. Actual device behavior not verified.
+- Added optional OS-authorized notification listener with current-user package event counts only, in-memory, reset on reconnect/day change. No content persistence; reposts can count as events.
+- Added four Rust profile previews and scoped selection/counts in app lists. These are advisory; not working privileged mutations or eligible system-app approvals.
+- Run #31 verified earlier source compilation, unit tests and lint (0 errors, 4 warnings). New code requires fresh CI. No APK for this batch yet.
+- Remaining critical work: actual reversible supported background/notification operations, full role and OEM capability qualification, durable transactional journal, forwarding VPN/firewall, automation, many advanced permissions/security/diagnostics features, localization and approved binary artwork, actual device and integration testing. Retain every feature ID F001–F183.
