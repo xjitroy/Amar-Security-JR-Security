@@ -1,6 +1,9 @@
 package `in`.amar.security
 object NativeCore {
     private val loaded = runCatching { System.loadLibrary("amar_security") }.isSuccess
+    private external fun reversibleBackgroundMode(raw:String):String?
+    fun writableBackgroundMode(raw:String):String? =
+        if(loaded) runCatching { reversibleBackgroundMode(raw) }.getOrNull() else null
     private external fun readAppOps(raw: String): String?
     fun backgroundEvidence(raw: String): String? =
         if (loaded) runCatching { readAppOps(raw) }.getOrNull() else null
