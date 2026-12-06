@@ -1,6 +1,9 @@
 package `in`.amar.security
 object NativeCore {
     private val loaded = runCatching { System.loadLibrary("amar_security") }.isSuccess
+    private external fun readAppOps(raw: String): String?
+    fun backgroundEvidence(raw: String): String? =
+        if (loaded) runCatching { readAppOps(raw) }.getOrNull() else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
