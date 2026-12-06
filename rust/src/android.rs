@@ -35,3 +35,18 @@ pub extern "system" fn Java_in_amar_security_NativeCore_readAppOps(mut env: JNIE
     let value: String = match env.get_string(&raw) { Ok(v)=>v.into(), Err(_)=>return std::ptr::null_mut() };
     crate::appops::describe(&value).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_profileAdvice(
+    mut env: JNIEnv, _obj: JObject, profile: JString, package: JString,
+    protected: jboolean, system: jboolean, use_ms: jni::sys::jlong
+) -> jstring {
+    let profile: String=match env.get_string(&profile){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let package: String=match env.get_string(&package){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let Some(profile)=crate::profiles::Profile::parse(&profile) else {return std::ptr::null_mut()};
+    let d=crate::profiles::advise(profile,&package,crate::profiles::Evidence{
+        protected:protected!=0,system:system!=0,reviewed_system:false,foreground_ms:u64::try_from(use_ms).ok()
+    });
+    let text=format!("{} · Notifications: keep unchanged",crate::profiles::describe(d));
+    env.new_string(text).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
