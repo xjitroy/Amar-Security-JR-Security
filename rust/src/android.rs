@@ -50,3 +50,15 @@ pub extern "system" fn Java_in_amar_security_NativeCore_profileAdvice(
     let text=format!("{} · Notifications: keep unchanged",crate::profiles::describe(d));
     env.new_string(text).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_snapshotValid(mut env: JNIEnv, _obj: JObject, raw:JString)->jboolean {
+    let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return 0};
+    u8::from(crate::snapshots::validate(&raw))
+}
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_snapshotDiff(mut env: JNIEnv, _obj: JObject, old:JString, new:JString)->jstring {
+    let old:String=match env.get_string(&old){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let new:String=match env.get_string(&new){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::snapshots::diff(&old,&new).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
