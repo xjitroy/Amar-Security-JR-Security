@@ -9,3 +9,5 @@ pub mod classification;
 pub mod appops;
 
 pub mod profiles;
+
+pub mod snapshots;
