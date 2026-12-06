@@ -11,3 +11,5 @@ pub mod appops;
 pub mod profiles;
 
 pub mod snapshots;
+
+pub mod firewall;
