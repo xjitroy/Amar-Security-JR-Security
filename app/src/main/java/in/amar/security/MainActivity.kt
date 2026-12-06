@@ -157,6 +157,7 @@ class MainActivity: ComponentActivity() {
                         }) { Text(if(probing) "Reading…" else "Read background AppOps") }
                         backgroundEvidence?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
                         Text("Read-only AOSP evidence; OEM settings may differ.",style=MaterialTheme.typography.bodySmall)
+                        key(a.packageName,a.lastUpdated) { BackgroundControlPanel(a,setupState==ShizukuState.READY) }
                         Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
                         Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                         OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
@@ -202,7 +203,7 @@ class MainActivity: ComponentActivity() {
                     }
                     "Apps","Background Activity","Notifications","Power Saver" -> {
                         item { Text(page,style=MaterialTheme.typography.titleLarge)
-                            if(page!="Apps") Text("Direct control is unverified. Native settings remain available.")
+                            if(page!="Apps") Text("Scoped AOSP background control is available for eligible targets; device support remains unverified. Native settings remain available.")
                             if(page=="Power Saver") {
                                 Text("Profile preview",style=MaterialTheme.typography.titleMedium)
                                 listOf(listOf("Balanced","Intelligent"),listOf("Maximum","Custom")).forEach { group ->
@@ -246,7 +247,7 @@ class MainActivity: ComponentActivity() {
                                     Checkbox(checked=targets.isNotEmpty() && checked.containsAll(targets),onCheckedChange={ checked=if(it) targets else emptySet() })
                                     Text("Select all filtered (${targets.size})")
                                 }
-                                Text("${checked.size} selected · preview only; no privileged write is enabled.",style=MaterialTheme.typography.bodySmall)
+                                Text("${checked.size} selected · bulk preview only; no bulk write is enabled.",style=MaterialTheme.typography.bodySmall)
                                 if(checked.isNotEmpty()) {
                                     val selection=filtered.filter { it.packageName in checked }
                                     Text("System apps requiring review: ${selection.count { it.system }}")
@@ -304,7 +305,7 @@ class MainActivity: ComponentActivity() {
                     "Settings" -> {
                         item { Text("Shizuku authorization",style=MaterialTheme.typography.titleLarge);Text(status)
                             Text("Use the Shizuku setup card above to install, start or authorize.")
-                            Text("No privileged actions are enabled in this development version.")
+                            Text("Scoped AOSP background mode changes require explicit confirmation, verified identity and undo evidence. Device support remains unverified.")
                             TextButton(onClick={runCatching{ startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.onFailure{message="Usage Access settings unavailable"}}) {
                                 Text(if(usage.accessGranted) "Usage Access: granted" else "Manage Usage Access")
                             }
