@@ -1,0 +1,56 @@
+//! Strict parser for a single AOSP RUN_ANY_IN_BACKGROUND readback.
+//! The result describes AppOps evidence, never an OEM battery-mode claim.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Mode { Allow, Ignore, Deny, Default, Foreground }
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Evidence { pub package: Option<Mode>, pub uid: Option<Mode>, pub default: Option<Mode> }
+fn mode(s: &str) -> Option<Mode> {
+    match s.split(';').next()?.trim() {
+        "allow" => Some(Mode::Allow), "ignore" => Some(Mode::Ignore),
+        "deny" | "errored" => Some(Mode::Deny), "default" => Some(Mode::Default),
+        "foreground" => Some(Mode::Foreground), _ => None
+    }
+}
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self { Self::Allow=>"allow",Self::Ignore=>"ignore",Self::Deny=>"deny",Self::Default=>"default",Self::Foreground=>"foreground" }
+    }
+}
+pub fn parse(output: &str) -> Option<Evidence> {
+    if output.len() > 8192 { return None; }
+    let mut e = Evidence::default();
+    let mut no_ops = false;
+    for line in output.lines().map(str::trim).filter(|x| !x.is_empty()) {
+        if line == "No operations." {
+            if no_ops { return None; }
+            no_ops = true;
+            continue;
+        }
+        let (slot, value) = if let Some(v) = line.strip_prefix("Uid mode: RUN_ANY_IN_BACKGROUND: ") {
+            (&mut e.uid, v)
+        } else if let Some(v) = line.strip_prefix("RUN_ANY_IN_BACKGROUND: ") {
+            (&mut e.package, v)
+        } else if let Some(v) = line.strip_prefix("Default mode: ") {
+            (&mut e.default, v)
+        } else { return None; };
+        if slot.is_some() { return None; }
+        *slot = Some(mode(value)?);
+    }
+    if no_ops && (e.package.is_some() || e.uid.is_some()) { return None; }
+    if !no_ops && e.default.is_some() { return None; }
+    if e == Evidence::default() { None } else { Some(e) }
+}
+pub fn describe(output: &str) -> Option<String> {
+    let e = parse(output)?;
+    let text = |m: Option<Mode>| m.map(Mode::name).unwrap_or("not reported");
+    Some(format!("Package: {} · UID: {} · Default: {}", text(e.package), text(e.uid), text(e.default)))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn reads_explicit() { assert_eq!(parse("RUN_ANY_IN_BACKGROUND: ignore; time=+3s ago").unwrap().package,Some(Mode::Ignore)); }
+    #[test] fn reads_uid_separately() { let e=parse("Uid mode: RUN_ANY_IN_BACKGROUND: ignore\nRUN_ANY_IN_BACKGROUND: allow").unwrap(); assert_eq!(e.uid,Some(Mode::Ignore)); assert_eq!(e.package,Some(Mode::Allow)); }
+    #[test] fn default_is_not_explicit() { let e=parse("No operations.\nDefault mode: allow").unwrap(); assert_eq!(e.default,Some(Mode::Allow)); assert_eq!(e.package,None); }
+    #[test] fn unknown_never_assumed() { for v in ["No operations.","","Error: denied","RUN_ANY_IN_BACKGROUND: mystery","RUN_ANY_IN_BACKGROUND: allow\nRUN_ANY_IN_BACKGROUND: ignore","No operations.\nRUN_ANY_IN_BACKGROUND: allow"] { assert_eq!(parse(v),None); } }
+    #[test] fn bounded() { assert!(parse(&"a".repeat(8193)).is_none()); }
+}
