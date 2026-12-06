@@ -17,7 +17,7 @@ internal data class UsageEvidence(
 internal fun readUsageEvidence(context: Context): UsageEvidence {
     val ops = context.getSystemService(AppOpsManager::class.java)
     val granted = runCatching {
-        ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) ==
+        ops?.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) ==
             AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)
     if (!granted) return UsageEvidence(false, null, null)
@@ -28,7 +28,7 @@ internal fun readUsageEvidence(context: Context): UsageEvidence {
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val manager = context.getSystemService(UsageStatsManager::class.java)
-        val usage = manager.queryAndAggregateUsageStats(start, end)
+        val usage = manager?.queryAndAggregateUsageStats(start, end)
         if (usage.isNullOrEmpty()) UsageEvidence(true, null, null)
         else UsageEvidence(true, usage.mapValues { it.value.totalTimeInForeground.coerceAtLeast(0L) },
             usage.mapValues { it.value.lastTimeUsed })
@@ -36,7 +36,7 @@ internal fun readUsageEvidence(context: Context): UsageEvidence {
 }
 
 internal fun batteryExemption(context: Context, packageName: String): Boolean? = runCatching {
-    context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+    context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName)
 }.getOrNull()
 
 internal fun formatUsage(ms: Long?): String {
