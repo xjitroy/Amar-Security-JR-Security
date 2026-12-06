@@ -73,3 +73,9 @@ pub extern "system" fn Java_in_amar_security_NativeCore_firewallCheck(
         current_user:current!=0,single_uid:single!=0,identity_matches:identity!=0
     }))
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_reversibleBackgroundMode(mut env: JNIEnv, _obj: JObject, raw: JString)->jstring {
+    let value:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::appops::reversible_mode(&value).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
