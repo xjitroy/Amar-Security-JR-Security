@@ -76,6 +76,15 @@ class MainActivity: ComponentActivity() {
         var diagnostics by remember { mutableStateOf<DeviceDiagnostics?>(null) }
         var sampleRequest by remember { mutableIntStateOf(0) }
         var sort by remember { mutableStateOf("Name") }
+        var powerProfile by rememberSaveable { mutableStateOf("Intelligent") }
+        var notificationCounts by remember { mutableStateOf(NotificationEvidence.snapshot()) }
+        var notificationAccess by remember { mutableStateOf(false) }
+        var checked by remember { mutableStateOf(setOf<String>()) }
+        LaunchedEffect(page,refresh,sampleRequest) {
+            notificationAccess=NotificationEvidence.accessGranted(this@MainActivity)
+            notificationCounts=NotificationEvidence.snapshot()
+        }
+        LaunchedEffect(page,filter,query) { checked=emptySet() }
         LaunchedEffect(selected?.packageName, refresh) {
             inspection=null
             val pkg=selected?.packageName
@@ -154,6 +163,10 @@ class MainActivity: ComponentActivity() {
                         Text("Installed APKs: "+(inspection?.apkBytes?.let { android.text.format.Formatter.formatFileSize(this@MainActivity,it) } ?: "Unavailable"))
                         Text("Split APKs: "+(inspection?.splitCount?.toString() ?: "Unavailable"))
                         Text("APK size excludes user data and cache.",style=MaterialTheme.typography.bodySmall)
+                        if(notificationAccess && notificationCounts.active) {
+                            val count=notificationCounts.counts[a.packageName] ?: 0
+                            Text("Observed notification post events: $count")
+                        } else Text("Notification event history unavailable")
                         Text("Declared permissions",style=MaterialTheme.typography.titleMedium)
                     }
                     items(a.declared) { p -> Text("$p · ${if(p in a.granted) "Granted" else "Not granted"}") }
@@ -183,6 +196,21 @@ class MainActivity: ComponentActivity() {
                     "Apps","Background Activity","Notifications","Power Saver" -> {
                         item { Text(page,style=MaterialTheme.typography.titleLarge)
                             if(page!="Apps") Text("Direct control is unverified. Native settings remain available.")
+                            if(page=="Power Saver") {
+                                Text("Profile preview",style=MaterialTheme.typography.titleMedium)
+                                listOf(listOf("Balanced","Intelligent"),listOf("Maximum","Custom")).forEach { group ->
+                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        group.forEach { p -> FilterChip(selected=powerProfile==p,onClick={powerProfile=p},label={Text(p)}) }
+                                    }
+                                }
+                                Text("Advisory only. Notifications remain unchanged; no automated writes or savings claims.")
+                            }
+                            if(page=="Notifications") {
+                                Text(if(notificationAccess && notificationCounts.active) "Local notification event counting is connected." else "Optional notification access is not connected.")
+                                Text("Only package-level event counts; no message bodies or titles retained.")
+                                TextButton(onClick={runCatching {startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}.onFailure{message="Notification access settings unavailable"}}) { Text("Manage notification access") }
+                                TextButton(onClick={sampleRequest++}) { Text("Refresh event counts") }
+                            }
                             if(page=="Background Activity" || page=="Power Saver") {
                                 if (!usage.accessGranted) {
                                     Text("Usage Access is optional. Grant it to see Android-reported foreground activity.")
@@ -204,12 +232,32 @@ class MainActivity: ComponentActivity() {
                             (it.label.contains(query,true)||it.packageName.contains(query,true))
                         }
                         val filtered=if(sort=="Recent") matches.sortedByDescending { it.lastUpdated } else matches
+                        if(page!="Apps") {
+                            item {
+                                val targets=filtered.map { it.packageName }.toSet()
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Checkbox(checked=targets.isNotEmpty() && checked.containsAll(targets),onCheckedChange={ checked=if(it) targets else emptySet() })
+                                    Text("Select all filtered (${targets.size})")
+                                }
+                                Text("${checked.size} selected · preview only; no privileged write is enabled.",style=MaterialTheme.typography.bodySmall)
+                                if(checked.isNotEmpty()) {
+                                    val selection=filtered.filter { it.packageName in checked }
+                                    Text("System apps requiring review: ${selection.count { it.system }}")
+                                    Text("Protected roles: ${selection.count { it.protectionStatus?.startsWith("Protected")==true }}")
+                                    TextButton(onClick={checked=emptySet()}) { Text("Clear selection") }
+                                }
+                            }
+                        }
                         items(filtered,key={it.packageName}) { a ->
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                            if(page!="Apps") Checkbox(checked=a.packageName in checked,onCheckedChange={enabled->checked=if(enabled) checked+a.packageName else checked-a.packageName})
                             Tile(a.label, when(page) {
-                                "Power Saver" -> NativeCore.recommendation(a.packageName) ?: "Policy engine unavailable"
+                                "Power Saver" -> NativeCore.profile(powerProfile,a.packageName,a.protectionStatus?.startsWith("Protected")!=false,a.system,usage.foregroundMs?.get(a.packageName)) ?: "Policy engine unavailable"
+                                "Notifications" -> if(notificationAccess && notificationCounts.active) "Observed post events: ${notificationCounts.counts[a.packageName] ?: 0}" else "Notification event history unavailable"
                                 "Background Activity" -> "Foreground use: ${formatUsage(usage.foregroundMs?.get(a.packageName))} · ${if(a.system) "System · review required" else "User"}"
                                 else -> "${a.packageName} · ${if(a.system) "System · review required" else "User"}"
-                            }){selected=a}
+                            },modifier=Modifier.weight(1f)){selected=a}
+                            }
                         }
                         if(filtered.isEmpty()) item { Text(if(list==null) "Inventory loading or unavailable" else "No matching apps") }
                         if(page=="Power Saver") item { Text("Messenger restriction may delay notifications. Suggestions are not measured system settings.") }
@@ -252,6 +300,7 @@ class MainActivity: ComponentActivity() {
                                 Text(if(usage.accessGranted) "Usage Access: granted" else "Manage Usage Access")
                             }
                             TextButton(onClick={runCatching{ startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }.onFailure{message="Battery settings unavailable"}}) { Text("Battery optimization settings") }
+                            TextButton(onClick={runCatching{ startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }.onFailure{message="Notification access settings unavailable"}}) { Text(if(notificationAccess) "Notification access: granted" else "Manage notification access") }
                             Text("Offline · No analytics · No ads")
                             Text("Android API ${android.os.Build.VERSION.SDK_INT} · ${android.os.Build.MANUFACTURER}")
                         }
