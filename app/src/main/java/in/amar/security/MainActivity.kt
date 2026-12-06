@@ -68,6 +68,20 @@ class MainActivity: ComponentActivity() {
         var list by remember { mutableStateOf<List<AppEntry>?>(null) }
         var usage by remember { mutableStateOf(UsageEvidence(false, null, null)) }
         var selected by remember { mutableStateOf<AppEntry?>(null) }
+        var inspection by remember { mutableStateOf<AppInspection?>(null) }
+        var diagnostics by remember { mutableStateOf<DeviceDiagnostics?>(null) }
+        var sampleRequest by remember { mutableIntStateOf(0) }
+        var sort by remember { mutableStateOf("Name") }
+        LaunchedEffect(selected?.packageName, refresh) {
+            inspection=null
+            val pkg=selected?.packageName
+            if(pkg!=null) inspection=withContext(Dispatchers.IO) { inspectApp(this@MainActivity,pkg) }
+        }
+        LaunchedEffect(page, refresh, sampleRequest) {
+            if(page=="Monitor" || page=="Security") {
+                diagnostics=withContext(Dispatchers.IO) { readDeviceDiagnostics(this@MainActivity) }
+            }
+        }
         LaunchedEffect(refresh) {
             val result=withContext(Dispatchers.IO) { runCatching { inventory(this@MainActivity) } }
             result.onSuccess { list=it }.onFailure { list=null;message="Inventory unavailable" }
@@ -121,9 +135,24 @@ class MainActivity: ComponentActivity() {
                         Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
                         Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                         OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
+                        Text("Installed APKs: "+(inspection?.apkBytes?.let { android.text.format.Formatter.formatFileSize(this@MainActivity,it) } ?: "Unavailable"))
+                        Text("Split APKs: "+(inspection?.splitCount?.toString() ?: "Unavailable"))
+                        Text("APK size excludes user data and cache.",style=MaterialTheme.typography.bodySmall)
                         Text("Declared permissions",style=MaterialTheme.typography.titleMedium)
                     }
                     items(a.declared) { p -> Text("$p · ${if(p in a.granted) "Granted" else "Not granted"}") }
+                    item {
+                        Text("Declared components",style=MaterialTheme.typography.titleMedium)
+                        Text(inspection?.failure ?: inspection?.components?.let { "${it.size} declared · ${it.count { row -> row.exported }} exported" } ?: "Inspecting…")
+                        Text("Exported does not mean vulnerable. Runtime access may be restricted.",style=MaterialTheme.typography.bodySmall)
+                    }
+                    items(inspection?.components.orEmpty()) { component ->
+                        Column {
+                            Text(component.kind+" · "+component.name,style=MaterialTheme.typography.bodyMedium)
+                            Text("${if(component.exported) "Exported" else "Not exported"} · ${if(component.enabled) "Manifest enabled" else "Disabled"}",style=MaterialTheme.typography.bodySmall)
+                            component.declaredPermission?.let { Text("Declared access: $it",style=MaterialTheme.typography.bodySmall) }
+                        }
+                    }
                 } else when(page) {
                     "Home" -> {
                         item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -149,8 +178,16 @@ class MainActivity: ComponentActivity() {
                             }
                             OutlinedTextField(query,{query=it},label={Text("Search apps")},modifier=Modifier.fillMaxWidth(),singleLine=true)
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("All","User","System").forEach { f -> FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)}) } }
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected=filter=="Disabled",onClick={filter="Disabled"},label={Text("Disabled")})
+                                TextButton(onClick={sort=if(sort=="Name") "Recent" else "Name"}) { Text("Sort: $sort") }
+                            }
                         }
-                        val filtered=list.orEmpty().filter { (filter=="All" || (filter=="System")==it.system) && (it.label.contains(query,true)||it.packageName.contains(query,true)) }
+                        val matches=list.orEmpty().filter {
+                            (when(filter) {"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;else->true}) &&
+                            (it.label.contains(query,true)||it.packageName.contains(query,true))
+                        }
+                        val filtered=if(sort=="Recent") matches.sortedByDescending { it.lastUpdated } else matches
                         items(filtered,key={it.packageName}) { a ->
                             Tile(a.label, when(page) {
                                 "Power Saver" -> NativeCore.recommendation(a.packageName) ?: "Policy engine unavailable"
@@ -167,11 +204,25 @@ class MainActivity: ComponentActivity() {
                             Text("Temperature: ${if(temp!=null&&temp!=Int.MIN_VALUE) "${temp/10.0} °C" else "Unavailable"}")
                             val voltage=battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE,-1)
                             Text("Voltage: ${if(voltage!=null&&voltage>0) "$voltage mV" else "Unavailable"}")
-                            Text("Network forwarding, per-app battery usage and power history not implemented.")
+                            TextButton(onClick={sampleRequest++}) { Text("Refresh measurements") }
+                            val d=diagnostics
+                            fun size(v:Long?)=v?.let { android.text.format.Formatter.formatFileSize(this@MainActivity,it) } ?: "Unavailable"
+                            Text("Battery health: ${d?.health ?: "Unavailable"}")
+                            Text("Instant current: ${d?.currentMicroamps?.let { "${it/1000.0} mA" } ?: "Unavailable"}")
+                            Text("Remaining charge: ${d?.chargeMicroampHours?.let { "${it/1000.0} mAh" } ?: "Unavailable"}")
+                            Text("Battery cycles: ${d?.cycleCount ?: "Unavailable"}")
+                            Text("Thermal status: ${d?.thermal ?: "Unavailable"}")
+                            Text("System power saver: ${when(d?.powerSave){true->"On";false->"Off";null->"Unavailable"}}")
+                            Text("Available RAM: ${size(d?.memoryAvailableBytes)} / ${size(d?.memoryTotalBytes)}")
+                            Text("Network totals since boot",style=MaterialTheme.typography.titleMedium)
+                            Text("Received: ${size(d?.rxBytes)} · Sent: ${size(d?.txBytes)}")
+                            Text("Mobile received: ${size(d?.mobileRxBytes)} · Sent: ${size(d?.mobileTxBytes)}")
+                            Text("Sample: ${d?.sampledAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "Unavailable"}")
+                            Text("Device counters, not per-app flows. No VPN forwarding or payload monitoring enabled.")
                         }
                     }
                     "Security" -> {
-                        item { Text("Static app audit",style=MaterialTheme.typography.titleLarge);Text("Indicators are not proof of malware. No remote lookup or score.") }
+                        item { Text("Static app audit",style=MaterialTheme.typography.titleLarge);Text("Indicators are not proof of malware. No remote lookup or score."); Text("Android security patch: ${diagnostics?.securityPatch?.ifBlank { "Unavailable" } ?: "Unavailable"}") }
                         val findings=list.orEmpty().filter{!it.findings.isNullOrBlank()}
                         items(findings,key={it.packageName}) { a -> Tile(a.label,a.findings!!){selected=a} }
                         if(findings.isEmpty()) item { Text("No reported indicators; this is not a clean-device guarantee.") }
