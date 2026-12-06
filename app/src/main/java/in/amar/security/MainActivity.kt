@@ -4,6 +4,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.content.pm.PackageManager
+import android.provider.Settings
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -63,10 +66,12 @@ class MainActivity: ComponentActivity() {
         var query by remember { mutableStateOf("") }
         var message by remember { mutableStateOf("") }
         var list by remember { mutableStateOf<List<AppEntry>?>(null) }
+        var usage by remember { mutableStateOf(UsageEvidence(false, null, null)) }
         var selected by remember { mutableStateOf<AppEntry?>(null) }
         LaunchedEffect(refresh) {
             val result=withContext(Dispatchers.IO) { runCatching { inventory(this@MainActivity) } }
             result.onSuccess { list=it }.onFailure { list=null;message="Inventory unavailable" }
+            usage=withContext(Dispatchers.IO) { readUsageEvidence(this@MainActivity) }
         }
         val status=remember(refresh) { connection() }
         val battery=remember(refresh) { registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
@@ -87,7 +92,10 @@ class MainActivity: ComponentActivity() {
                         Text("Version ${a.version} · SDK ${a.targetSdk} · UID ${a.uid}")
                         Text(if(a.system) "System app · review required" else "User app")
                         Text("Installer: ${a.installer ?: "Unknown"}")
-                        Text("Background state: unverified")
+                        Text("Foreground use (OS daily usage buckets): ${formatUsage(usage.foregroundMs?.get(a.packageName))}")
+                        val exemption=remember(a.packageName,refresh) { batteryExemption(this@MainActivity,a.packageName) }
+                        Text("Battery optimization exemption: ${when(exemption){true->"Exempt";false->"Not exempt";null->"Unavailable"}}")
+                        Text("Actual OEM background restriction: not verified")
                         Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
                         Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                         OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
@@ -108,12 +116,25 @@ class MainActivity: ComponentActivity() {
                     "Apps","Background Activity","Notifications","Power Saver" -> {
                         item { Text(page,style=MaterialTheme.typography.titleLarge)
                             if(page!="Apps") Text("Direct control is unverified. Native settings remain available.")
+                            if(page=="Background Activity" || page=="Power Saver") {
+                                if (!usage.accessGranted) {
+                                    Text("Usage Access is optional. Grant it to see Android-reported foreground activity.")
+                                    TextButton(onClick={
+                                        runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                                            .onFailure { message="Usage Access settings unavailable" }
+                                    }) { Text("Manage Usage Access") }
+                                } else Text("Usage history is device-reported; foreground use is not background activity.")
+                            }
                             OutlinedTextField(query,{query=it},label={Text("Search apps")},modifier=Modifier.fillMaxWidth(),singleLine=true)
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("All","User","System").forEach { f -> FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)}) } }
                         }
                         val filtered=list.orEmpty().filter { (filter=="All" || (filter=="System")==it.system) && (it.label.contains(query,true)||it.packageName.contains(query,true)) }
                         items(filtered,key={it.packageName}) { a ->
-                            Tile(a.label, if(page=="Power Saver") NativeCore.recommendation(a.packageName) ?: "Policy engine unavailable" else "${a.packageName} · ${if(a.system) "System · review required" else "User"}"){selected=a}
+                            Tile(a.label, when(page) {
+                                "Power Saver" -> NativeCore.recommendation(a.packageName) ?: "Policy engine unavailable"
+                                "Background Activity" -> "Foreground use: ${formatUsage(usage.foregroundMs?.get(a.packageName))} · ${if(a.system) "System · review required" else "User"}"
+                                else -> "${a.packageName} · ${if(a.system) "System · review required" else "User"}"
+                            }){selected=a}
                         }
                         if(filtered.isEmpty()) item { Text(if(list==null) "Inventory loading or unavailable" else "No matching apps") }
                         if(page=="Power Saver") item { Text("Messenger restriction may delay notifications. Suggestions are not measured system settings.") }
@@ -138,6 +159,10 @@ class MainActivity: ComponentActivity() {
                         item { Text("Shizuku authorization",style=MaterialTheme.typography.titleLarge);Text(status)
                             Button(onClick={runCatching{if(Shizuku.pingBinder() && Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED) Shizuku.requestPermission(101) else message="Start Shizuku first or authorization already granted"}.onFailure{message="Authorization unavailable"}}){Text("Authorize Shizuku")}
                             Text("No privileged actions are enabled in this development version.")
+                            TextButton(onClick={runCatching{ startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.onFailure{message="Usage Access settings unavailable"}}) {
+                                Text(if(usage.accessGranted) "Usage Access: granted" else "Manage Usage Access")
+                            }
+                            TextButton(onClick={runCatching{ startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }.onFailure{message="Battery settings unavailable"}}) { Text("Battery optimization settings") }
                             Text("Offline · No analytics · No ads")
                             Text("Android API ${android.os.Build.VERSION.SDK_INT} · ${android.os.Build.MANUFACTURER}")
                         }
@@ -159,7 +184,7 @@ class MainActivity: ComponentActivity() {
         }
     }
     @Composable private fun Tile(title:String,detail:String,modifier:Modifier=Modifier,onClick:()->Unit) {
-        Card(onClick=onClick,modifier=modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+        Card(onClick=onClick,modifier=modifier.fillMaxWidth().animateContentSize(tween(180)),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold); Text(detail,style=MaterialTheme.typography.bodyMedium)
             }
