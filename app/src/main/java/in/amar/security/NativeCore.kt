@@ -7,6 +7,10 @@ object NativeCore {
     private external fun profileAdvice(profile:String, packageName:String, protectedRole:Boolean, system:Boolean, useMs:Long):String?
     fun profile(profile:String, packageName:String, protectedRole:Boolean, system:Boolean, useMs:Long?):String? =
         if(loaded) runCatching { profileAdvice(profile,packageName,protectedRole,system,useMs ?: -1L) }.getOrNull() else null
+    private external fun snapshotValid(raw:String):Boolean
+    private external fun snapshotDiff(old:String,new:String):String?
+    fun validSnapshot(raw:String):Boolean = loaded && runCatching { snapshotValid(raw) }.getOrDefault(false)
+    fun compareSnapshots(old:String,new:String):String? = if(loaded) runCatching { snapshotDiff(old,new) }.getOrNull() else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
