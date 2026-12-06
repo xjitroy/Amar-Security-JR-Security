@@ -37,7 +37,9 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Provision Android command-line tools
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.3
+        with:
+          packages: platform-tools
       - name: Install Android SDK and NDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
       - name: Native toolchain
