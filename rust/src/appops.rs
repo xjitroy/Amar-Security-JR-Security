@@ -30,9 +30,9 @@ pub fn parse(output: &str) -> Option<Evidence> {
             (&mut e.uid, v)
         } else if let Some(v) = line.strip_prefix("RUN_ANY_IN_BACKGROUND: ") {
             (&mut e.package, v)
-        } else if let Some(v) = line.strip_prefix("Default mode: ") {
-            (&mut e.default, v)
-        } else { return None; };
+        } else {
+            (&mut e.default, line.strip_prefix("Default mode: ")?)
+        };
         if slot.is_some() { return None; }
         *slot = Some(mode(value)?);
     }
