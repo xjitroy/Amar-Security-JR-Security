@@ -1,0 +1,146 @@
+package `in`.amar.security
+import android.os.Bundle
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.content.pm.PackageManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
+
+class MainActivity: ComponentActivity() {
+    private var revision by mutableIntStateOf(0)
+    private val binderReceived=Shizuku.OnBinderReceivedListener { runOnUiThread { revision++ } }
+    private val binderDead=Shizuku.OnBinderDeadListener { runOnUiThread { revision++ } }
+    private val permissionResult=Shizuku.OnRequestPermissionResultListener { _,_ -> runOnUiThread { revision++ } }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Shizuku.addBinderReceivedListenerSticky(binderReceived)
+        Shizuku.addBinderDeadListener(binderDead)
+        Shizuku.addRequestPermissionResultListener(permissionResult)
+        setContent {
+            val dark=isSystemInDarkTheme()
+            MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF65D9B9),background=Color(0xFF101715)) else lightColorScheme(primary=Color(0xFF087F68),background=Color(0xFFF7F9F8))) { Screen(revision) }
+        }
+    }
+    override fun onResume() { super.onResume(); revision++ }
+    override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderReceived)
+        Shizuku.removeBinderDeadListener(binderDead)
+        Shizuku.removeRequestPermissionResultListener(permissionResult)
+        super.onDestroy()
+    }
+    private fun connection(): String = runCatching {
+        if(!Shizuku.pingBinder()) "Shizuku not connected"
+        else if(Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED) "Shizuku authorization required"
+        else "Shizuku authorized · controls not yet verified"
+    }.getOrDefault("Shizuku unavailable")
+    @Composable private fun Screen(refresh: Int) {
+        var page by remember { mutableStateOf("Home") }
+        var filter by remember { mutableStateOf("All") }
+        var query by remember { mutableStateOf("") }
+        var message by remember { mutableStateOf("") }
+        var list by remember { mutableStateOf<List<AppEntry>?>(null) }
+        var selected by remember { mutableStateOf<AppEntry?>(null) }
+        LaunchedEffect(refresh) {
+            val result=withContext(Dispatchers.IO) { runCatching { inventory(this@MainActivity) } }
+            result.onSuccess { list=it }.onFailure { list=null;message="Inventory unavailable" }
+        }
+        val status=remember(refresh) { connection() }
+        val battery=remember(refresh) { registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
+        val level=battery?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1) ?: -1
+        val scale=battery?.getIntExtra(BatteryManager.EXTRA_SCALE,-1) ?: -1
+        val percent=if(level>=0 && scale>0) "${level*100/scale}%" else "Unavailable"
+        Scaffold(bottomBar={NavigationBar { listOf("Home","Apps","Monitor","Security","Settings").forEach { item ->
+            NavigationBarItem(selected=page==item,onClick={page=item;selected=null;filter="All";query=""},icon={Text(item.take(1))},label={Text(item)})
+        } } }) { pad ->
+            LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(pad).fillMaxSize()) {
+                item { Text("Amar Security",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold); Text(status,style=MaterialTheme.typography.bodyMedium) }
+                if(message.isNotEmpty()) item { Text(message); TextButton(onClick={message=""}){Text("Dismiss")} }
+                if(selected!=null) {
+                    val a=selected!!
+                    item {
+                        TextButton(onClick={selected=null}) { Text("Back") }
+                        Text(a.label,style=MaterialTheme.typography.titleLarge); Text(a.packageName)
+                        Text("Version ${a.version} · SDK ${a.targetSdk} · UID ${a.uid}")
+                        Text(if(a.system) "System app · review required" else "User app")
+                        Text("Installer: ${a.installer ?: "Unknown"}")
+                        Text("Background state: unverified")
+                        Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
+                        Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
+                        OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
+                        Text("Declared permissions",style=MaterialTheme.typography.titleMedium)
+                    }
+                    items(a.declared) { p -> Text("$p · ${if(p in a.granted) "Granted" else "Not granted"}") }
+                } else when(page) {
+                    "Home" -> {
+                        item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Tile("Background Activity","Review installed apps",Modifier.weight(1f)){page="Background Activity"}
+                            Tile("Notifications","Review notification grants",Modifier.weight(1f)){page="Notifications"}
+                        } }
+                        item { Tile("Intelligent Power Saver","Review policy suggestions; no automatic writes"){page="Power Saver"} }
+                        item { Text("Battery: $percent · Installed packages: ${list?.size ?: "Loading"}"); Text("Device-reported battery level; no estimated savings.") }
+                        item { Tile("Security Center","Local static indicators"){page="Security"} }
+                        item { Tile("Network & power","Battery data; network engine not implemented"){page="Monitor"} }
+                    }
+                    "Apps","Background Activity","Notifications","Power Saver" -> {
+                        item { Text(page,style=MaterialTheme.typography.titleLarge)
+                            if(page!="Apps") Text("Direct control is unverified. Native settings remain available.")
+                            OutlinedTextField(query,{query=it},label={Text("Search apps")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("All","User","System").forEach { f -> FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)}) } }
+                        }
+                        val filtered=list.orEmpty().filter { (filter=="All" || (filter=="System")==it.system) && (it.label.contains(query,true)||it.packageName.contains(query,true)) }
+                        items(filtered,key={it.packageName}) { a ->
+                            Tile(a.label, if(page=="Power Saver") NativeCore.recommendation(a.packageName) ?: "Policy engine unavailable" else "${a.packageName} · ${if(a.system) "System · review required" else "User"}"){selected=a}
+                        }
+                        if(filtered.isEmpty()) item { Text(if(list==null) "Inventory loading or unavailable" else "No matching apps") }
+                        if(page=="Power Saver") item { Text("Messenger restriction may delay notifications. Suggestions are not measured system settings.") }
+                    }
+                    "Monitor" -> {
+                        item { Text("Battery health & diagnostics",style=MaterialTheme.typography.titleLarge);Text("Battery level: $percent")
+                            val temp=battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE)
+                            Text("Temperature: ${if(temp!=null&&temp!=Int.MIN_VALUE) "${temp/10.0} °C" else "Unavailable"}")
+                            val voltage=battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE,-1)
+                            Text("Voltage: ${if(voltage!=null&&voltage>0) "$voltage mV" else "Unavailable"}")
+                            Text("Network forwarding, per-app battery usage and power history not implemented.")
+                        }
+                    }
+                    "Security" -> {
+                        item { Text("Static app audit",style=MaterialTheme.typography.titleLarge);Text("Indicators are not proof of malware. No remote lookup or score.") }
+                        val findings=list.orEmpty().filter{!it.findings.isNullOrBlank()}
+                        items(findings,key={it.packageName}) { a -> Tile(a.label,a.findings!!){selected=a} }
+                        if(findings.isEmpty()) item { Text("No reported indicators; this is not a clean-device guarantee.") }
+                        if(list?.any{it.findings==null}!=false) item { Text("Coverage incomplete: native audit unavailable for some or all apps.") }
+                    }
+                    "Settings" -> {
+                        item { Text("Shizuku authorization",style=MaterialTheme.typography.titleLarge);Text(status)
+                            Button(onClick={runCatching{if(Shizuku.pingBinder() && Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED) Shizuku.requestPermission(101) else message="Start Shizuku first or authorization already granted"}.onFailure{message="Authorization unavailable"}}){Text("Authorize Shizuku")}
+                            Text("No privileged actions are enabled in this development version.")
+                            Text("Offline · No analytics · No ads")
+                            Text("Android API ${android.os.Build.VERSION.SDK_INT} · ${android.os.Build.MANUFACTURER}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    @Composable private fun Tile(title:String,detail:String,modifier:Modifier=Modifier,onClick:()->Unit) {
+        Card(onClick=onClick,modifier=modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold); Text(detail,style=MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}

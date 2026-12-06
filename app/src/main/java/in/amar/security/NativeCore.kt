@@ -1,0 +1,10 @@
+package `in`.amar.security
+object NativeCore {
+    private val loaded = runCatching { System.loadLibrary("amar_security") }.isSuccess
+    private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
+    private external fun suggestion(packageName: String): String?
+    fun findings(debug: Boolean, sdk: Int, permissions: List<String>): String? =
+        if (loaded) runCatching { audit(debug, sdk, permissions.joinToString("\n")) }.getOrNull() else null
+    fun recommendation(packageName: String): String? =
+        if (loaded) runCatching { suggestion(packageName) }.getOrNull() else null
+}
