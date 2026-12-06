@@ -163,6 +163,11 @@ class MainActivity: ComponentActivity() {
                         Text("Installed APKs: "+(inspection?.apkBytes?.let { android.text.format.Formatter.formatFileSize(this@MainActivity,it) } ?: "Unavailable"))
                         Text("Split APKs: "+(inspection?.splitCount?.toString() ?: "Unavailable"))
                         Text("APK size excludes user data and cache.",style=MaterialTheme.typography.bodySmall)
+                        fun storageSize(value:Long?)=value?.let { android.text.format.Formatter.formatFileSize(this@MainActivity,it) } ?: "Unavailable"
+                        Text("OS app storage: ${storageSize(inspection?.storageAppBytes)}")
+                        Text("OS data size (includes cache): ${storageSize(inspection?.storageDataBytes)}")
+                        Text("OS cache: ${storageSize(inspection?.storageCacheBytes)}")
+                        key(a.packageName,a.lastUpdated) { ApkExportPanel(a) }
                         if(notificationAccess && notificationCounts.active) {
                             val count=notificationCounts.counts[a.packageName] ?: 0
                             Text("Observed notification post events: $count")
