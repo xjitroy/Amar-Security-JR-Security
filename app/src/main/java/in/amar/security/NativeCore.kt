@@ -11,6 +11,9 @@ object NativeCore {
     private external fun snapshotDiff(old:String,new:String):String?
     fun validSnapshot(raw:String):Boolean = loaded && runCatching { snapshotValid(raw) }.getOrDefault(false)
     fun compareSnapshots(old:String,new:String):String? = if(loaded) runCatching { snapshotDiff(old,new) }.getOrNull() else null
+    private external fun firewallCheck(system:Boolean, protectedRole:Boolean, complete:Boolean, current:Boolean, single:Boolean, identity:Boolean):Boolean
+    fun firewallEligible(system:Boolean, protectedRole:Boolean, complete:Boolean, current:Boolean, single:Boolean, identity:Boolean):Boolean =
+        loaded && runCatching { firewallCheck(system,protectedRole,complete,current,single,identity) }.getOrDefault(false)
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
