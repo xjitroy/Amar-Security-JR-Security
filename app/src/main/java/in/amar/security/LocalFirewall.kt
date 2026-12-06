@@ -1,0 +1,143 @@
+package `in`.amar.security
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructPollfd
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal data class FirewallStatus(val phase:String="Stopped",val target:String?=null)
+internal object FirewallState {
+    private val mutable=MutableStateFlow(FirewallStatus())
+    val state=mutable.asStateFlow()
+    fun update(phase:String,target:String?=null){mutable.value=FirewallStatus(phase,target)}
+}
+
+@Suppress("DEPRECATION")
+internal fun firewallEligible(context:Context,app:AppEntry):Boolean = runCatching {
+    val pm=context.packageManager
+    val info=pm.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
+    val a=info.applicationInfo ?: return@runCatching false
+    val roles=readProtectedRoles(context)
+    val accessibility=context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        ?: return@runCatching false
+    val activeAccessibility=accessibility.getEnabledAccessibilityServiceList(
+        android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK
+    ).map { it.resolveInfo.serviceInfo.packageName }
+    NativeCore.firewallEligible(
+        a.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)!=0,
+        app.packageName in roles.protectedPackages || app.packageName in activeAccessibility,
+        roles.complete && a.enabled,
+        currentUser(a.uid) && Process.myUid()/100000==0,
+        singlePackageUid(pm,a.uid,app.packageName),
+        app.signatureSha256!=null && signingDigest(info)==app.signatureSha256 &&
+            a.uid==app.uid && info.lastUpdateTime==app.lastUpdated
+    )
+}.getOrDefault(false)
+
+/** Local discard-only tunnel. Only one explicitly selected ordinary app is routed here.
+ * No forwarding, remote server, packet logging or automatic restart. */
+class LocalFirewallService:VpnService() {
+    companion object {
+        internal const val START="in.amar.security.firewall.START"
+        internal const val STOP="in.amar.security.firewall.STOP"
+        private const val CHANNEL="local_firewall"
+        private const val NOTIFICATION_ID=4201
+        internal fun start(context:Context,app:AppEntry) {
+            context.startForegroundService(Intent(context,LocalFirewallService::class.java)
+                .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated))
+        }
+    }
+    @Volatile private var active=false
+    private var tunnel:ParcelFileDescriptor?=null
+    private var worker:Thread?=null
+    private var registered=false
+    private val packageChanges=object:BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:Intent){ finish("Stopped: package configuration changed") }
+    }
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
+        if(intent?.action==STOP){finish("Stopped");return START_NOT_STICKY}
+        if(intent?.action!=START || active){if(!active)finish("Stopped");return START_NOT_STICKY}
+        try {
+            val pkg=intent.getStringExtra("package") ?: error("Missing package")
+            val uid=intent.getIntExtra("uid",-1)
+            val signature=intent.getStringExtra("signature") ?: error("Missing signature")
+            val updated=intent.getLongExtra("updated",-1)
+            val manager=getSystemService(NotificationManager::class.java) ?: error("Notification manager unavailable")
+            manager.createNotificationChannel(NotificationChannel(CHANNEL,"Local firewall",NotificationManager.IMPORTANCE_LOW))
+            val stop=PendingIntent.getService(this,0,Intent(this,LocalFirewallService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val notification=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock)
+                .setContentTitle("Amar Security · Local firewall").setContentText("Selected app: $pkg")
+                .setOngoing(true).addAction(Notification.Action.Builder(null,"Stop",stop).build()).build()
+            if(Build.VERSION.SDK_INT>=34) startForeground(NOTIFICATION_ID,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            else startForeground(NOTIFICATION_ID,notification)
+            val filter=IntentFilter().apply{
+                addAction(Intent.ACTION_PACKAGE_ADDED);addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED);addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addDataScheme("package")
+            }
+            if(Build.VERSION.SDK_INT>=33) registerReceiver(packageChanges,filter,Context.RECEIVER_NOT_EXPORTED)
+            else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(packageChanges,filter)
+            registered=true
+            val app=inventory(this).firstOrNull{it.packageName==pkg && it.uid==uid &&
+                it.signatureSha256==signature && it.lastUpdated==updated} ?: error("Identity changed")
+            check(firewallEligible(this,app)){"Target not eligible"}
+            check(prepare(this)==null){"VPN consent missing"}
+            check(!isAlwaysOn && !isLockdownEnabled){"Always-on/lockdown not supported"}
+            // Do not establish with an empty app allowlist: Android would route all apps.
+            val fd=Builder().setSession("Amar Security local block")
+                .addAddress("198.18.0.1",32).addAddress("fd42:616d:6172::1",128)
+                .addRoute("0.0.0.0",0).addRoute("::",0)
+                .addAllowedApplication(pkg).setBlocking(false).establish() ?: error("VPN not established")
+            tunnel=fd
+            active=true
+            FirewallState.update("VPN established; selected app routed to discard",pkg)
+            worker=Thread({
+                val poll=StructPollfd().apply{this.fd=fd.fileDescriptor;events=OsConstants.POLLIN.toShort()}
+                val buffer=ByteArray(32768)
+                try {
+                    while(active) {
+                        poll.revents=0
+                        if(Os.poll(arrayOf(poll),1000)<=0)continue
+                        if(poll.revents.toInt() and (OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL)!=0) error("Tunnel unavailable")
+                        try {if(Os.read(fd.fileDescriptor,buffer,0,buffer.size)<=0)error("Tunnel closed")}
+                        catch(e:ErrnoException){if(e.errno!=OsConstants.EAGAIN && e.errno!=OsConstants.EINTR)throw e}
+                    }
+                }catch(_:Exception){if(active) android.os.Handler(mainLooper).post{finish("Stopped: tunnel unavailable")}}
+                finally{buffer.fill(0)}
+            },"local-vpn-discard").apply{isDaemon=true;start()}
+        }catch(_:Exception){finish("Not started: VPN consent, eligibility or setup unavailable")}
+        return START_NOT_STICKY
+    }
+    private fun finish(message:String) {
+        active=false
+        runCatching{tunnel?.close()};tunnel=null
+        if(registered){runCatching{unregisterReceiver(packageChanges)};registered=false}
+        worker?.interrupt();worker=null
+        FirewallState.update(message)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+    override fun onRevoke(){android.os.Handler(mainLooper).post{finish("Stopped: VPN authorization revoked")}}
+    override fun onDestroy(){
+        if(active || tunnel!=null)finish("Stopped")
+        else if(registered){runCatching{unregisterReceiver(packageChanges)};registered=false}
+        super.onDestroy()
+    }
+}
