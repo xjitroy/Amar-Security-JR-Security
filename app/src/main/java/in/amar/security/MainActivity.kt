@@ -13,6 +13,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +39,7 @@ class MainActivity: ComponentActivity() {
         Shizuku.addRequestPermissionResultListener(permissionResult)
         setContent {
             val dark=isSystemInDarkTheme()
-            MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF65D9B9),background=Color(0xFF101715)) else lightColorScheme(primary=Color(0xFF087F68),background=Color(0xFFF7F9F8))) { Screen(revision) }
+            MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF65D9B9),background=Color(0xFF101715)) else lightColorScheme(primary=Color(0xFF087F68),background=Color(0xFFF7F9F8))) { var opening by rememberSaveable { mutableStateOf(true) }; LaunchedEffect(Unit) { delay(950); opening=false }; if(opening) Surface(modifier=Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { Brand(true) } } else Screen(revision) }
         }
     }
     override fun onResume() { super.onResume(); revision++ }
@@ -67,7 +74,7 @@ class MainActivity: ComponentActivity() {
             NavigationBarItem(selected=page==item,onClick={page=item;selected=null;filter="All";query=""},icon={Text(item.take(1))},label={Text(item)})
         } } }) { pad ->
             LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(pad).fillMaxSize()) {
-                item { Text("Amar Security",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold); Text(status,style=MaterialTheme.typography.bodyMedium) }
+                item { Brand(false); Text(status,style=MaterialTheme.typography.bodyMedium) }
                 if(message.isNotEmpty()) item { Text(message); TextButton(onClick={message=""}){Text("Dismiss")} }
                 if(selected!=null) {
                     val a=selected!!
@@ -133,6 +140,18 @@ class MainActivity: ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+    @Composable private fun Brand(opening: Boolean) {
+        Row(modifier=Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=if(opening) Arrangement.Center else Arrangement.Start) {
+            if (!opening) Image(painterResource(R.drawable.brand_mark),contentDescription=null,modifier=Modifier.size(44.dp))
+            Column(horizontalAlignment=if(opening) Alignment.CenterHorizontally else Alignment.Start,
+                modifier=Modifier.padding(horizontal=12.dp)) {
+                if(opening) Image(painterResource(R.drawable.brand_mark),contentDescription=null,modifier=Modifier.size(100.dp))
+                Text("Amar Security",style=if(opening) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                Text("JR Security",style=MaterialTheme.typography.labelMedium.copy(letterSpacing=1.2.sp),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Medium)
             }
         }
     }
