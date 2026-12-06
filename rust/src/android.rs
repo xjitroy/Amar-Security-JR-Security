@@ -13,3 +13,19 @@ pub extern "system" fn Java_in_amar_security_NativeCore_suggestion(mut env: JNIE
     let nt=match d.notification {Some(true)=>"On",Some(false)=>"Off",None=>"Keep unchanged"};
     env.new_string(format!("Background: {bg} · Notifications: {nt}")).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_classify(
+    env: JNIEnv, _obj: JObject, system: jboolean, protected: jboolean,
+    core_uid: jboolean, current_user: jboolean, single_uid: jboolean,
+    signing_known: jboolean, roles_complete: jboolean,
+) -> jstring {
+    use crate::classification::{Evidence, classify, label};
+    let result = classify(Evidence {
+        system: system != 0, protected_role: protected != 0, core_uid: core_uid != 0,
+        current_user: current_user != 0, single_uid_package: single_uid != 0,
+        signing_known: signing_known != 0, role_probe_complete: roles_complete != 0,
+        reviewed_nonessential: false,
+    });
+    env.new_string(label(result)).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
