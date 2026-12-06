@@ -16,7 +16,10 @@ internal data class AppInspection(
     val apkBytes: Long?,
     val splitCount: Int?,
     val components: List<ComponentEvidence>?,
-    val failure: String? = null
+    val failure: String? = null,
+    val storageAppBytes: Long? = null,
+    val storageDataBytes: Long? = null,
+    val storageCacheBytes: Long? = null
 )
 
 @Suppress("DEPRECATION")
@@ -47,7 +50,15 @@ internal fun inspectApp(context: Context, packageName: String): AppInspection {
                 add(row("Provider", it, listOfNotNull(it.readPermission, it.writePermission).distinct().joinToString(" / ").ifBlank { null }))
             }
         }.sortedWith(compareBy<ComponentEvidence> { it.kind }.thenBy { it.name })
-        AppInspection(bytes, app?.splitSourceDirs?.size ?: if (app != null) 0 else null, components)
+        val storage=runCatching {
+            val manager=context.getSystemService(android.app.usage.StorageStatsManager::class.java)
+                ?: return@runCatching null
+            if(app==null || !currentUser(app.uid)) return@runCatching null
+            manager.queryStatsForPackage(app.storageUuid,packageName,android.os.Process.myUserHandle())
+        }.getOrNull()
+        AppInspection(bytes, app?.splitSourceDirs?.size ?: if (app != null) 0 else null, components,
+            storageAppBytes=storage?.appBytes, storageDataBytes=storage?.dataBytes,
+            storageCacheBytes=storage?.cacheBytes)
     } catch (_: PackageManager.NameNotFoundException) {
         AppInspection(null, null, null, "App no longer visible or installed")
     } catch (_: Exception) {
