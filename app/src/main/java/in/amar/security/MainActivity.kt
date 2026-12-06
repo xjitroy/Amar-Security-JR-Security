@@ -302,8 +302,10 @@ class MainActivity: ComponentActivity() {
                         if(list?.any{it.findings==null}!=false) item { Text("Coverage incomplete: native audit unavailable for some or all apps.") }
                     }
                     "Time Machine" -> { item { SnapshotPanel() } }
+                    "Capabilities" -> { item { CapabilityPanel() } }
                     "Settings" -> {
                         item { Text("Shizuku authorization",style=MaterialTheme.typography.titleLarge);Text(status)
+                            OutlinedButton(onClick={page="Capabilities"}) { Text("Device capability scanner") }
                             Text("Use the Shizuku setup card above to install, start or authorize.")
                             Text("Scoped AOSP background mode changes require explicit confirmation, verified identity and undo evidence. Device support remains unverified.")
                             TextButton(onClick={runCatching{ startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.onFailure{message="Usage Access settings unavailable"}}) {
