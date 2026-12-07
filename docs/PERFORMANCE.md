@@ -36,3 +36,6 @@ References: https://developer.android.com/topic/performance/issues/launch-time a
 - Usage evidence refresh depends on relevant screen visibility and activity resume, rather than each package or detail-section change. Ordinary app browsing does not request daily usage history. Power Saver row recommendations are memoized by the exact inputs.
 - Recovery Center links open the appropriate Power, Notifications, Privacy or App Manager section directly. Preserve all existing journal/Undo checks. Verify section switching, missing identity and interrupted operations on device.
 - These are code-level optimizations, not measured startup or RAM results.
+
+## Network idle efficiency
+- Adaptive tunnel poll: 1000 ms when no UDP socket exists, 50 ms while flows are open. TUN readiness wakes the worker immediately. Recheck session deadline and forwarding gate on wake; reuse the poll array. Disable the one-second UI sampling loop when discard inspection is not opted in. Network capability check cadence is reduced while idle. No measured CPU/battery savings claimed; profile real device, idle and active traffic separately.
