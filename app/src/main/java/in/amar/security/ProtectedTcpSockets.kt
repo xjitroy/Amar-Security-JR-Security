@@ -7,6 +7,8 @@ import android.os.SystemClock
 import java.net.InetSocketAddress
 import java.nio.ByteBuffer
 import java.nio.channels.SocketChannel
+import java.nio.channels.Selector
+import java.nio.channels.SelectionKey
 
 /**
  * Single-worker upstream socket owner. Not wired to the VPN worker.
@@ -41,6 +43,11 @@ internal class ProtectedTcpSockets(
     }
     private val sockets = linkedMapOf<Key, Entry>()
     private var closed = false
+    @Volatile private var selector: Selector? = null
+
+    internal data class Demand(val read: Boolean, val write: Boolean)
+    internal data class Ready(val key: Key, val connect: Boolean, val read: Boolean, val write: Boolean)
+    internal data class WakeBatch(val ready: List<Ready>, val connectDue: List<Key>)
 
     /** A byte-for-byte destination check protects the Rust-to-Android host index mapping. */
     fun matchesDestination(key: Key, address: ByteArray): Boolean =
@@ -143,6 +150,57 @@ internal class ProtectedTcpSockets(
         }
     }
 
+    /**
+     * Wait only for requested upstream readiness or the next deadline.
+     * TUN must be integrated separately; do not block a worker that owns an
+     * unread TUN descriptor. A null result requires complete session teardown.
+     * All methods except wake() belong to the single owning worker.
+     */
+    fun awaitReady(demand: Map<Key, Demand>, nextDeadline: Long): WakeBatch? {
+        if (!checkSession()) return null
+        return try {
+            val selected = selector ?: Selector.open().also { selector = it }
+            // Remove canceled registrations before re-registering channels.
+            selected.selectNow()
+            selected.selectedKeys().clear()
+            for ((key, entry) in sockets) {
+                val wanted = demand[key]
+                val mask = tcpInterestMask(entry.ready, entry.eof, entry.writeClosed,
+                    wanted?.read == true, wanted?.write == true)
+                val registered = entry.channel.keyFor(selected)
+                if (registered == null) entry.channel.register(selected, mask, key)
+                else registered.interestOps(mask)
+            }
+            val before = SystemClock.elapsedRealtime()
+            val connectDeadline = sockets.values.filter { !it.ready }.minOfOrNull { it.deadline }
+            val timeout = tcpWaitMillis(before, nextDeadline, connectDeadline)
+            // Selector.select(0) would block indefinitely. Never use it.
+            if (timeout == 0L) selected.selectNow() else selected.select(timeout)
+            if (!checkSession()) return null
+            val events = ArrayList<Ready>(sockets.size)
+            val iter = selected.selectedKeys().iterator()
+            while (iter.hasNext()) {
+                val k = iter.next()
+                iter.remove()
+                if (!k.isValid) continue
+                val key = k.attachment() as? Key ?: error("Unexpected readiness key")
+                if (sockets[key]?.channel !== k.channel()) continue
+                val ops = k.readyOps() and k.interestOps()
+                if (ops != 0) events.add(Ready(key, ops and SelectionKey.OP_CONNECT != 0,
+                    ops and SelectionKey.OP_READ != 0, ops and SelectionKey.OP_WRITE != 0))
+            }
+            val now = SystemClock.elapsedRealtime()
+            val due = sockets.filterValues { !it.ready && now >= it.deadline }.keys.toList()
+            WakeBatch(events, due)
+        } catch (_: Exception) {
+            close()
+            null
+        }
+    }
+
+    /** May be called from a cancellation/control thread; no channel ownership changes. */
+    fun wake() { runCatching { selector?.wakeup() } }
+
     fun remove(key: Key) {
         sockets.remove(key)?.let { runCatching { it.channel.close() } }
     }
@@ -151,5 +209,8 @@ internal class ProtectedTcpSockets(
         closed = true
         sockets.values.forEach { runCatching { it.channel.close() } }
         sockets.clear()
+        val old = selector
+        selector = null
+        runCatching { old?.close() }
     }
 }
