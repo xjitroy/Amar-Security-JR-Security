@@ -93,3 +93,10 @@ pub extern "system" fn Java_in_amar_security_NativeCore_networkTotals(
     if env.set_long_array_region(&result,0,&[rx,tx]).is_err(){return std::ptr::null_mut();}
     result.into_raw()
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_powerAnalysis(mut env:JNIEnv,_obj:JObject,current:JString,previous:JString)->jstring{
+    let current:String=match env.get_string(&current){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let previous:Option<String>=if previous.is_null(){None}else{match env.get_string(&previous){Ok(v)=>Some(v.into()),Err(_)=>return std::ptr::null_mut()}};
+    crate::power_history::analyze_json(&current,previous.as_deref()).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
