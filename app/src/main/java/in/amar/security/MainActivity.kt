@@ -246,6 +246,7 @@ class MainActivity: ComponentActivity() {
                         item { Tile(stringResource(R.string.exp_time_machine),stringResource(R.string.exp_time_machine_detail)){page="Time Machine"} }
                         item { Tile(stringResource(R.string.exp_recovery),stringResource(R.string.exp_recovery_detail)){page="Recovery Center"} }
                         item { Tile("Install local APK","Review package, signer and file hash"){page="Install APK"} }
+                        item { Tile("Restore preinstalled apps","Review retained system packages"){page="Restore preinstalled"} }
                         item { Tile(stringResource(R.string.exp_network_power),stringResource(R.string.exp_network_power_detail)){page="Monitor"} }
                         item { Tile(stringResource(R.string.exp_power_history),stringResource(R.string.exp_power_history_detail)){page="Power History"} }
                     }
@@ -369,6 +370,7 @@ class MainActivity: ComponentActivity() {
                     "Bulk Notifications" -> { item { BulkNotificationPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
                     "Recovery Center" -> { item { RecoveryCenter(onOpen={selected=it},onBack={page="Home"}) } }
                     "Power History" -> { item { PowerHistoryPanel{page="Home"} } }
+                    "Restore preinstalled" -> { item { PreinstalledRestorePanel(setupState==ShizukuState.READY) } }
                     "Install APK" -> { item { ApkInstallPanel() } }
                     "Time Machine" -> { item { SnapshotPanel(); SnapshotRestorePanel(setupState==ShizukuState.READY) } }
                     "Capabilities" -> { item { CapabilityPanel() } }
