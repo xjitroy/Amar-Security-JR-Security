@@ -217,3 +217,90 @@ mod tests {
         assert!(s.switch_peer(*b"CA",[1;32],[2;32],None,12).is_none());
     }
 }
+
+#[cfg(target_os="android")]
+mod android {
+    use super::*;
+    use std::cell::RefCell;
+    use jni::{JNIEnv,objects::{JObject,JString,JByteArray},sys::{jboolean,jint,jlong,jbyteArray}};
+    // All calls belong to the single Android transport worker. No pointer
+    // handles cross JNI; dropping the worker also drops its thread-local keys.
+    thread_local! { static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) }; }
+    fn country(env:&mut JNIEnv,raw:&JString)->Option<[u8;2]> {
+        let s:String=env.get_string(raw).ok()?.into();
+        let b:[u8;2]=s.as_bytes().try_into().ok()?;
+        b.iter().all(u8::is_ascii_uppercase).then_some(b)
+    }
+    fn bytes<const N:usize>(env:&JNIEnv,raw:&JByteArray)->Option<[u8;N]> {
+        if env.get_array_length(raw).ok()? != N as i32{return None}
+        let mut v=env.convert_byte_array(raw).ok()?;
+        let result=v.as_slice().try_into().ok();
+        v.fill(0);
+        result
+    }
+    #[no_mangle]
+    pub extern "system" fn Java_in_amar_security_GuardedWireNative_open(mut env:JNIEnv,_:JObject,raw:JString)->jboolean {
+        let Some(c)=country(&mut env,&raw) else{return 0};
+        SESSION.with(|s|{let mut s=s.borrow_mut();if s.is_some(){return 0}*s=Session::new(c);u8::from(s.is_some())})
+    }
+    #[no_mangle]
+    pub extern "system" fn Java_in_amar_security_GuardedWireNative_switchPeer(mut env:JNIEnv,_:JObject,raw:JString,private:JByteArray,public:JByteArray,psk:JByteArray,index:jint)->jlong {
+        let Some(c)=country(&mut env,&raw) else{return -1};
+        let Some(mut secret)=bytes::<32>(&env,&private) else{return -1};
+        let result=(||{
+            let peer=bytes::<32>(&env,&public)?;
+            let n=env.get_array_length(&psk).ok()?;
+            let p=if n==0{None}else{Some(bytes::<32>(&env,&psk)?)};
+            let idx=u32::try_from(index).ok()?;
+            SESSION.with(|s|s.borrow_mut().as_mut()?.switch_peer(c,secret,peer,p,idx))
+        })();
+        secret.fill(0);
+        result.and_then(|n|i64::try_from(n).ok()).unwrap_or(-1)
+    }
+    #[no_mangle]
+    pub extern "system" fn Java_in_amar_security_GuardedWireNative_phase(_env:JNIEnv,_:JObject)->jint {
+        SESSION.with(|s|match s.borrow().as_ref().map(Session::phase){
+            Some(Phase::Waiting)=>0,Some(Phase::Handshake)=>1,Some(Phase::Probe)=>2,Some(Phase::Verified)=>3,_=>4
+        })
+    }
+    #[no_mangle]
+    pub extern "system" fn Java_in_amar_security_GuardedWireNative_confirm(mut env:JNIEnv,_:JObject,g:jlong,raw:JString)->jboolean{
+        let Some(c)=country(&mut env,&raw) else{return 0};
+        let Ok(g)=u64::try_from(g) else{return 0};
+        SESSION.with(|s|u8::from(s.borrow_mut().as_mut().is_some_and(|s|s.confirm_country(g,c))))
+    }
+    #[no_mangle]
+    pub extern "system" fn Java_in_amar_security_GuardedWireNative_pause(_env:JNIEnv,_:JObject){
+        SESSION.with(|s|if let Some(s)=s.borrow_mut().as_mut(){s.pause()});
+    }
+    #[no_mangle]
+    pub extern "system" fn Java_in_amar_security_GuardedWireNative_close(_env:JNIEnv,_:JObject){
+        SESSION.with(|s|{if let Some(mut v)=s.borrow_mut().take(){v.stop();}});
+    }
+    // Output first byte: 0 drop, 1 idle, 2 ciphertext, 3 isolated probe
+    // reply, 4 verified application reply. No plaintext upstream fallback.
+    #[no_mangle]
+    pub extern "system" fn Java_in_amar_security_GuardedWireNative_operate(mut env:JNIEnv,_:JObject,op:jint,g:jlong,data:JByteArray,length:jint,source:JString)->jbyteArray{
+        let Ok(g)=u64::try_from(g) else{return std::ptr::null_mut()};
+        let Ok(n)=usize::try_from(length) else{return std::ptr::null_mut()};
+        if n>DATAGRAM||env.get_array_length(&data).ok().is_none_or(|len|length>len){return std::ptr::null_mut()}
+        let mut signed=vec![0i8;n];
+        if env.get_byte_array_region(&data,0,&mut signed).is_err(){return std::ptr::null_mut()}
+        let mut packet:Vec<u8>=signed.iter().map(|v|*v as u8).collect();
+        signed.fill(0);
+        let addr=if op==3{env.get_string(&source).ok().and_then(|s|{let v:String=s.into();v.parse::<IpAddr>().ok()})}else{None};
+        let result=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||SESSION.with(|slot|{
+            let mut slot=slot.borrow_mut();
+            let Some(s)=slot.as_mut() else{return Output::Drop};
+            match op{0=>s.begin_handshake(g),1=>s.send_application(g,&packet),2=>s.send_probe(g,&packet),
+                3=>addr.map_or(Output::Drop,|a|s.receive(g,a,&packet)),4=>s.drain(g),5=>s.tick(g),_=>Output::Drop}
+        })));
+        packet.fill(0);
+        let mut result=match result{Ok(v)=>v,Err(_)=>{SESSION.with(|s|{s.borrow_mut().take();});return std::ptr::null_mut()}};
+        let (tag,body)=match &mut result{Output::Drop=>(0,None),Output::Idle=>(1,None),Output::Encrypted(v)=>(2,Some(v)),Output::ProbeReply(v)=>(3,Some(v)),Output::ApplicationReply(v)=>(4,Some(v))};
+        let mut out=vec![tag];
+        if let Some(v)=body{out.extend_from_slice(v);v.fill(0)}
+        let r=env.byte_array_from_slice(&out).map(|v|v.into_raw()).unwrap_or(std::ptr::null_mut());
+        out.fill(0);r
+    }
+}

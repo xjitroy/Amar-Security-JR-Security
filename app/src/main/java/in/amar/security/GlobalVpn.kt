@@ -46,7 +46,7 @@ internal object CountryVpnProfiles {
         } finally {data.fill(0)}
     }
 }
-internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0,val rxBytes:Long?=null,val txBytes:Long?=null) {
+internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0,val rxBytes:Long?=null,val txBytes:Long?=null,val guarded:Boolean=false) {
     val active:Boolean get()=country!=null
 }
 class GlobalVpnControllerService:Service() {
@@ -57,20 +57,22 @@ class GlobalVpnControllerService:Service() {
         private const val STOP="global.stop"
         private val mutable=MutableStateFlow(GlobalVpnStatus())
         internal val status=mutable.asStateFlow()
+        internal fun guardedStatus(s:GlobalVpnStatus){mutable.value=s}
         internal fun notificationReady(c:Context):Boolean {
             val nm=c.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL,"Global VPN",NotificationManager.IMPORTANCE_LOW))
             return nm.areNotificationsEnabled()&&(nm.getNotificationChannel(CHANNEL)?.importance?:NotificationManager.IMPORTANCE_NONE)!=NotificationManager.IMPORTANCE_NONE &&
                 (Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
         }
-        internal fun start(c:Context,country:VpnCountry) {
+        internal fun start(c:Context,country:VpnCountry,guarded:Boolean=false) {
+            if(guarded){GuardedVpnService.start(c,country);return}
             check(VpnService.prepare(c)==null)
             check(CountryVpnProfiles.profiles.value[country]?.isNotEmpty()==true)
             check(!LocalMonitorService.status.value.active&&!readVpnPolicy(c).startupBlocked)
             check(notificationReady(c))
             c.startForegroundService(Intent(c,GlobalVpnControllerService::class.java).setAction(START).putExtra("country",country.name))
         }
-        internal fun stop(c:Context){c.startService(Intent(c,GlobalVpnControllerService::class.java).setAction(STOP))}
+        internal fun stop(c:Context){if(status.value.guarded){GuardedVpnService.stop(c);return};c.startService(Intent(c,GlobalVpnControllerService::class.java).setAction(STOP))}
     }
     private val stopping=AtomicBoolean(false)
     private var worker:Thread?=null

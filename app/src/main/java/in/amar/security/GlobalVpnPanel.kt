@@ -30,6 +30,8 @@ import kotlinx.coroutines.withContext
     var country by rememberSaveable{mutableStateOf(state.country?:VpnCountry.CANADA)}
     LaunchedEffect(state.country){state.country?.let{country=it}}
     var requested by remember{mutableStateOf<VpnCountry?>(null)}
+    var guarded by rememberSaveable{mutableStateOf(false)}
+    var requestedGuarded by remember{mutableStateOf(false)}
     var importCountry by remember{mutableStateOf<VpnCountry?>(null)}
     var setup by remember{mutableStateOf(false)}
     var chooseCountry by remember{mutableStateOf(false)}
@@ -44,7 +46,7 @@ import kotlinx.coroutines.withContext
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){r->
         val selected=requested;requested=null
         if(r.resultCode==Activity.RESULT_OK&&selected!=null){
-            runCatching{GlobalVpnControllerService.start(c,selected)}.onFailure{notice=tr("Cannot safely start VPN. Check notification access and other VPNs.","নিরাপদে VPN চালু করা যায়নি। নোটিফিকেশন ও অন্য VPN পরীক্ষা করুন।")}
+            runCatching{GlobalVpnControllerService.start(c,selected,requestedGuarded)}.onFailure{notice=tr("Cannot safely start VPN. Check notification access and other VPNs.","নিরাপদে VPN চালু করা যায়নি। নোটিফিকেশন ও অন্য VPN পরীক্ষা করুন।")}
         }else notice=tr("VPN permission not granted.","VPN অনুমতি দেওয়া হয়নি।")
     }
     val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->
@@ -73,10 +75,15 @@ import kotlinx.coroutines.withContext
             val tx=state.txBytes
             if(rx!=null&&tx!=null){
                 Text(tr("Tunnel received: ","টানেল ডাউনলোড: ")+android.text.format.Formatter.formatFileSize(c,rx)+" · "+tr("Sent: ","আপলোড: ")+android.text.format.Formatter.formatFileSize(c,tx),style=MaterialTheme.typography.bodySmall)
-                Text(tr("WireGuard peer counters for the current attempt; not app-wise destination tracking.","বর্তমান চেষ্টার WireGuard কাউন্টার; অ্যাপভিত্তিক গন্তব্য ট্র্যাকিং নয়।"),style=MaterialTheme.typography.bodySmall)
+                Text(tr("Current attempt wire counters; not per-app byte totals.","বর্তমান চেষ্টার টানেল কাউন্টার; অ্যাপভিত্তিক মোট বাইট নয়।"),style=MaterialTheme.typography.bodySmall)
             }
             if(state.active){Text(state.country?.label.orEmpty());Text(tr("Country locked · Automatic retry until connected","দেশ লক করা আছে · সংযোগ না হওয়া পর্যন্ত পুনঃচেষ্টা"),style=MaterialTheme.typography.bodySmall);MotionOutlinedButton(onClick={GlobalVpnControllerService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Disconnect","সংযোগ বন্ধ"))}}
             else {
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    MotionCheckbox(checked=guarded,onCheckedChange={guarded=it},enabled=GuardedWireNative.available)
+                    Text(tr("Guarded switching & live monitoring (experimental)","সুরক্ষিত সুইচিং ও লাইভ মনিটরিং (পরীক্ষামূলক)"),modifier=Modifier.weight(1f))
+                }
+                if(guarded)Text(tr("Uses only profiles with matching tunnel address, DNS and MTU. Internet is paused during verification; may not connect on this device. Stop to restore normal internet.","একই tunnel address, DNS ও MTU-র প্রোফাইল ব্যবহার করে। যাচাই চলাকালীন ইন্টারনেট বন্ধ থাকে; এই ফোনে সংযোগ ব্যর্থ হতে পারে। বন্ধ করলে স্বাভাবিক ইন্টারনেট ফিরবে।"),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Selected country","নির্বাচিত দেশ"),style=MaterialTheme.typography.labelLarge)
                 MotionOutlinedButton(enabled=!importing,onClick={countryQuery="";chooseCountry=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
                     Text(country.flag+"  "+country.label,modifier=Modifier.weight(1f))
@@ -111,8 +118,8 @@ import kotlinx.coroutines.withContext
                     }else if(readVpnPolicy(c).startupBlocked)notice=tr("Stop other VPNs first; unknown policy blocks startup.","আগে অন্য VPN বন্ধ করুন; অজানা VPN নীতিতে শুরু হবে না।")
                     else {
                         val consent=VpnService.prepare(c)
-                        if(consent!=null){requested=country;permission.launch(consent)}
-                        else runCatching{GlobalVpnControllerService.start(c,country)}.onFailure{notice=tr("Cannot safely start VPN.","নিরাপদে VPN চালু করা যায়নি।")}
+                        if(consent!=null){requested=country;requestedGuarded=guarded;permission.launch(consent)}
+                        else runCatching{GlobalVpnControllerService.start(c,country,guarded)}.onFailure{notice=tr("Cannot safely start VPN.","নিরাপদে VPN চালু করা যায়নি।")}
                     }
                 },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Connect","সংযোগ করুন"))}
                 if(profiles[country].isNullOrEmpty())Text(tr("No free profiles loaded for this country. Set up a free provider first.","এই দেশের ফ্রি প্রোফাইল লোড নেই। আগে ফ্রি প্রোভাইডার সেটআপ করুন।"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)

@@ -43,7 +43,8 @@ import androidx.compose.ui.unit.dp
         if(monitor.active)LiveNetworkPanel(apps)
         GlobalVpnPanel()
         SimpleNetworkReview(apps,refresh,usageGranted)
-        Text(tr("Normal VPN changes the exit IP. Built-in per-app traffic observation inside its WireGuard tunnel is not available yet.","সাধারণ VPN exit IP পরিবর্তন করে। এর WireGuard টানেলের মধ্যে বিল্ট-ইন অ্যাপভিত্তিক ট্রাফিক পর্যবেক্ষণ এখনও নেই।"),style=MaterialTheme.typography.bodySmall)
+        if(global.guarded)LiveNetworkPanel(apps,showStart=false)
+        else Text(tr("Standard VPN has peer counters; experimental guarded mode adds pre-encryption endpoint samples.","সাধারণ VPN-এ peer কাউন্টার; পরীক্ষামূলক guarded mode-এ এনক্রিপশনের আগে এন্ডপয়েন্ট স্যাম্পল।"),style=MaterialTheme.typography.bodySmall)
     }else{
         if(global.active){
             OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){

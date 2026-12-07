@@ -1,0 +1,266 @@
+package `in`.amar.security
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.net.*
+import android.os.*
+import com.wireguard.config.Config
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.nio.ByteBuffer
+import java.nio.channels.DatagramChannel
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Experimental, user-selected Normal VPN path. A service-owned TUN remains
+ * open across retries of compatible profiles. No unencrypted app socket is
+ * opened by this worker. Not Android always-on or a certified kill switch. */
+class GuardedVpnService:VpnService(){
+    companion object {
+        private const val START="guarded.start"
+        private const val STOP="guarded.stop"
+        private const val CHANNEL="global_vpn"
+        private const val ID=7420
+        internal fun start(c:Context,country:VpnCountry){
+            check(GuardedWireNative.available&&VpnService.prepare(c)==null&&!readVpnPolicy(c).startupBlocked)
+            check(!LocalMonitorService.status.value.active&&!GlobalVpnControllerService.status.value.active)
+            c.startForegroundService(Intent(c,GuardedVpnService::class.java).setAction(START).putExtra("country",country.name))
+        }
+        internal fun stop(c:Context){c.startService(Intent(c,GuardedVpnService::class.java).setAction(STOP))}
+    }
+    private data class Shape(val addresses:Set<String>,val dns:Set<InetAddress>,val mtu:Int)
+    private fun shape(c:Config):Shape {
+        val i=c.getInterface()
+        return Shape(i.addresses.map{it.address.hostAddress+"/"+it.mask}.toSet(),i.dnsServers.toSet(),i.mtu.orElse(1420).coerceIn(1280,1420))
+    }
+    private val stop=AtomicBoolean(false)
+    private var worker:Thread?=null
+    private val cm get()=requireNotNull(getSystemService(ConnectivityManager::class.java))
+    private fun notification(s:GlobalVpnStatus):Notification{
+        val bn=ExperiencePreferences.language(this)=="bn"
+        val pending=PendingIntent.getService(this,7421,Intent(this,GuardedVpnService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open=PendingIntent.getActivity(this,7422,Intent(this,MainActivity::class.java).putExtra("open_network_review",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("Normal VPN · "+s.country?.label.orEmpty()).setContentText(globalVpnPhase(s.phase,bn)).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
+            .addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Disconnect",pending).build()).build()
+    }
+    private fun publish(country:VpnCountry,phase:String,attempt:Int,rx:Long?=null,tx:Long?=null){
+        val before=GlobalVpnControllerService.status.value
+        val s=GlobalVpnStatus(country,phase,attempt,rx,tx,guarded=true)
+        GlobalVpnControllerService.guardedStatus(s)
+        if(before.phase!=phase||before.country!=country)runCatching{getSystemService(NotificationManager::class.java)?.notify(ID,notification(s))}
+    }
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
+        if(intent?.action==STOP){stop.set(true);if(worker==null)stopSelf();return START_NOT_STICKY}
+        if(intent?.action!=START){if(worker==null)stopSelf();return START_NOT_STICKY}
+        if(worker!=null)return START_NOT_STICKY
+        val country=runCatching{VpnCountry.valueOf(intent.getStringExtra("country").orEmpty())}.getOrNull()
+        try{
+            check(country!=null&&GlobalVpnControllerService.notificationReady(this))
+            startForeground(ID,notification(GlobalVpnStatus(country,"connecting",guarded=true)))
+            check(GuardedWireNative.available&&VpnService.prepare(this)==null&&!readVpnPolicy(this).startupBlocked)
+            check(!GlobalVpnControllerService.status.value.active&&!LocalMonitorService.status.value.active)
+            val configs=CountryVpnProfiles.profiles.value[country].orEmpty()
+            check(configs.isNotEmpty())
+            stop.set(false);publish(country,"connecting",0)
+            worker=Thread({runSession(country,configs)},"guarded-wireguard").apply{start()}
+        }catch(_:Exception){
+            if(!GlobalVpnControllerService.status.value.active)GlobalVpnControllerService.guardedStatus(GlobalVpnStatus(phase="failed"))
+            stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+    private fun physical():Network?{
+        val active=cm.activeNetwork
+        return (listOfNotNull(active)+cm.allNetworks.toList()).distinct().firstOrNull{n->
+            cm.getNetworkCapabilities(n)?.let{!it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)}==true
+        }
+    }
+    private fun ownedVpn():Network?{
+        val n=cm.activeNetwork?:return null
+        val c=cm.getNetworkCapabilities(n)?:return null
+        return n.takeIf{c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&c.ownerUid==android.os.Process.myUid()}
+    }
+    private fun allowed():Boolean=!stop.get()&&VpnService.prepare(this)==null&&GlobalVpnControllerService.notificationReady(this)
+    private fun addr(packet:ByteArray,n:Int,source:Boolean):InetAddress?=runCatching{
+        val v=(packet[0].toInt() and 255) shr 4
+        val start=when(v){4->if(source)12 else 16;6->if(source)8 else 24;else->return null}
+        val len=if(v==4)4 else 16
+        if(n<start+len)return null
+        InetAddress.getByAddress(packet.copyOfRange(start,start+len))
+    }.getOrNull()
+    private fun runSession(country:VpnCountry,configs:List<Config>){
+        var final="stopped"
+        var fd:ParcelFileDescriptor?=null
+        val native=GuardedWireNative
+        val empty=ByteArray(0)
+        val packet=ByteArray(1501)
+        val encrypted=ByteBuffer.allocate(2049)
+        try{
+            val first=configs.first()
+            val initial=shape(first)
+            val addresses=first.getInterface().addresses
+            val locals=addresses.map{it.address}.toSet()
+            val probeAddress=locals.filterIsInstance<java.net.Inet4Address>().singleOrNull()?:error("One IPv4 address required")
+            // Retain the exact initial TUN address, DNS and MTU throughout this session.
+            val pool=configs.filter{shape(it)==initial}
+            val retry=CountryVpnRetry(pool)
+            val net=physical()?:error("No validated physical network")
+            check(allowed()&&!readVpnPolicy(this).startupBlocked)
+            val builder=Builder().setSession("Amar Normal VPN (guarded)").setMtu(initial.mtu).setBlocking(false)
+                .addRoute("0.0.0.0",0).addRoute("::",0).setUnderlyingNetworks(arrayOf(net))
+            addresses.forEach{builder.addAddress(it.address,it.mask)}
+            initial.dns.forEach{builder.addDnsServer(it)}
+            fd=builder.establish()?:error("Cannot establish VPN")
+            val io=AndroidTunIo(fd.fileDescriptor)
+            check(native.open(country.code))
+            LiveNetworkEvidence.begin("normal")
+            var attempt=0
+            val sampleTimes=linkedMapOf<FlowTuple,Long>()
+            var nextStatus=0L
+            var retryAt=0L
+            fun discardUntil(deadline:Long){
+                while(allowed()&&SystemClock.elapsedRealtime()<deadline){
+                    val ready=io.await(true,false,100)
+                    if(ready.read){val n=io.read(packet);if(n<0)error("TUN closed");if(n>0)packet.fill(0,0,n)}
+                }
+            }
+            while(allowed()){
+                if(retryAt>SystemClock.elapsedRealtime())discardUntil(retryAt)
+                if(!allowed())break
+                val upstream=physical()
+                if(upstream==null){publish(country,"offline",attempt);discardUntil(SystemClock.elapsedRealtime()+1000);continue}
+                setUnderlyingNetworks(arrayOf(upstream))
+                val config=retry.next()?:error("No compatible profile")
+                attempt=(attempt+1).coerceAtMost(Int.MAX_VALUE-1)
+                publish(country,"connecting",attempt)
+                sampleTimes.clear()
+                val peer=config.peers.single()
+                val ep=peer.endpoint.orElseThrow()
+                // Resolve only the selected provider endpoint through the underlying
+                // network; application DNS is never forwarded outside the tunnel.
+                val address=runCatching{InetAddresses.parseNumericAddress(ep.host)}.getOrNull()
+                    ?:runCatching{upstream.getAllByName(ep.host).firstOrNull()}.getOrNull()
+                if(address==null){retry.recordFailure(config);retryAt=SystemClock.elapsedRealtime()+retry.failureDelayMs();continue}
+                val secret=config.getInterface().keyPair.privateKey.bytes
+                val public=peer.publicKey.bytes
+                val psk=peer.preSharedKey.map{it.bytes}.orElse(ByteArray(0))
+                val g=try{native.switchPeer(country.code,secret,public,psk,java.security.SecureRandom().nextInt(0x01000000))}
+                    finally{secret.fill(0);public.fill(0);psk.fill(0)}
+                check(g>0)
+                var verified=false
+                var rx=0L;var tx=0L
+                var probe:GuardedVpnProbe?=null
+                var nextTick=0L
+                var started=SystemClock.elapsedRealtime()
+                val deadline=started+35000L
+                try{
+                    DatagramChannel.open().use{socket->
+                        check(protect(socket.socket()))
+                        upstream.bindSocket(socket.socket())
+                        socket.configureBlocking(false)
+                        socket.connect(InetSocketAddress(address,ep.port))
+                        val source=address.hostAddress.orEmpty()
+                        fun output(out:ByteArray?){
+                            check(out!=null&&out.isNotEmpty())
+                            try{
+                                when(out[0].toInt()){
+                                    2->{val n=socket.write(ByteBuffer.wrap(out,1,out.size-1));if(n>0)tx+=n}
+                                    3,4->{
+                                        val p=out.copyOfRange(1,out.size)
+                                        try{
+                                            if(addr(p,p.size,false) !in locals)return
+                                            if(out[0].toInt()==3){
+                                                val f=probe?.flow?.get()?:return
+                                                val t=flowTuple(p,p.size)?:return
+                                                if(f.generation!=g||t.protocol!=6||t.local!=f.remote||t.remote!=f.local)return
+                                            }else if(!verified)return
+                                            val n=io.write(p,p.size)
+                                            if(n>0&&n!=p.size)error("Short TUN packet")
+                                        }finally{p.fill(0)}
+                                    }
+                                }
+                            }finally{out.fill(0)}
+                        }
+                        output(native.operate(0,g,empty,0,""))
+                        while(allowed()){
+                            val now=SystemClock.elapsedRealtime()
+                            if(!verified&&now>=deadline)break
+                            if(cm.getNetworkCapabilities(upstream)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true)break
+                            if(native.phase()==0||native.phase()==4)break
+                            if(native.phase()==2&&probe==null){
+                                ownedVpn()?.let{v->probe=GuardedVpnProbe().also{it.start(v,probeAddress,g)};publish(country,"checking_country",attempt)}
+                            }
+                            val result=probe?.result?.get()
+                            if(!verified&&result!=null&&result.generation==g){
+                                val observed=result.country
+                                if(observed!=country.code||!native.confirm(g,observed)){
+                                    if(observed!=null)SecurityAlerts.report(this,SimpleFinding("vpn:country-mismatch","VPN exit country mismatch","Selected "+country.label+"; observed "+observed+". Candidate rejected.",category="Security"))
+                                    publish(country,if(observed==null)"country_unknown" else "country_mismatch",attempt);break
+                                }
+                                verified=true;retry.recordSuccess(config,now-started);publish(country,"connected",attempt,rx,tx)
+                            }
+                            if(now>=nextTick){output(native.operate(5,g,empty,0,""));nextTick=now+250;if(native.phase()==0)break}
+                            repeat(32){
+                                encrypted.clear()
+                                val n=socket.read(encrypted)
+                                if(n<=0)return@repeat
+                                if(n>2048)return@repeat
+                                rx+=n
+                                output(native.operate(3,g,encrypted.array(),n,source))
+                                // BoringTun may emit queued datagrams after handshake.
+                                repeat(8){val q=native.operate(4,g,empty,0,"");if(q==null||q.firstOrNull()!=2.toByte()){q?.fill(0);return@repeat};output(q)}
+                                encrypted.array().fill(0,0,n)
+                            }
+                            val ready=io.await(true,false,15)
+                            if(ready.read){
+                                val n=io.read(packet)
+                                if(n<0)error("TUN closed")
+                                if(n>0){
+                                    try{
+                                        if(n>initial.mtu||addr(packet,n,true) !in locals)continue
+                                        val f=probe?.flow?.get()
+                                        val t=if(f!=null||verified)flowTuple(packet,n)else null
+                                        if(!verified){
+                                            if(f!=null&&f.generation==g&&t?.protocol==6&&t.local==f.local&&t.remote==f.remote&&ownerEvidence(this,packet,n,android.os.Process.myUid())==OwnerEvidence.MATCHED)
+                                                output(native.operate(2,g,packet,n,""))
+                                        }else{
+                                            if(t!=null&&NativeCore.observedFlow(packet,n)!=null){
+                                                val last=sampleTimes[t]
+                                                if(last==null||now-last>=1000){
+                                                    if(sampleTimes.size>=1024)sampleTimes.entries.iterator().let{it.next();it.remove()}
+                                                    sampleTimes[t]=now
+                                                    LiveNetworkEvidence.observe(this,t.protocol,t.local.address.hostAddress.orEmpty(),t.local.port,t.remote.address.hostAddress.orEmpty(),t.remote.port,n,NativeCore.observedDnsQuestion(packet,n).orEmpty())
+                                                }
+                                            }else LiveNetworkEvidence.unsupported()
+                                            output(native.operate(1,g,packet,n,""))
+                                        }
+                                    }finally{packet.fill(0,0,n)}
+                                }
+                            }
+                            if(verified&&now>=nextStatus){publish(country,"connected",attempt,rx,tx);nextStatus=now+1000}
+                        }
+                    }
+                }catch(_:Exception){/* bounded attempt, no key or endpoint logs */}
+                finally{probe?.stop();native.pause();encrypted.array().fill(0);packet.fill(0)}
+                if(!allowed())break
+                retry.recordFailure(config)
+                publish(country,"retrying",attempt)
+                retryAt=SystemClock.elapsedRealtime()+retry.failureDelayMs()
+            }
+            if(!stop.get())final="revoked"
+        }catch(_:Exception){final="failed"}
+        finally{
+            runCatching{native.close()}
+            packet.fill(0);encrypted.array().fill(0)
+            runCatching{fd?.close()}
+            LiveNetworkEvidence.end()
+            Handler(mainLooper).post{
+                worker=null;GlobalVpnControllerService.guardedStatus(GlobalVpnStatus(phase=final))
+                stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+            }
+        }
+    }
+    override fun onRevoke(){stop.set(true);super.onRevoke()}
+    override fun onDestroy(){stop.set(true);super.onDestroy()}
+}

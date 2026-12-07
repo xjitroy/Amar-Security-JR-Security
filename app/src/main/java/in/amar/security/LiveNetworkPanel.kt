@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
     OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(tr("Live network monitoring","লাইভ নেটওয়ার্ক মনিটরিং"),style=MaterialTheme.typography.titleLarge)
-            Text(tr("Built-in local TCP/UDP forwarding candidate. No remote VPN server. Device validation required; unsupported traffic may fail.","বিল্ট-ইন লোকাল TCP/UDP ফরওয়ার্ডিং পরীক্ষামূলক। বাইরের VPN সার্ভার নেই। ফোনে যাচাই প্রয়োজন; অসমর্থিত ট্রাফিক ব্যর্থ হতে পারে।"),style=MaterialTheme.typography.bodySmall)
+            Text(if(showStart)tr("Built-in local TCP/UDP forwarding candidate. No remote VPN server. Device validation required; unsupported traffic may fail.","বিল্ট-ইন লোকাল TCP/UDP ফরওয়ার্ডিং পরীক্ষামূলক। বাইরের VPN সার্ভার নেই। ফোনে যাচাই প্রয়োজন; অসমর্থিত ট্রাফিক ব্যর্থ হতে পারে।")else tr("Guarded Normal VPN · pre-encryption outgoing samples after exit verification. Experimental.","Guarded Normal VPN · exit যাচাইয়ের পরে এনক্রিপশনের আগের স্যাম্পল। পরীক্ষামূলক।"),style=MaterialTheme.typography.bodySmall)
             if(showStart){
                 if(status.active)MotionOutlinedButton(onClick={LocalMonitorService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Stop monitoring","মনিটরিং বন্ধ করুন"))}
                 else MotionButton(enabled=LocalMonitorNative.available,onClick={

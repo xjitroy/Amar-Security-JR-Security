@@ -14,3 +14,6 @@ cargo ndk -t arm64-v8a -t x86_64 -p 30 -o ../../app/src/main/jniLibs build --rel
 
 cd ../local-monitor
 cargo ndk -t arm64-v8a -t x86_64 -p 30 -o ../../app/src/main/jniLibs build --release --lib
+
+cd ../wireguard-transport
+cargo ndk -t arm64-v8a -t x86_64 -p 30 -o ../../app/src/main/jniLibs build --release --lib

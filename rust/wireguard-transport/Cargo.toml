@@ -3,5 +3,10 @@ name = "amar_wireguard_transport"
 version = "0.1.0"
 edition = "2021"
 publish = false
+[lib]
+crate-type = ["rlib", "cdylib"]
 [dependencies]
 boringtun = { version = "=0.7.1", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.21.1"
