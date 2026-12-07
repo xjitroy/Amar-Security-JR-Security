@@ -70,6 +70,7 @@ internal fun FirewallPanel(app:AppEntry) {
         if(FirewallState.state.value.target!=null || FirewallState.state.value.phase=="Starting"){
             message="Stop the active firewall first";return
         }
+        if(!noVisibleVpn(context)){message="Stop the existing VPN first; no replacement requested";return}
         runCatching {
             FirewallState.update("Starting")
             LocalFirewallService.start(context,app,observe,minutes,if(singleHost)host.trim()else null,transport,observe&&inspectDns,forwardUdp,foregroundOnly)
@@ -139,10 +140,11 @@ internal fun FirewallPanel(app:AppEntry) {
         if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text((if(forwardUdp)"Test UDP forwarding for " else "Block internet for ")+app.label+"?")},
-        text={Text(if(forwardUdp)"For ${app.label}, forward supported IPv4 UDP datagrams only to ${host.trim()} using protected local sockets on the currently visible network. Other protocols to that address may stop working. Android may replace another VPN. Stop ends the session and clears its counters. No always-on or lockdown. Foreground-only evidence gate: $foregroundOnly. Duration: ${if(minutes==0)"manual stop"else "$minutes minutes"}." else "This discards routed traffic for the selected app while the local VPN is active. Scope: ${if(singleHost)host.trim() else "all IPv4 and IPv6 destinations"}. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. Transport: $transport; on change or ambiguous evidence the selected-transport session stops. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled IPs are kept only in memory until stop. If DNS inspection is separately selected, up to 64 query names are kept in memory; names may reveal private interests. No data is exported or sent.")},
+        text={Text(if(forwardUdp)"For ${app.label}, forward supported IPv4 UDP datagrams only to ${host.trim()} using protected local sockets on the currently visible network. Other protocols to that address may stop working. An existing visible VPN must be stopped first. Android visibility can be incomplete. Stop ends the session and clears its counters. No always-on or lockdown. Foreground-only evidence gate: $foregroundOnly. Duration: ${if(minutes==0)"manual stop"else "$minutes minutes"}." else "This discards routed traffic for the selected app while the local VPN is active. Scope: ${if(singleHost)host.trim() else "all IPv4 and IPv6 destinations"}. Notifications and sync may stop. An existing visible VPN must be stopped first. Android VPN visibility can be incomplete. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. Transport: $transport; on change or ambiguous evidence the selected-transport session stops. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled IPs are kept only in memory until stop. If DNS inspection is separately selected, up to 64 query names are kept in memory; names may reveal private interests. No data is exported or sent.")},
         confirmButton={TextButton(onClick={
             confirm=false
             runCatching {
+                if(!noVisibleVpn(context)){message="Existing VPN or unavailable network evidence; stop it before continuing";return@runCatching}
                 val request=VpnService.prepare(context)
                 if(request==null)start() else {pending=true;consent.launch(request)}
             }.onFailure{pending=false;message="VPN setup unavailable"}
