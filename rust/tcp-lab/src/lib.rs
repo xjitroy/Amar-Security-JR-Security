@@ -12,7 +12,7 @@ mod tests {
 
     // Synthetic bytes only. Exercise the mature TCP state machine rather than
     // building an ad-hoc handshake in the Android VPN worker.
-    fn exchange(address: IpAddress, prefix: u8) {
+    fn exchange(address: IpAddress, prefix: u8, half_close: bool) {
         const SIZE: usize = 8192;
         const BUFFER: usize = 1024;
         let mut device = Loopback::new(Medium::Ip);
@@ -41,13 +41,21 @@ mod tests {
         let mut received = Vec::with_capacity(SIZE);
         let mut echoed = Vec::with_capacity(SIZE);
         let mut buf = [0; 333];
+        let mut client_closed = false;
+        let mut server_closed = false;
+        let mut last_poll = 0;
         // Simulated monotonic time, fixed upper bound, no actual sleeping.
         for millis in (0..30_000).step_by(5) {
+            last_poll = millis;
             let _ = iface.poll(Instant::from_millis(millis), &mut device, &mut sockets);
             {
                 let s = sockets.get_mut::<tcp::Socket>(client);
                 if sent < SIZE && s.can_send() {
                     sent += s.send_slice(&input[sent..]).unwrap();
+                }
+                if half_close && sent == SIZE && !client_closed {
+                    s.close();
+                    client_closed = true;
                 }
                 if s.can_recv() {
                     let n = s.recv_slice(&mut buf).unwrap();
@@ -62,8 +70,13 @@ mod tests {
                     received.extend_from_slice(&buf[..n]);
                     assert!(received.len() <= SIZE);
                 }
-                if received.len() == SIZE && returned < SIZE && s.can_send() {
+                if received.len() == SIZE && returned < SIZE && s.can_send()
+                    && (!half_close || s.state() == tcp::State::CloseWait) {
                     returned += s.send_slice(&response[returned..]).unwrap();
+                }
+                if half_close && returned == SIZE && !server_closed {
+                    s.close();
+                    server_closed = true;
                 }
             }
             if received.len() == SIZE && echoed.len() == SIZE {
@@ -75,9 +88,13 @@ mod tests {
         assert_eq!(received, input, "client-to-server bytes changed");
         assert_eq!(echoed, response, "server-to-client bytes changed");
 
-        sockets.get_mut::<tcp::Socket>(client).close();
-        sockets.get_mut::<tcp::Socket>(server).close();
-        for millis in (30_000..120_000).step_by(5) {
+        if half_close {
+            assert!(client_closed && server_closed);
+        } else {
+            sockets.get_mut::<tcp::Socket>(client).close();
+            sockets.get_mut::<tcp::Socket>(server).close();
+        }
+        for millis in ((last_poll + 5)..(last_poll + 120_000)).step_by(5) {
             let _ = iface.poll(Instant::from_millis(millis), &mut device, &mut sockets);
             if !sockets.get::<tcp::Socket>(client).is_active()
                 && !sockets.get::<tcp::Socket>(server).is_active() {
@@ -89,11 +106,21 @@ mod tests {
 
     #[test]
     fn ipv4_bidirectional_bounded_buffers() {
-        exchange(IpAddress::v4(127, 0, 0, 1), 8);
+        exchange(IpAddress::v4(127, 0, 0, 1), 8, false);
+    }
+
+    #[test]
+    fn ipv4_half_close_keeps_reverse_stream_open() {
+        exchange(IpAddress::v4(127, 0, 0, 1), 8, true);
+    }
+
+    #[test]
+    fn ipv6_half_close_keeps_reverse_stream_open() {
+        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, true);
     }
 
     #[test]
     fn ipv6_bidirectional_bounded_buffers() {
-        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128);
+        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, false);
     }
 }
