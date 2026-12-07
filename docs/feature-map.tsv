@@ -1,6 +1,6 @@
 feature_id	original_priority	original_module	original_feature	original_test_ids	workstream	dependency_checkpoints	source_status	acceptance_status	evidence	blocker
 F001	P0	Core	App inventory	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F002	P0	Core	User/system/disabled/hidden filter	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F002	P0	Core	User/system/disabled/hidden filter	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	Inventory.kt; MainActivity.kt	No-launcher distinction added; actual filter/device coverage untested
 F003	P0	Core	Search and sort	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F004	P0	Core	Select all filtered/eligible	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F005	P0	Core	Individual/bulk selection	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
@@ -92,7 +92,7 @@ F090	P2	App manager	Temporary freeze	T10,T11	S2-AppManager	F012,F013,F014,F015,F
 F091	P2	App manager	Unused app hibernation	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F092	P2	App manager	Bloatware review/current user uninstall	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F093	P2	App manager	Restore preinstalled apps	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
-F094	P2	App manager	Manual uninstall individual/bulk	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F094	P2	App manager	Manual uninstall individual/bulk	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	RELATED_SOURCE	UNTESTED	AppLifecyclePanel.kt; MainActivity.kt	Native individual uninstall confirmation and readback only; bulk and device acceptance pending
 F095	P2	App manager	Clear data	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F096	P2	App manager	Cache-only when supported	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F097	P2	App manager	Base/split APK extraction	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
@@ -123,7 +123,7 @@ F121	P3	Network intelligence	Wi-Fi/mobile policy	T12–T15	S5-Network	F015,F023,
 F122	P3	Network intelligence	Encrypted DNS optional	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F123	P3	Network intelligence	Always-on/lockdown opt-in	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F124	P3	Security/privacy	Dangerous/excessive permission audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F125	P3	Security/privacy	Hidden apps	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F125	P3	Security/privacy	Hidden apps	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	Inventory.kt; MainActivity.kt	Visible launcher declaration filter; cannot infer intentionally hidden apps; device coverage pending
 F126	P3	Security/privacy	SDK/tracker fingerprints	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
 F127	P3	Security/privacy	Signature and hash integrity	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F128	P3	Security/privacy	Debuggable apps	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
@@ -134,11 +134,11 @@ F132	P3	Security/privacy	Overlay/accessibility/admin/listener audit	T15,T16,T21,
 F133	P3	Security/privacy	Unknown installer audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F134	P3	Security/privacy	Camera/mic access audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
 F135	P3	Security/privacy	Clipboard access when visible	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
-F136	P3	Security/privacy	Root/bootloader/verified boot indicators	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F136	P3	Security/privacy	Root/bootloader/verified boot indicators	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	DeviceSecurityPanel.kt	Bounded read-only verified boot/build properties; no attestation or definitive root detection; device test pending
 F137	P3	Security/privacy	Patch check	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F138	P3	Security/privacy	ADB security	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F139	P3	Security/privacy	Certificate audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
-F140	P3	Security/privacy	VPN/proxy audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F139	P3	Security/privacy	Certificate audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	DeviceSecurityPanel.kt	Visible Android CA alias counts and user CA fingerprints/validity; coverage and device test pending
+F140	P3	Security/privacy	VPN/proxy audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	DeviceSecurityPanel.kt	Visible active VPN transport and default proxy; not whole-device evidence; device test pending
 F141	P3	Security/privacy	Known malware indicators	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
 F142	P3	Security/privacy	Spyware risk indicators	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
 F143	P3	Security/privacy	App install/update diff	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
@@ -156,8 +156,8 @@ F154	P3	Notifications	Smart suggestions	T04,T07,T22	S4-PowerAutomation	F009,F012
 F155	P3	Notifications	No message storage	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F156	P4	Automation	Trigger screen/battery/charging/thermal/time/package changes	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F157	P4	Automation	Anomaly-triggered suggestion	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F158	P4	Automation	Conditions and cooldown	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
-F159	P4	Automation	Rule preview/enable/disable	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F158	P4	Automation	Conditions and cooldown	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	rust/src/automation.rs; AutomationPanel.kt; PowerHistory.kt	Local configured advisory condition/cooldown with preview and persisted last suggestion; full triggers, hysteresis and actual device validation pending
+F159	P4	Automation	Rule preview/enable/disable	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	AutomationPanel.kt; PowerHistoryPanel.kt; PowerHistory.kt	Persistent advisory rule editor and preview; not full action automation
 F160	P4	Automation	Reversible actions	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F161	P4	Automation	Restore on end	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F162	P4	Automation	Conflict handling	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
@@ -168,12 +168,12 @@ F166	P4	Time machine	Configuration diff	T06,T22	S1-Core	F012,F013,F023	RELATED_S
 F167	P4	Time machine	Restore verified fields	T06,T22	S1-Core	F012,F013,F023	UNMAPPED	UNTESTED		Implement or review against original requirement
 F168	P4	Time machine	Export and retention controls	T06,T22	S1-Core	F012,F013,F023	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F169	P4	Time machine	Interrupted batch reconciliation	T06,T22	S1-Core	F012,F013,F023	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F170	P4	Experience	Minimal home and advanced tools	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F171	P4	Experience	English/Bengali	T20,T25	S0-Experience		UNMAPPED	UNTESTED		Implement or review against original requirement
-F172	P4	Experience	Light/dark/AMOLED/dynamic color	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F173	P4	Experience	Accessible controls	T20,T25	S0-Experience		UNMAPPED	UNTESTED		Implement or review against original requirement
-F174	P4	Experience	Responsive layout	T20,T25	S0-Experience		UNMAPPED	UNTESTED		Implement or review against original requirement
-F175	P4	Experience	Smooth reduced-motion transitions	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F170	P4	Experience	Minimal home and advanced tools	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	MainActivity.kt; ExperienceSettings.kt	Localized primary shell and adaptive priority tiles; full screen design audit pending
+F171	P4	Experience	English/Bengali	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	ExperienceSettings.kt; values/experience_strings.xml; values-bn/experience_strings.xml; MainActivity.kt; ShizukuSetup.kt	Persistent EN/BN shell; advanced controls/evidence translation and T20 pending
+F172	P4	Experience	Light/dark/AMOLED/dynamic color	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	ExperienceSettings.kt; MainActivity.kt	Persistent system/light/dark/AMOLED/dynamic themes; device contrast/rendering pending
+F173	P4	Experience	Accessible controls	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	ExperienceSettings.kt; MainActivity.kt; ShizukuSetup.kt	Heading semantics, 48dp shared targets, meaningful nav icons and large-text variants; TalkBack/contrast/focus test pending
+F174	P4	Experience	Responsive layout	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	MainActivity.kt; ShizukuSetup.kt	Adaptive home tiles, constrained wide content, wrapping filters and large-text setup; full 320dp/tablet landscape and 200% font testing pending
+F175	P4	Experience	Smooth reduced-motion transitions	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	MainActivity.kt; ShizukuSetup.kt; BrandMotion.kt	Reduced-motion-aware shared animations; runtime verification pending
 F176	P4	Experience	Offline no ads/telemetry	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F177	P4	Experience	Capability/evidence labels	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F178	P4	Experience	Self diagnostics	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
