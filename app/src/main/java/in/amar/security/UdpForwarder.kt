@@ -14,7 +14,7 @@ import java.nio.channels.DatagramChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long,val foregroundAllowed:Boolean?=null)
+internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long,val foregroundAllowed:Boolean?=null,val sentPayloadBytes:Long=0,val replyPayloadBytes:Long=0)
 internal object UdpEvidence{
     private val mutable=MutableStateFlow<UdpReport?>(null)
     val state=mutable.asStateFlow()
@@ -42,6 +42,8 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
     private var sent=0L
     private var received=0L
     private var dropped=0L
+    private var sentPayloadBytes=0L
+    private var replyPayloadBytes=0L
     private var nextReport=0L
     private var nextNetworkCheck=0L
     private var nextForegroundCheck=0L
@@ -72,6 +74,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
             if(length==payloadOffset||f.channel.write(payload)!=length-payloadOffset){drop();return}
             f.touched=SystemClock.elapsedRealtime()
             if(sent<Long.MAX_VALUE)sent++
+            sentPayloadBytes+=minOf((length-payloadOffset).toLong(),Long.MAX_VALUE-sentPayloadBytes)
         }catch(_:Exception){flows.remove(key);runCatching{f.channel.close()};drop()}
     }
     fun tick(){
@@ -93,26 +96,28 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
             if(now-f.touched>30000L){runCatching{f.channel.close()};iterator.remove();continue}
             try{
                 // At most four replies per flow per iteration, bound work and buffer size.
-                repeat(4){
+                for(i in 0 until 4){
                     replyBuffer.clear()
-                    if(f.channel.receive(replyBuffer)!=null){
+                    if(f.channel.receive(replyBuffer)==null)break
+                    try{
                         val size=replyBuffer.position()
                         if(size>maxPayload){drop()}else{
                             val packet=NativeCore.udpResponse(addressBytes,key.destination,key.source,replyBuffer.array(),size)
                             if(packet==null){drop()}else{
                                 try{if(Os.write(tun,packet,0,packet.size)==packet.size){
                                     if(received<Long.MAX_VALUE)received++
+                                    replyPayloadBytes+=minOf(size.toLong(),Long.MAX_VALUE-replyPayloadBytes)
                                     f.touched=now
                                 }else drop()}finally{packet.fill(0)}
                             }
                         }
-                    }
+                    }finally{replyBuffer.array().fill(0)}
                 }
-            }catch(_:Exception){runCatching{f.channel.close()};iterator.remove();drop()}
+            }catch(_:Exception){replyBuffer.array().fill(0);runCatching{f.channel.close()};iterator.remove();drop()}
         }
         if(now>=nextReport){
             nextReport=now+1000L
-            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped,if(foregroundOnly)foregroundAllowed else null))
+            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped,if(foregroundOnly)foregroundAllowed else null,sentPayloadBytes,replyPayloadBytes))
         }
     }
     override fun close(){
