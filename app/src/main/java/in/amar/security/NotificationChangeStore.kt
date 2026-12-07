@@ -140,11 +140,11 @@ internal class NotificationChangeStore(context:Context){
         val listing=withContext(Dispatchers.IO){listLocked()}
         val boot=bootCount()
         var resolved=0
+        val apps=withContext(Dispatchers.IO){inventory(appContext).associateBy{it.packageName}}
         for(r in listing.records){
             val deadline=r.expiresElapsed ?: continue
             if(boot==r.boot&&android.os.SystemClock.elapsedRealtime()<deadline)continue
-            val apps=withContext(Dispatchers.IO){inventory(appContext)}
-            val app=apps.firstOrNull{r.matches(it)} ?: continue
+            val app=apps[r.pkg]?.takeIf{r.matches(it)} ?: continue
             val actual=current(app)
             if(actual==r.before){withContext(Dispatchers.IO){file(r.pkg).delete()};resolved++;continue}
             if(actual!=r.after)continue
