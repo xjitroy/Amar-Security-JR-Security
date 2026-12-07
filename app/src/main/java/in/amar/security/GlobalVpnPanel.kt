@@ -125,6 +125,7 @@ import kotlinx.coroutines.withContext
                 if(serverSnapshot.checked>0){
                     Text(tr("VPN Gate listed relays: ","VPN Gate তালিকাভুক্ত রিলে: ")+ranked.size+(if(serverSnapshot.stale)tr(" · stale"," · পুরোনো")else ""),style=MaterialTheme.typography.bodyMedium)
                     Text(tr("Updated: ","আপডেট: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(serverSnapshot.checked)),style=MaterialTheme.typography.bodySmall)
+                    Text(tr("OpenVPN profile preflight: ","OpenVPN প্রাথমিক প্রোফাইল যাচাই: ")+ranked.count{it.profileMetadata!=null}+tr(" structurally recognized · not connected","টি গঠন শনাক্ত · সংযুক্ত নয়"),style=MaterialTheme.typography.bodySmall)
                     ranked.firstOrNull()?.ping?.let{Text(tr("Lowest directory-reported ping: ","তালিকায় সর্বনিম্ন ping: ")+"$it ms",style=MaterialTheme.typography.bodySmall)}
                 }
                 Text(tr("VPNBook published endpoints: ","VPNBook প্রকাশিত সার্ভার: ")+FreeWireProvider.serverCount(country)+(if(serverSnapshot.wireStale)tr(" · cached/unverified"," · পুরোনো/যাচাই হয়নি")else ""),style=MaterialTheme.typography.bodySmall)
