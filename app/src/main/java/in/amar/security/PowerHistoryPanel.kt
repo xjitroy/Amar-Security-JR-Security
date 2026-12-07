@@ -65,6 +65,7 @@ internal fun PowerHistoryPanel(onBack:()->Unit){
                 }
             }
         }
+        AutomationPanel()
         Button(enabled=!busy,onClick={action{message=withContext(Dispatchers.IO){PowerHistory.capture(context)}}}){Text("Capture battery sample")}
         OutlinedButton(enabled=!busy,onClick={action{message="Refreshed"}}){Text("Refresh history")}
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
