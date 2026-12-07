@@ -37,3 +37,5 @@ pub mod indicators;
 pub mod dns_metadata;
 
 pub mod standby;
+
+pub mod geoip;
