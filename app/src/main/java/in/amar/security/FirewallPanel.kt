@@ -39,12 +39,26 @@ internal fun FirewallPanel(app:AppEntry) {
     var pending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var observe by remember { mutableStateOf(false) }
+    var inspectDns by remember { mutableStateOf(false) }
     var minutes by remember { mutableIntStateOf(0) }
     var singleHost by remember { mutableStateOf(false) }
     var host by remember { mutableStateOf("") }
     var transport by remember { mutableStateOf("any") }
-    var endpoints by remember { mutableStateOf<List<ObservedEndpoint>>(emptyList()) }
-    LaunchedEffect(state.target){endpoints=emptyList()}
+    var evidence by remember { mutableStateOf(DiscardSnapshot(null,emptyList(),emptyList(),false)) }
+    var freshCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.target,app.packageName){
+        evidence=DiscardSnapshot(null,emptyList(),emptyList(),false);freshCount=0
+        var seen=emptySet<String>()
+        if(state.target==app.packageName){
+            while(FirewallState.state.value.target==app.packageName){
+                val next=DiscardEvidence.forApp(app.packageName)
+                val addresses=next.ips.map{it.ip}.toSet()
+                freshCount=(freshCount+addresses.count{it !in seen}).coerceAtMost(128)
+                seen=addresses;evidence=next
+                kotlinx.coroutines.delay(1000L)
+            }
+        }
+    }
     LaunchedEffect(app.packageName,app.lastUpdated) {
         eligible=withContext(Dispatchers.IO){firewallEligible(context,app)}
         checked=true
@@ -55,7 +69,7 @@ internal fun FirewallPanel(app:AppEntry) {
         }
         runCatching {
             FirewallState.update("Starting")
-            LocalFirewallService.start(context,app,observe,minutes,if(singleHost)host.trim()else null,transport)
+            LocalFirewallService.start(context,app,observe,minutes,if(singleHost)host.trim()else null,transport,observe&&inspectDns)
         }.onFailure {
             FirewallState.update("Not started")
             message="Android refused firewall startup"
@@ -87,17 +101,29 @@ internal fun FirewallPanel(app:AppEntry) {
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
             for(n in listOf(0,15,30,60))FilterChip(selected=minutes==n,enabled=state.target==null&&!pending&&state.phase!="Starting",onClick={minutes=n},label={Text(if(n==0)"Manual" else "$n min")})
         }
-        Row { Checkbox(checked=observe,onCheckedChange={observe=it},enabled=state.target==null&&!pending&&state.phase!="Starting"); Text("Inspect sampled destination IPs during block (optional)") }
+        Row { Checkbox(checked=observe,onCheckedChange={observe=it;if(!it)inspectDns=false},enabled=state.target==null&&!pending&&state.phase!="Starting"); Text("Inspect sampled destination IPs during block (optional)") }
+        if(observe)Row{
+            Checkbox(checked=inspectDns,onCheckedChange={inspectDns=it},enabled=state.target==null&&!pending&&state.phase!="Starting")
+            Text("Also inspect sampled plain DNS query names (optional; private)")
+        }
         FirewallStatusPanel()
-        if(state.target==app.packageName&&DiscardEvidence.isEnabled()){
-            OutlinedButton(onClick={endpoints=DiscardEvidence.snapshot()}){Text("Refresh sampled IPs")}
-            Text("Sampled blocked packet destinations, not successful connections. No DNS, payload, or reputation inferred. Cleared on stop.",style=MaterialTheme.typography.bodySmall)
-            for(endpoint in endpoints.take(20))Text(endpoint.ip+" · "+endpoint.samples+" samples")
+        if(state.target==app.packageName&&evidence.target==app.packageName){
+            Text("$freshCount first-seen sampled blocked IPs in this review",style=MaterialTheme.typography.titleSmall)
+            Text("Live review of sampled discarded packet metadata only, not successful connections. Sampling can miss destinations. Cleared on stop.",style=MaterialTheme.typography.bodySmall)
+            for(endpoint in evidence.ips.sortedByDescending{it.lastSeen}.take(20)){
+                val age=((android.os.SystemClock.elapsedRealtime()-endpoint.firstSeen).coerceAtLeast(0)/1000)
+                Text(endpoint.ip+" · "+endpoint.samples+" samples · first seen "+age+"s ago")
+            }
+            if(evidence.inspectDns){
+                Text("Sampled plain DNS questions",style=MaterialTheme.typography.titleSmall)
+                Text("Only uncompressed UDP queries to port 53 in discarded packets. Not resolved IPs or browsing history. Encrypted, fragmented and unsupported traffic is not decoded.",style=MaterialTheme.typography.bodySmall)
+                for(q in evidence.dns.sortedByDescending{it.lastSeen}.take(20))Text(q.name+" · "+q.samples+" samples",style=MaterialTheme.typography.bodySmall)
+            }
         }
         if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Block internet for "+app.label+"?")},
-        text={Text("This stops the selected app's routed IPv4 and IPv6 traffic while the local VPN is active. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. Transport: $transport; on change or ambiguous evidence the selected-transport session stops. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled destination IPs are kept only in memory until stop.")},
+        text={Text("This discards routed traffic for the selected app while the local VPN is active. Scope: ${if(singleHost)host.trim() else "all IPv4 and IPv6 destinations"}. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. Transport: $transport; on change or ambiguous evidence the selected-transport session stops. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled IPs are kept only in memory until stop. If DNS inspection is separately selected, up to 64 query names are kept in memory; names may reveal private interests. No data is exported or sent.")},
         confirmButton={TextButton(onClick={
             confirm=false
             runCatching {
