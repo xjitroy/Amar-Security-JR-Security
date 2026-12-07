@@ -20,8 +20,11 @@ internal object CountryVpnProfiles {
     val profiles=mutable.asStateFlow()
     @Synchronized fun put(country:VpnCountry,configs:List<Config>){
         require(configs.isNotEmpty()&&configs.size<=20)
-        mutable.value=mutable.value+(country to configs.distinct())
+        val merged=(mutable.value[country].orEmpty()+configs).distinct()
+        require(merged.size<=20){"Country profile limit"}
+        mutable.value=mutable.value+(country to merged)
     }
+    @Synchronized fun clear(country:VpnCountry){mutable.value=mutable.value-country}
     fun read(c:Context,uri:Uri):Config {
         val data=c.contentResolver.openInputStream(uri)?.use { input ->
             val bytes=java.io.ByteArrayOutputStream()

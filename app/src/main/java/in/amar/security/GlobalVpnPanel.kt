@@ -1,6 +1,10 @@
 package `in`.amar.security
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.net.VpnService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +32,9 @@ import kotlinx.coroutines.withContext
     var requested by remember{mutableStateOf<VpnCountry?>(null)}
     var importCountry by remember{mutableStateOf<VpnCountry?>(null)}
     var setup by remember{mutableStateOf(false)}
+    var chooseCountry by remember{mutableStateOf(false)}
+    var countryQuery by remember{mutableStateOf("")}
+    var freeConfirmed by remember{mutableStateOf(false)}
     var importing by remember{mutableStateOf(false)}
     var notice by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
@@ -48,7 +55,7 @@ import kotlinx.coroutines.withContext
                 try{
                     val items=withContext(Dispatchers.IO){require(uris.size<=20);uris.map{CountryVpnProfiles.read(c,it)}}
                     CountryVpnProfiles.put(selected,items)
-                    notice=tr("Trusted profiles loaded for this app session.","এই অ্যাপ সেশনের জন্য বিশ্বস্ত প্রোফাইল লোড হয়েছে।")
+                    notice=tr("Free profiles added to the selected country pool for this session.","নির্বাচিত দেশের পুলে এই সেশনের জন্য ফ্রি প্রোফাইল যোগ হয়েছে।")
                 }catch(_:Exception){notice=tr("Invalid or unsupported VPN profiles. No changes saved.","ভুল বা অসমর্থিত VPN প্রোফাইল। কোনো পরিবর্তন সংরক্ষিত হয়নি।")}
                 finally{importing=false}
             }
@@ -57,15 +64,16 @@ import kotlinx.coroutines.withContext
     ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha=.9f))){
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(tr("Normal VPN","সাধারণ VPN"),style=MaterialTheme.typography.titleLarge)
+            Text(tr("Free profiles only · No in-app purchases","শুধু ফ্রি প্রোফাইল · অ্যাপের মধ্যে কোনো কেনাকাটা নয়"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
             Text(globalVpnPhase(state.phase,bn),style=MaterialTheme.typography.bodyMedium)
             if(state.active){Text(state.country?.label.orEmpty());Text(tr("Country locked · Automatic retry until connected","দেশ লক করা আছে · সংযোগ না হওয়া পর্যন্ত পুনঃচেষ্টা"),style=MaterialTheme.typography.bodySmall);MotionOutlinedButton(onClick={GlobalVpnControllerService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Disconnect","সংযোগ বন্ধ"))}}
             else {
-                VpnCountry.entries.forEach{item->
-                    Row(verticalAlignment=Alignment.CenterVertically){
-                        RadioButton(selected=country==item,onClick={country=item},enabled=!importing)
-                        Text(item.label)
-                    }
+                Text(tr("Selected country","নির্বাচিত দেশ"),style=MaterialTheme.typography.labelLarge)
+                MotionOutlinedButton(enabled=!importing,onClick={countryQuery="";chooseCountry=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
+                    Text(country.flag+"  "+country.label,modifier=Modifier.weight(1f))
+                    Text(tr("Change","বদলান"))
                 }
+                Text(tr("Loaded free profiles: ","লোড করা ফ্রি প্রোফাইল: ")+(profiles[country]?.size?:0),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Connect checks the VPN exit country using an HTTPS request to Cloudflare. The service sees the VPN exit IP; no credentials are sent. A wrong or unknown country is rejected.","Connect চাপলে Cloudflare-এ HTTPS অনুরোধ দিয়ে VPN-এর IP দেশ যাচাই হবে। সেবা VPN-এর exit IP দেখতে পায়; কোনো credentials পাঠানো হয় না। ভুল বা অজানা দেশ বাতিল হবে।"),style=MaterialTheme.typography.bodySmall)
                 MotionButton(enabled=!importing&&profiles[country]?.isNotEmpty()==true,onClick={
                     notice=""
@@ -80,15 +88,42 @@ import kotlinx.coroutines.withContext
                         else runCatching{GlobalVpnControllerService.start(c,country)}.onFailure{notice=tr("Cannot safely start VPN.","নিরাপদে VPN চালু করা যায়নি।")}
                     }
                 },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Connect","সংযোগ করুন"))}
-                if(profiles[country].isNullOrEmpty())Text(tr("No verified provider profiles provisioned for this country.","এই দেশের জন্য অনুমোদিত সার্ভার প্রোফাইল নেই।"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
-                MotionTextButton(onClick={setup=!setup},enabled=!importing){Text(tr("Provider setup","প্রোভাইডার সেটআপ"))}
+                if(profiles[country].isNullOrEmpty())Text(tr("No free profiles loaded for this country. Set up a free provider first.","এই দেশের ফ্রি প্রোফাইল লোড নেই। আগে ফ্রি প্রোভাইডার সেটআপ করুন।"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                MotionTextButton(onClick={setup=!setup;freeConfirmed=false},enabled=!importing){Text(tr("Provider setup","প্রোভাইডার সেটআপ"))}
                 if(setup){
-                    Text(tr("Import trusted full-tunnel WireGuard profiles for the selected country. Credentials stay in memory, not GitHub or cloud. Country is your provider's designation, not a verified geolocation.","নির্বাচিত দেশের বিশ্বস্ত ফুল-টানেল WireGuard প্রোফাইল আমদানি করুন। credentials শুধু মেমোরিতে থাকে, GitHub বা ক্লাউডে নয়। প্রোভাইডারের দেশ ও পর্যবেক্ষিত exit IP দেশের মিল থাকতে হবে।"),style=MaterialTheme.typography.bodySmall)
-                    MotionOutlinedButton(enabled=!importing,onClick={importCountry=country;importer.launch(arrayOf("*/*"))}){Text(tr("Import profiles","প্রোফাইল আমদানি"))}
+                    Text(tr("Use only authorized free full-tunnel WireGuard profiles. Multiple providers may be imported into the same country pool. The app never purchases service or signs into a provider. Profiles remain in memory for this session.","শুধু অনুমোদিত ফ্রি ফুল-টানেল WireGuard প্রোফাইল ব্যবহার করুন। একই দেশে একাধিক প্রোভাইডার যোগ করা যায়। অ্যাপ কোনো পরিষেবা কেনে না বা প্রোভাইডারে লগইন করে না। প্রোফাইল শুধু এই সেশনের মেমোরিতে থাকে।"),style=MaterialTheme.typography.bodySmall)
+                    if(country.protonFreeListed)MotionOutlinedButton(onClick={runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://protonvpn.com/support/wireguard-configurations"))) }.onFailure{notice=tr("Browser unavailable","ব্রাউজার নেই")}},modifier=Modifier.fillMaxWidth()){Text(tr("Proton Free — official setup guide","Proton Free — অফিসিয়াল নির্দেশিকা"))}
+                    MotionTextButton(onClick={runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.vpnbook.com/freevpn/wireguard-vpn"))) }.onFailure{notice=tr("Browser unavailable","ব্রাউজার নেই")}}){Text(tr("VPNBook — optional free profiles","VPNBook — ঐচ্ছিক ফ্রি প্রোফাইল"))}
+                    Text(tr("VPNBook may log connection information and free profiles may expire. Check country and provider terms before import. Availability is not guaranteed.","VPNBook কানেকশন তথ্য লগ করতে পারে এবং ফ্রি প্রোফাইলের মেয়াদ শেষ হতে পারে। আমদানির আগে দেশ ও প্রোভাইডারের শর্ত যাচাই করুন।"),style=MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        MotionCheckbox(checked=freeConfirmed,onCheckedChange={freeConfirmed=it})
+                        Text(tr("I confirm these profiles are authorized and free to use.","আমি নিশ্চিত করছি প্রোফাইলগুলি অনুমোদিত ও বিনামূল্যে ব্যবহারযোগ্য।"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+                    }
+                    MotionOutlinedButton(enabled=!importing&&freeConfirmed,onClick={importCountry=country;importer.launch(arrayOf("*/*"))}){Text(tr("Add free profiles","ফ্রি প্রোফাইল যোগ করুন"))}
+                    if(!profiles[country].isNullOrEmpty())MotionTextButton(enabled=!importing,onClick={CountryVpnProfiles.clear(country)}){Text(tr("Clear selected country profiles","নির্বাচিত দেশের প্রোফাইল সরান"))}
                 }
             }
             Text(tr("Unlimited retries in the selected country while the session is running. No automatic country switching. No always-on. During reconnect, ordinary internet traffic may resume; leak-proof switching is not certified. Local VPN cannot run simultaneously.","সেশন চলাকালীন নির্বাচিত দেশেই সীমাহীন পুনঃচেষ্টা। নিজে থেকে দেশ পরিবর্তন হবে না। Always-on নয়। পুনঃসংযোগে সাধারণ ইন্টারনেট চলতে পারে; লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
             if(notice.isNotBlank())Text(notice,style=MaterialTheme.typography.bodySmall)
         }
     }
+    if(chooseCountry)AlertDialog(onDismissRequest={chooseCountry=false},
+        title={Text(tr("Choose country","দেশ নির্বাচন করুন"))},
+        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedTextField(value=countryQuery,onValueChange={countryQuery=it.take(80)},singleLine=true,modifier=Modifier.fillMaxWidth(),label={Text(tr("Search country","দেশ খুঁজুন"))})
+            Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState())){
+                VpnCountry.entries.filter{it.label.contains(countryQuery,true)||it.code.equals(countryQuery,true)}
+                    .sortedWith(compareByDescending<VpnCountry>{!profiles[it].isNullOrEmpty()}.thenBy{it.ordinal})
+                    .forEach{item->
+                        MotionTextButton(onClick={country=item;chooseCountry=false;freeConfirmed=false;notice=""},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                            Column(Modifier.weight(1f)){
+                                Text(item.flag+"  "+item.label)
+                                Text(if(profiles[item].isNullOrEmpty())tr("Setup needed","সেটআপ প্রয়োজন") else tr("Profiles loaded","প্রোফাইল লোড আছে"),style=MaterialTheme.typography.bodySmall)
+                            }
+                            if(country==item)Text("✓")
+                        }
+                    }
+            }
+        }},
+        confirmButton={MotionTextButton(onClick={chooseCountry=false}){Text(tr("Close","বন্ধ করুন"))}})
 }

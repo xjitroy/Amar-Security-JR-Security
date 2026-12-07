@@ -15,4 +15,10 @@ class VpnExitCountryTest {
         assertNull(VpnExitCountry.parse("loc=ca"))
         assertNull(VpnExitCountry.parse("x".repeat(4097)))
     }
+    @Test fun expandedCountryCodesAreUnique(){
+        assertEquals(27,VpnCountry.entries.size)
+        assertEquals(27,VpnCountry.entries.map{VpnExitCountry.expected(it)}.distinct().size)
+        assertEquals(10,VpnCountry.entries.count{it.protonFreeListed})
+        assertFalse(VpnCountry.INDIA.protonFreeListed)
+    }
 }

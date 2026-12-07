@@ -9,9 +9,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 internal object VpnExitCountry {
-    fun expected(country:VpnCountry):String=when(country){
-        VpnCountry.CANADA->"CA";VpnCountry.INDIA->"IN";VpnCountry.USA->"US"
-    }
+    fun expected(country:VpnCountry):String=country.code
     /** Parse only one exact ISO country field; never trust the CDN data-center code. */
     fun parse(text:String):String? {
         if(text.length>4096)return null

@@ -1,6 +1,18 @@
 package `in`.amar.security
 
-internal enum class VpnCountry(val label:String) { CANADA("Canada"), INDIA("India"), USA("United States") }
+internal enum class VpnCountry(val label:String,val code:String) {
+    CANADA("Canada","CA"), INDIA("India","IN"), USA("United States","US"),
+    UK("United Kingdom","GB"), JAPAN("Japan","JP"), SINGAPORE("Singapore","SG"),
+    GERMANY("Germany","DE"), FRANCE("France","FR"), NETHERLANDS("Netherlands","NL"),
+    SWITZERLAND("Switzerland","CH"), NORWAY("Norway","NO"), POLAND("Poland","PL"),
+    ROMANIA("Romania","RO"), MEXICO("Mexico","MX"), AUSTRALIA("Australia","AU"),
+    SOUTH_KOREA("South Korea","KR"), BRAZIL("Brazil","BR"), UAE("United Arab Emirates","AE"),
+    ITALY("Italy","IT"), SPAIN("Spain","ES"), SWEDEN("Sweden","SE"), FINLAND("Finland","FI"),
+    THAILAND("Thailand","TH"), INDONESIA("Indonesia","ID"), MALAYSIA("Malaysia","MY"),
+    BANGLADESH("Bangladesh","BD"), SOUTH_AFRICA("South Africa","ZA");
+    val flag:String get()=code.map{String(Character.toChars(0x1F1E6+it.code-'A'.code))}.joinToString("")
+    val protonFreeListed:Boolean get()=code in setOf("CA","US","JP","SG","NL","CH","NO","PL","RO","MX")
+}
 
 /** Session-local quality evidence; all candidates receive a turn, with random tie-breaking. */
 internal class CountryVpnRetry<T>(candidates:List<T>, private val shuffle:(List<T>)->List<T> = {it.shuffled()}) {

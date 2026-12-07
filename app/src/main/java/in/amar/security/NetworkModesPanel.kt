@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
     MotionCard(onClick={normal=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Text(tr("Normal VPN","সাধারণ VPN"),style=MaterialTheme.typography.titleMedium,color=if(normal)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-            Text("Canada · India · United States",style=MaterialTheme.typography.bodySmall)
+            Text(tr("Free-only · 27 country options","শুধু ফ্রি · ২৭টি দেশের অপশন"),style=MaterialTheme.typography.bodySmall)
             if(normal)Text(tr("Selected mode","নির্বাচিত মোড"),style=MaterialTheme.typography.labelMedium)
         }
     }
