@@ -199,6 +199,7 @@ class MainActivity: ComponentActivity() {
                             ActivityHistoryPanel(a)
                             SystemReviewPanel(a)
                             AppLifecyclePanel(a)
+                            FreezePanel(a,setupState==ShizukuState.READY)
                         }
                         if(notificationAccess && notificationCounts.active) {
                             val count=notificationCounts.counts[a.packageName] ?: 0
