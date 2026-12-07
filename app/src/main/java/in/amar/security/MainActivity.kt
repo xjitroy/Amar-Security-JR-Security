@@ -179,6 +179,7 @@ class MainActivity: ComponentActivity() {
                             FirewallPanel(a)
                             AppNetworkPanel(a)
                             PermissionAuditPanel(a)
+                            ActivityHistoryPanel(a)
                         }
                         if(notificationAccess && notificationCounts.active) {
                             val count=notificationCounts.counts[a.packageName] ?: 0
@@ -311,6 +312,7 @@ class MainActivity: ComponentActivity() {
                             Text("Sample: ${d?.sampledAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "Unavailable"}")
                             Text("Device counters, not per-app flows. No VPN forwarding or payload monitoring enabled.")
                             FirewallStatusPanel()
+                            SelfDiagnosticsPanel()
                         }
                     }
                     "Security" -> {
