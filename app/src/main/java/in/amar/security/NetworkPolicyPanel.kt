@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
         }){Text("Read actual policy")}
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         report?.let{Text(it)}
-        TextButton(onClick={runCatching{context.startActivity(Intent(Settings.ACTION_DATA_SAVER_SETTINGS))}.onFailure{message="Data Saver settings unavailable"}}){Text("Android Data Saver settings")}
+        TextButton(onClick={runCatching{context.startActivity(Intent(Settings.ACTION_DATA_USAGE_SETTINGS))}.onFailure{message="Data Saver settings unavailable"}}){Text("Android Data Saver settings")}
+        TextButton(onClick={runCatching{context.startActivity(Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS,android.net.Uri.fromParts("package",app.packageName,null)))}.onFailure{message="Per-app data settings unavailable"}}){Text("Review per-app metered data exemption")}
         if(message.isNotEmpty())Text(message)
     }
 }
