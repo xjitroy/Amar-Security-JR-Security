@@ -15,3 +15,5 @@ pub mod snapshots;
 pub mod firewall;
 
 pub mod network;
+
+pub mod power_history;
