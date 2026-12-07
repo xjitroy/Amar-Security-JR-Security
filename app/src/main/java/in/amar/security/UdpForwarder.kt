@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.system.Os
 import java.io.FileDescriptor
 import java.net.InetSocketAddress
+import java.net.InetAddress
 import java.nio.ByteBuffer
 import java.nio.channels.DatagramChannel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,18 +25,22 @@ internal object UdpEvidence{
     @Synchronized fun clear(){generation++;mutable.value=null}
 }
 
-/** One explicit IPv4 or IPv6 host, one selected app. No DNS resolution, TCP,
+/** Up to eight explicit numeric IPv4/IPv6 hosts, one selected app. No DNS resolution, TCP,
  * payload retention, background restart or forwarding to an intermediary. */
-internal class UdpForwarder(private val service:VpnService,private val pkg:String,private val host:String,
+internal class UdpForwarder(private val service:VpnService,private val pkg:String,hosts:List<String>,
     private val network:Network,private val tun:FileDescriptor,private val token:Long,private val foregroundOnly:Boolean):AutoCloseable{
-    private val address=InetAddresses.parseNumericAddress(host)
-    private val addressBytes=address.address
-    private val ipv6=addressBytes.size==16
-    private val maxPayload=if(ipv6)1452 else 1472
-    private val ipHeader=if(ipv6)40 else 20
-    private val destinationOffset=if(ipv6)24 else 16
-    private val payloadOffset=ipHeader+8
-    private data class Key(val source:Int,val destination:Int)
+    private data class Host(val address:InetAddress,val bytes:ByteArray,val ipv6:Boolean){
+        val maxPayload:Int get()=if(ipv6)1452 else 1472
+        val ipHeader:Int get()=if(ipv6)40 else 20
+        val destinationOffset:Int get()=if(ipv6)24 else 16
+        val payloadOffset:Int get()=ipHeader+8
+    }
+    private val destinations=hosts.map{
+        val addr=InetAddresses.parseNumericAddress(it)
+        Host(addr,addr.address,addr.address.size==16)
+    }.also{require(it.size in 1..8)}
+    private val host=hosts.joinToString(", ")
+    private data class Key(val hostIndex:Int,val source:Int,val destination:Int)
     private data class Flow(val channel:DatagramChannel,var touched:Long)
     private val flows=linkedMapOf<Key,Flow>()
     private val replyBuffer=ByteBuffer.allocate(1473)
@@ -58,15 +63,20 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
             check(service.protect(channel.socket())){"VPN socket protection failed"}
             network.bindSocket(channel.socket())
             channel.configureBlocking(false)
-            channel.connect(InetSocketAddress(address,key.destination))
+            channel.connect(InetSocketAddress(destinations[key.hostIndex].address,key.destination))
             return Flow(channel,SystemClock.elapsedRealtime()).also{flows[key]=it}
         }catch(_:Exception){runCatching{channel.close()};return null}
     }
     fun submit(data:ByteArray,length:Int){
         if(foregroundOnly&&!foregroundAllowed){drop();return}
         val dest=NativeCore.udpPort(data,length)
-        if(dest==0||length<payloadOffset||((data[0].toInt() and 255) shr 4)!=(if(ipv6)6 else 4)||!addressBytes.indices.all{data[destinationOffset+it]==addressBytes[it]}){drop();return}
-        val key=Key(port(data,ipHeader),dest)
+        if(dest==0){drop();return}
+        val version=(data[0].toInt() and 255) shr 4
+        val index=destinations.indexOfFirst{h->length>=h.payloadOffset&&version==(if(h.ipv6)6 else 4)&&h.bytes.indices.all{data[h.destinationOffset+it]==h.bytes[it]}}
+        if(index<0){drop();return}
+        val h=destinations[index]
+        val payloadOffset=h.payloadOffset
+        val key=Key(index,port(data,h.ipHeader),dest)
         val f=socket(key) ?: run{drop();return}
         try{
             val payload=ByteBuffer.wrap(data,payloadOffset,length-payloadOffset)
@@ -77,10 +87,12 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
             sentPayloadBytes+=minOf((length-payloadOffset).toLong(),Long.MAX_VALUE-sentPayloadBytes)
         }catch(_:Exception){flows.remove(key);runCatching{f.channel.close()};drop()}
     }
+    // Incoming TUN traffic wakes poll immediately even during idle periods.
+    fun pollTimeoutMs():Int=if(flows.isEmpty())1000 else 50
     fun tick(){
         val now=SystemClock.elapsedRealtime()
         if(now>=nextNetworkCheck){
-            nextNetworkCheck=now+250L
+            nextNetworkCheck=now+(if(flows.isEmpty())1000L else 250L)
             val manager=service.getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
             val caps=manager.getNetworkCapabilities(network) ?: error("Network disconnected")
             check(manager.activeNetwork==network&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){"Network changed"}
@@ -93,6 +105,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
         val iterator=flows.entries.iterator()
         while(iterator.hasNext()){
             val (key,f)=iterator.next()
+            val h=destinations[key.hostIndex]
             if(now-f.touched>30000L){runCatching{f.channel.close()};iterator.remove();continue}
             try{
                 // At most four replies per flow per iteration, bound work and buffer size.
@@ -101,8 +114,8 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
                     if(f.channel.receive(replyBuffer)==null)break
                     try{
                         val size=replyBuffer.position()
-                        if(size>maxPayload){drop()}else{
-                            val packet=NativeCore.udpResponse(addressBytes,key.destination,key.source,replyBuffer.array(),size)
+                        if(size>h.maxPayload){drop()}else{
+                            val packet=NativeCore.udpResponse(h.bytes,key.destination,key.source,replyBuffer.array(),size)
                             if(packet==null){drop()}else{
                                 try{if(Os.write(tun,packet,0,packet.size)==packet.size){
                                     if(received<Long.MAX_VALUE)received++
