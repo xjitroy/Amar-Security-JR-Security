@@ -1,6 +1,5 @@
 package `in`.amar.security
 
-import android.content.pm.PackageManager
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -68,6 +67,9 @@ import kotlinx.coroutines.withContext
                     eligible=withContext(Dispatchers.IO){firewallEligible(c,app)}
                     val sig=app.signatureSha256
                     if(!eligible||sig==null){message="Target identity or eligibility changed";return@work}
+                    if(isData&&(BackgroundChangeStore(c).read(app)!=null||NotificationChangeStore(c).read(app)!=null||FreezeStore(c).record(app)!=null)){
+                        message="Resolve existing recovery records before deleting private data";return@work
+                    }
                     before=inspect()
                     val outcome=withBackgroundService(c){it.clearSelectedStorage(app.packageName,app.uid,sig,app.lastUpdated,!isData)}
                     after=inspect()
