@@ -86,7 +86,7 @@ internal fun BackgroundControlPanel(app:AppEntry,shizukuReady:Boolean) {
                     status=when(target){
                         "undo"->store.undo(app)
                         "forget"->{store.forget(app);"Undo record discarded; no system setting changed"}
-                        else->if(before!=null)store.change(app,before,target) else "Read mode first"
+                        else->if(before!=null)store.change(app,before,target).message else "Read mode first"
                     }
                     refreshRecord()
                     mode=if(shizukuReady)store.currentMode(app) else null
