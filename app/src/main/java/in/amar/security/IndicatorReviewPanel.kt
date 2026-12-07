@@ -98,6 +98,15 @@ private fun packageEvidence(c:Context,app:AppEntry):String{
                 val row=matches.getJSONObject(i)
                 Text(row.getString("kind")+" · "+row.getString("label"),style=MaterialTheme.typography.bodySmall)
             }
+            val countries=r.optJSONArray("country_results")
+            if(countries!=null&&countries.length()>0){
+                Text("Offline IP country lookup",style=MaterialTheme.typography.titleSmall)
+                for(i in 0 until minOf(countries.length(),50)){
+                    val entry=countries.getJSONObject(i)
+                    Text(entry.getString("ip")+" · "+entry.getString("country_code")+" · /"+entry.getInt("prefix_length"),style=MaterialTheme.typography.bodySmall)
+                }
+                Text("Country codes are from the supplied range list, not a precise location or proof of server ownership. Unmatched IPs remain unknown.",style=MaterialTheme.typography.bodySmall)
+            }
             Text("IP and domain matching uses only optional blocked-packet samples, not successful connections or domain reputation. No match does not mean safe. Component lists do not cover all SDK code; source claims are not authenticated by a checksum alone.",style=MaterialTheme.typography.bodySmall)
         }
         TextButton(enabled=!busy,onClick={result=null;expected="";message="Review cleared"}){Text("Clear review")}
