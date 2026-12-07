@@ -20,6 +20,9 @@ object NativeCore {
     private external fun networkTotals(values:LongArray):LongArray?
     fun aggregateNetwork(values:LongArray):LongArray? =
         if(loaded)runCatching{networkTotals(values)}.getOrNull() else null
+    private external fun powerAnalysis(current:String,previous:String?):String?
+    fun analyzePower(current:String,previous:String?):String? =
+        if(loaded)runCatching{powerAnalysis(current,previous)}.getOrNull() else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
