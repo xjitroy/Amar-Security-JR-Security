@@ -124,6 +124,7 @@ internal fun FirewallPanel(app:AppEntry) {
             r.foregroundAllowed?.let{Text(if(it)"Recent foreground evidence present"else "Forwarding paused: recent foreground evidence absent")}
             Text("Datagrams sent: ${r.sent} · replies written to tunnel: ${r.replies} · dropped: ${r.dropped}")
             Text("UDP payload sent: "+android.text.format.Formatter.formatFileSize(context,r.sentPayloadBytes)+" · reply payload written: "+android.text.format.Formatter.formatFileSize(context,r.replyPayloadBytes))
+            if(r.unsupportedTcp>0)Text("Recognized TCP packets dropped: ${r.unsupportedTcp} (TCP forwarding not enabled)",style=MaterialTheme.typography.bodySmall)
             Text("Payload bytes exclude protocol overhead and are not whole-app usage totals.",style=MaterialTheme.typography.bodySmall)
             Text("A socket send is not delivery proof. No remote server is used by Amar Security; packets are sent only to your chosen destination. No payload log.",style=MaterialTheme.typography.bodySmall)
         }
