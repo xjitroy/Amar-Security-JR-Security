@@ -1,0 +1,143 @@
+package `in`.amar.security
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private data class RowState(val app:AppEntry,val mode:String)
+@Composable internal fun SimpleControlList(notification:Boolean,kind:Int,apps:List<AppEntry>?,ready:Boolean,refresh:Int,connect:()->Unit){
+    val c=LocalContext.current
+    val bn=ExperiencePreferences.language(c)=="bn"
+    fun tr(en:String,b:String)=if(bn)b else en
+    val scope=rememberCoroutineScope()
+    val policy=remember(c){SimplePolicyStore(c)}
+    val notifications=remember(c){NotificationChangeStore(c)}
+    var rows by remember{mutableStateOf<List<RowState>>(emptyList())}
+    var selected by remember{mutableStateOf(setOf<String>())}
+    var pending by remember{mutableStateOf(mapOf<String,String>())}
+    var search by remember{mutableStateOf("")}
+    var busy by remember{mutableStateOf(false)}
+    var message by remember{mutableStateOf("")}
+    var confirm by remember{mutableStateOf<String?>(null)}
+    var reload by remember{mutableIntStateOf(0)}
+    LaunchedEffect(apps,ready,refresh,reload){
+        rows=emptyList();selected=emptySet();pending=emptyMap()
+        if(!ready||apps==null)return@LaunchedEffect
+        busy=true
+        try{
+            val observed=withBackgroundService(c){service->
+                buildList{
+                    for(a in apps){
+                        kotlin.coroutines.coroutineContext.ensureActive()
+                        val sig=a.signatureSha256 ?: continue
+                        if(a.system||!a.uniqueUid||!a.enabled)continue
+                        val state=if(notification){
+                            if(!notifications.canChange(a))null else service.readNotifications(a.packageName)
+                        }else service.readSimplePolicy(a.packageName,a.uid,sig,a.lastUpdated,kind)
+                        if(state!=null&&(if(notification)state.substringBefore('|') in setOf("on","off") else validSimpleState(kind,state)))add(RowState(a,state))
+                    }
+                }
+            }
+            rows=observed.orEmpty()
+            message=if(observed==null)tr("Control evidence unavailable","কন্ট্রোল তথ্য পাওয়া যায়নি")else ""
+        }finally{busy=false}
+    }
+    val visible=remember(rows,search){rows.filter{it.app.label.contains(search,true)||it.app.packageName.contains(search,true)}}
+    fun label(value:String)=when(value){
+        "restricted"->tr("Restrict","বন্ধ")
+        "smart"->tr("Smart","স্মার্ট")
+        "always"->tr("Always","সবসময়")
+        "blocked"->tr("Block","বন্ধ")
+        "default"->tr("Default","ডিফল্ট")
+        "exempt"->tr("Allow","অনুমতি")
+        "on"->"ON"
+        else->"OFF"
+    }
+    val modes=if(kind==0)listOf("restricted","smart","always")else listOf("blocked","default","exempt")
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        if(!ready){Button(onClick=connect,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Connect Shizuku","Shizuku কানেক্ট করুন"))};return@Column}
+        Text(if(notification)tr("Select apps and confirm ON or OFF.","অ্যাপ বেছে ON বা OFF নিশ্চিত করুন।")
+            else if(kind==0)tr("Android policy: Restrict / Smart optimized / Doze exemption. OEM behavior may differ.","Android পলিসি: বন্ধ / স্মার্ট অপ্টিমাইজ / Doze exemption। OEM ভিন্ন হতে পারে।")
+            else tr("Metered background data only; foreground mobile access is not blocked.","শুধু মিটারড ব্যাকগ্রাউন্ড ডেটা; সামনে চলা মোবাইল ডেটা বন্ধ হয় না।"),style=MaterialTheme.typography.bodySmall)
+        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
+        OutlinedTextField(search,{search=it},singleLine=true,label={Text(tr("Search apps","অ্যাপ খুঁজুন"))},modifier=Modifier.fillMaxWidth())
+        if(notification){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Checkbox(checked=visible.isNotEmpty()&&visible.all{it.app.packageName in selected},enabled=!busy,onCheckedChange={v->selected=if(v)selected+visible.map{it.app.packageName}else selected-visible.map{it.app.packageName}.toSet()})
+                Text(tr("Select all · ${selected.size}","সব নির্বাচন · ${selected.size}"))
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Button(enabled=!busy&&selected.isNotEmpty(),onClick={confirm="off"},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("OFF")}
+                OutlinedButton(enabled=!busy&&selected.isNotEmpty(),onClick={confirm="on"},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("ON")}
+            }
+        }else{
+            Button(enabled=!busy&&pending.isNotEmpty(),onClick={confirm="apply"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Apply ${pending.size} changes"," ${pending.size} পরিবর্তন প্রয়োগ"))}
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Spacer(Modifier.weight(1f))
+                for(m in modes)Box(Modifier.width(72.dp),contentAlignment=Alignment.Center){Text(label(m),style=MaterialTheme.typography.labelSmall)}
+            }
+        }
+        if(!busy&&rows.isEmpty())Text(tr("No supported apps detected. Unsupported and protected apps are excluded.","সমর্থিত অ্যাপ পাওয়া যায়নি। অসমর্থিত ও সুরক্ষিত অ্যাপ বাদ।"))
+        LazyColumn(Modifier.weight(1f)){
+            items(visible,key={it.app.packageName}){r->
+                Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically){
+                    if(notification)Checkbox(checked=r.app.packageName in selected,enabled=!busy,onCheckedChange={v->selected=if(v)selected+r.app.packageName else selected-r.app.packageName})
+                    Column(Modifier.weight(1f)){
+                        Text(r.app.label,style=MaterialTheme.typography.bodyMedium)
+                        if(notification)Text(label(r.mode.substringBefore('|')),style=MaterialTheme.typography.labelSmall)
+                    }
+                    if(!notification)for(m in modes)Box(Modifier.width(72.dp),contentAlignment=Alignment.Center){
+                        Checkbox(checked=(pending[r.app.packageName]?:r.mode)==m,enabled=!busy,onCheckedChange={v->
+                            if(v)pending=if(m==r.mode)pending-r.app.packageName else pending+(r.app.packageName to m)
+                        })
+                    }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+    confirm?.let{action->
+        val plan=rows.mapNotNull{r->
+            val target=if(notification){if(r.app.packageName in selected)action else null}else pending[r.app.packageName]
+            if(target==null||target==r.mode.substringBefore('|'))null else r to target
+        }
+        AlertDialog(onDismissRequest={confirm=null},title={Text(tr("Confirm ${plan.size} changes"," ${plan.size} পরিবর্তন নিশ্চিত করুন"))},
+            text={Text(tr("Messages, sync or background work may be affected. Only supported targets are changed; original settings are recorded.","মেসেজ, সিঙ্ক বা ব্যাকগ্রাউন্ড কাজ ব্যাহত হতে পারে। শুধু সমর্থিত অ্যাপ বদলাবে; আগের সেটিং সংরক্ষিত হবে।"))},
+            confirmButton={TextButton(enabled=plan.isNotEmpty(),onClick={
+                confirm=null;busy=true
+                scope.launch{
+                    var passed=0;var failed=0
+                    try{
+                        for((r,target) in plan){
+                            ensureActive()
+                            val success=try{
+                                if(notification){
+                                    val record=notifications.read(r.app)
+                                    if(record!=null&&record.matches(r.app)&&record.before.startsWith(target+"|")){
+                                        notifications.undo(r.app,record.json().toString())
+                                        notifications.current(r.app)?.substringBefore('|')==target
+                                    }else notifications.change(r.app,r.mode,target=="on")==NotificationOutcome.VERIFIED
+                                }else policy.change(r.app,kind,r.mode,target)=="VERIFIED"
+                            }catch(e:CancellationException){throw e}catch(_:Exception){false}
+                            if(success)passed++ else{failed++;break}
+                        }
+                    }finally{
+                        busy=false;message=tr("Verified: $passed · Failed: $failed · Remaining: ${plan.size-passed-failed}","যাচাইকৃত: $passed · ব্যর্থ: $failed · বাকি: ${plan.size-passed-failed}");reload++
+                    }
+                }
+            }){Text(tr("Confirm","নিশ্চিত"))}},
+            dismissButton={TextButton(onClick={confirm=null}){Text(tr("Cancel","বাতিল"))}})
+    }
+}

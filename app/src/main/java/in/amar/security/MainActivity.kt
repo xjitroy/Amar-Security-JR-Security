@@ -51,9 +51,9 @@ class MainActivity: ComponentActivity() {
         Shizuku.addRequestPermissionResultListener(permissionResult)
         setContent {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
-            SecurityTheme(theme) {
+            SecurityTheme(if(theme=="system")"dynamic" else theme) {
                 QuickEntrance {
-                    Screen(revision,inventoryRevision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
+                    SimpleDashboard(revision,inventoryRevision)
                 }
             }
         }
