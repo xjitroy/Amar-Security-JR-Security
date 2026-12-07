@@ -43,12 +43,14 @@ class MainActivity: ComponentActivity() {
     private var inventoryRevision by mutableIntStateOf(0)
     private var openRevision by mutableIntStateOf(0)
     private var networkOpenRevision by mutableIntStateOf(0)
+    private var wipeOpenRevision by mutableIntStateOf(0)
     private val binderReceived=Shizuku.OnBinderReceivedListener { runOnUiThread { revision++ } }
     private val binderDead=Shizuku.OnBinderDeadListener { runOnUiThread { revision++ } }
     private val permissionResult=Shizuku.OnRequestPermissionResultListener { _,_ -> runOnUiThread { revision++ } }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if(intent.getBooleanExtra("open_network_review",false))networkOpenRevision++
+        if(intent.getBooleanExtra("open_free_space_wipe",false))wipeOpenRevision++
         Shizuku.addBinderReceivedListenerSticky(binderReceived)
         Shizuku.addBinderDeadListener(binderDead)
         Shizuku.addRequestPermissionResultListener(permissionResult)
@@ -56,7 +58,7 @@ class MainActivity: ComponentActivity() {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
             SecurityTheme(if(theme=="system")"dynamic" else theme) {
                 QuickEntrance {
-                    SimpleDashboard(revision,inventoryRevision,openRevision,networkOpenRevision)
+                    SimpleDashboard(revision,inventoryRevision,openRevision,networkOpenRevision,wipeOpenRevision)
                 }
             }
         }
@@ -65,6 +67,7 @@ class MainActivity: ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if(intent.getBooleanExtra("open_network_review",false))networkOpenRevision++
+        if(intent.getBooleanExtra("open_free_space_wipe",false))wipeOpenRevision++
     }
     override fun onStart(){super.onStart();openRevision++;IocUpdates.appOpened(applicationContext)}
     override fun onResume() { super.onResume(); revision++; inventoryRevision++ }

@@ -30,9 +30,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
-private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDULE, VIRUSTOTAL }
+private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDULE, VIRUSTOTAL, WIPE }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun SimpleDashboard(refresh:Int,inventoryRefresh:Int,openRevision:Int,networkOpenRevision:Int=0){
+@Composable internal fun SimpleDashboard(refresh:Int,inventoryRefresh:Int,openRevision:Int,networkOpenRevision:Int=0,wipeOpenRevision:Int=0){
     val c=LocalContext.current
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(en:String,b:String)=if(bn)b else en
@@ -41,6 +41,8 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
     val dbStatus by OfflineIocDatabase.status.collectAsState()
     var page by remember{mutableStateOf(if(networkOpenRevision>0)Page.NETWORK else Page.HOME)}
     LaunchedEffect(networkOpenRevision){if(networkOpenRevision>0)page=Page.NETWORK}
+    LaunchedEffect(wipeOpenRevision){if(wipeOpenRevision>0)page=Page.WIPE}
+    LaunchedEffect(Unit){withContext(Dispatchers.IO){FreeSpaceWipeService.recover(c)}}
     var apps by remember{mutableStateOf<List<AppEntry>?>(null)}
     var status by remember{mutableStateOf(ShizukuState.UNKNOWN)}
     var scan by remember{mutableStateOf<SimpleScanResult?>(null)}
@@ -116,6 +118,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
         Page.NETWORK->tr("Network security","নেটওয়ার্ক সিকিউরিটি")
         Page.SCHEDULE->tr("Smart Run","স্মার্ট রান")
         Page.VIRUSTOTAL->"VirusTotal"
+        Page.WIPE->tr("Permanent Delete","পার্মানেন্ট ডিলিট")
     }
     val duration=motionDuration(220)
     val pageMotion=remember(page){Animatable(if(duration>0)0f else 1f)}
@@ -184,6 +187,15 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                 Text("›")
                             }
                         }}
+                        item{
+                            MotionCard(onClick={page=Page.WIPE},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){
+                                Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                    Text(title(Page.WIPE),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.error)
+                                    Text(tr("Reduce recovery of previously deleted data","আগে মোছা ডেটা পুনরুদ্ধারের সম্ভাবনা কমান"))
+                                    Text(tr("Existing files are not targeted","বর্তমান ফাইল লক্ষ্য করা হয় না"),style=MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                         item{SimpleTile(title(Page.SCHEDULE),tr("Automatic security checks","অটোমেটিক সিকিউরিটি স্ক্যান")){page=Page.SCHEDULE}}
                     }
                     Page.NETWORK->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
@@ -199,6 +211,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                     }
                     Page.SCHEDULE->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleScanSchedule(refresh)}}
                     Page.VIRUSTOTAL->VirusTotalReview(apps)
+                    Page.WIPE->FreeSpaceWipePanel()
                     Page.NOTIFY,Page.POWER,Page.DATA->SimpleControlList(page==Page.NOTIFY,if(page==Page.DATA)1 else 0,apps,ready,refresh){shizuku()}
                     Page.DNS->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleDnsWheel(ready,refresh)}}
                     Page.SCAN->LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=12.dp)){

@@ -228,3 +228,6 @@ Owner explicitly declined always-on VPN and accepts temporary VPN when testing. 
 
 ## User-started background VPN lifecycle (owner clarification 2026-12-07)
 A running network session should behave like an ordinary VPN foreground service after leaving the Activity; this is not Android always-on or a promise to survive force-stop/process death. Explicit stopWithTask=false, ongoing private localized notification with stop/open-network-review actions, active native VPN status/stop in simplified Network page. Existing bounded observation/UDP test limits and no automatic restart retained. PCAPdroid independent background monitoring is user-started; direct stop/status controls retained; no in-app live endpoint ingestion yet. Actual screen-off/recent-task removal, OEM process behavior, transport continuity and stop/revoke verification require device test T12/T18/T19. No APK.
+
+## X002 — Permanent Delete source batch
+Added bounded private-file free-space overwrite prototype, localized dashboard/confirmation and dataSync foreground service, progress and stop/pause, safety policy tests. No physical erasure claim; source CI and disposable-device acceptance pending. See docs/PERMANENT-DELETE.md. Original registry unchanged. No APK assembled.
