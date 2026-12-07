@@ -15,7 +15,7 @@ import java.nio.channels.DatagramChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long,val foregroundAllowed:Boolean?=null,val sentPayloadBytes:Long=0,val replyPayloadBytes:Long=0)
+internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long,val foregroundAllowed:Boolean?=null,val sentPayloadBytes:Long=0,val replyPayloadBytes:Long=0,val endpointReview:List<UdpEndpointObservation>?=null,val endpointOverflow:Boolean=false)
 internal object UdpEvidence{
     private val mutable=MutableStateFlow<UdpReport?>(null)
     val state=mutable.asStateFlow()
@@ -23,12 +23,15 @@ internal object UdpEvidence{
     @Synchronized fun begin(target:String,destination:String):Long{generation++;mutable.value=UdpReport(target,destination,0,0,0,0);return generation}
     @Synchronized fun update(token:Long,report:UdpReport){if(token==generation&&mutable.value!=null)mutable.value=report}
     @Synchronized fun clear(){generation++;mutable.value=null}
+    @Synchronized fun isCurrent(token:Long)=token==generation&&mutable.value!=null
+    // Serialize nonblocking writes with invalidation; no old-session writes after clear returns.
+    @Synchronized fun <T> whileCurrent(token:Long,action:()->T):T?=if(token==generation&&mutable.value!=null)action()else null
 }
 
 /** Up to eight explicit numeric IPv4/IPv6 hosts, one selected app. No DNS resolution, TCP,
  * payload retention, background restart or forwarding to an intermediary. */
 internal class UdpForwarder(private val service:VpnService,private val pkg:String,hosts:List<String>,
-    private val network:Network,private val tun:FileDescriptor,private val token:Long,private val foregroundOnly:Boolean):AutoCloseable{
+    private val network:Network,private val tun:FileDescriptor,private val token:Long,private val foregroundOnly:Boolean,reviewEndpoints:Boolean):AutoCloseable{
     private data class Host(val address:InetAddress,val bytes:ByteArray,val ipv6:Boolean){
         val maxPayload:Int get()=if(ipv6)1452 else 1472
         val ipHeader:Int get()=if(ipv6)40 else 20
@@ -43,6 +46,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
     private data class Key(val hostIndex:Int,val source:Int,val destination:Int)
     private data class Flow(val channel:DatagramChannel,var touched:Long)
     private val flows=linkedMapOf<Key,Flow>()
+    private val endpoints=if(reviewEndpoints)UdpEndpointLedger()else null
     private val replyBuffer=ByteBuffer.allocate(1473)
     private var sent=0L
     private var received=0L
@@ -54,11 +58,13 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
     private var nextForegroundCheck=0L
     private var foregroundAllowed=false
     private fun port(data:ByteArray,index:Int)=((data[index].toInt() and 255) shl 8) or (data[index+1].toInt() and 255)
+    private fun hostsFallback(index:Int)=destinations[index].address.toString().removePrefix("/")
     private fun drop(){if(dropped<Long.MAX_VALUE)dropped++}
     private fun socket(key:Key):Flow?{
         flows[key]?.let{return it}
         if(flows.size>=16)return null
-        val channel=DatagramChannel.open()
+        if(!UdpEvidence.isCurrent(token))return null
+        val channel=runCatching{DatagramChannel.open()}.getOrNull() ?: return null
         try{
             check(service.protect(channel.socket())){"VPN socket protection failed"}
             network.bindSocket(channel.socket())
@@ -68,6 +74,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
         }catch(_:Exception){runCatching{channel.close()};return null}
     }
     fun submit(data:ByteArray,length:Int){
+        if(!UdpEvidence.isCurrent(token))return
         if(foregroundOnly&&!foregroundAllowed){drop();return}
         val dest=NativeCore.udpPort(data,length)
         if(dest==0){drop();return}
@@ -81,15 +88,17 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
         try{
             val payload=ByteBuffer.wrap(data,payloadOffset,length-payloadOffset)
             // Empty datagrams are omitted: zero bytes written is ambiguous on nonblocking sockets.
-            if(length==payloadOffset||f.channel.write(payload)!=length-payloadOffset){drop();return}
+            if(length==payloadOffset||UdpEvidence.whileCurrent(token){f.channel.write(payload)}!=length-payloadOffset){drop();return}
             f.touched=SystemClock.elapsedRealtime()
             if(sent<Long.MAX_VALUE)sent++
+            endpoints?.record(h.address.hostAddress ?: hostsFallback(index),dest,f.touched,false)
             sentPayloadBytes+=minOf((length-payloadOffset).toLong(),Long.MAX_VALUE-sentPayloadBytes)
         }catch(_:Exception){flows.remove(key);runCatching{f.channel.close()};drop()}
     }
     // Incoming TUN traffic wakes poll immediately even during idle periods.
     fun pollTimeoutMs():Int=if(flows.isEmpty())1000 else 50
     fun tick(){
+        if(!UdpEvidence.isCurrent(token))return
         val now=SystemClock.elapsedRealtime()
         if(now>=nextNetworkCheck){
             nextNetworkCheck=now+(if(flows.isEmpty())1000L else 250L)
@@ -117,8 +126,9 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
                         if(size>h.maxPayload){drop()}else{
                             val packet=NativeCore.udpResponse(h.bytes,key.destination,key.source,replyBuffer.array(),size)
                             if(packet==null){drop()}else{
-                                try{if(Os.write(tun,packet,0,packet.size)==packet.size){
+                                try{if(UdpEvidence.whileCurrent(token){Os.write(tun,packet,0,packet.size)}==packet.size){
                                     if(received<Long.MAX_VALUE)received++
+                                    endpoints?.record(h.address.hostAddress ?: hostsFallback(key.hostIndex),key.destination,now,true)
                                     replyPayloadBytes+=minOf(size.toLong(),Long.MAX_VALUE-replyPayloadBytes)
                                     f.touched=now
                                 }else drop()}finally{packet.fill(0)}
@@ -130,11 +140,11 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
         }
         if(now>=nextReport){
             nextReport=now+1000L
-            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped,if(foregroundOnly)foregroundAllowed else null,sentPayloadBytes,replyPayloadBytes))
+            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped,if(foregroundOnly)foregroundAllowed else null,sentPayloadBytes,replyPayloadBytes,endpoints?.snapshot(),endpoints?.overflow==true))
         }
     }
     override fun close(){
         flows.values.forEach{runCatching{it.channel.close()}}
-        flows.clear();replyBuffer.array().fill(0)
+        flows.clear();endpoints?.clear();replyBuffer.array().fill(0)
     }
 }
