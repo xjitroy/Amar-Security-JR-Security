@@ -203,6 +203,7 @@ class MainActivity: ComponentActivity() {
                             BatteryEvidencePanel(a,setupState==ShizukuState.READY)
                             SystemReviewPanel(a)
                             AppLifecyclePanel(a)
+                            StorageControlPanel(a,setupState==ShizukuState.READY)
                             FreezePanel(a,setupState==ShizukuState.READY)
                         }
                         if(notificationAccess && notificationCounts.active) {
