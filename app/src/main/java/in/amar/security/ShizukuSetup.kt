@@ -11,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import rikka.shizuku.Shizuku
@@ -67,37 +69,38 @@ internal fun ShizukuSetupCard(
     modifier: Modifier = Modifier
 ) {
     val detail = when (state) {
-        ShizukuState.MISSING -> "Install to enable advanced controls"
-        ShizukuState.STOPPED -> "Installed · start Shizuku"
-        ShizukuState.CONSENT -> "Permission required"
-        ShizukuState.READY -> "Authorized · control support varies"
-        ShizukuState.UNKNOWN -> "Connection unavailable"
+        ShizukuState.MISSING -> stringResource(R.string.exp_shizuku_missing)
+        ShizukuState.STOPPED -> stringResource(R.string.exp_shizuku_stopped)
+        ShizukuState.CONSENT -> stringResource(R.string.exp_shizuku_consent)
+        ShizukuState.READY -> stringResource(R.string.exp_shizuku_ready)
+        ShizukuState.UNKNOWN -> stringResource(R.string.exp_shizuku_unknown)
     }
     val button = when (state) {
-        ShizukuState.MISSING -> "Download"
-        ShizukuState.STOPPED -> "Open"
-        ShizukuState.CONSENT -> "Authorize"
-        ShizukuState.READY -> "Manage"
-        ShizukuState.UNKNOWN -> "Setup"
+        ShizukuState.MISSING -> stringResource(R.string.exp_download)
+        ShizukuState.STOPPED -> stringResource(R.string.exp_open)
+        ShizukuState.CONSENT -> stringResource(R.string.exp_authorize)
+        ShizukuState.READY -> stringResource(R.string.exp_manage)
+        ShizukuState.UNKNOWN -> stringResource(R.string.exp_setup)
     }
     Surface(
-        modifier = modifier.fillMaxWidth().animateContentSize(tween(180)),
+        modifier = modifier.fillMaxWidth().then(if(android.animation.ValueAnimator.areAnimatorsEnabled()) Modifier.animateContentSize(tween(180)) else Modifier),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("Shizuku", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(detail, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (state == ShizukuState.STOPPED || state == ShizukuState.UNKNOWN)
-                    TextButton(onClick = onHelp) { Text("Setup guide") }
-            }
-            Button(onClick = onAction, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(button)
-            }
+        val compact=LocalDensity.current.fontScale>1.35f
+        val info: @Composable ()->Unit = {
+            Text("Shizuku", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if(state==ShizukuState.STOPPED||state==ShizukuState.UNKNOWN)
+                TextButton(onClick=onHelp,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.exp_setup_guide))}
+        }
+        val action: @Composable ()->Unit = {
+            Button(onClick=onAction,modifier=Modifier.heightIn(min=48.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp)){Text(button)}
+        }
+        if(compact) Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){info();action()}
+        else Row(Modifier.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.weight(1f)){info()}
+            action()
         }
     }
 }
