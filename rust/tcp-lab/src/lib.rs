@@ -3,6 +3,9 @@
 #![forbid(unsafe_code)]
 
 #[cfg(test)]
+mod tun_link;
+
+#[cfg(test)]
 mod tests {
     use smoltcp::iface::{Config, Interface, SocketSet};
     use smoltcp::phy::Medium;
@@ -333,7 +336,7 @@ mod tests {
 
     fn relay_exchange(address: IpAddress, prefix: u8) {
         use amar_security::tcp_relay::{Relay, Step};
-        let mut device = LossLink::default();
+        let mut device = crate::tun_link::TunLink::default();
         let mut config = Config::new(HardwareAddress::Ip);
         config.random_seed = 1729;
         let mut iface = Interface::new(config, &mut device, Instant::from_millis(0));
@@ -355,6 +358,12 @@ mod tests {
         let mut completed = false;
         let mut tmp = [0;333];
         for millis in (0..120_000).step_by(5) {
+            // Host-only loop: emulate descriptor delivery, retain pending egress
+            // until its copy is accepted by ingress.
+            while let Some(packet) = device.egress().map(<[u8]>::to_vec) {
+                if !device.ingress(&packet) { break; }
+                assert!(device.acknowledge_egress());
+            }
             let _ = iface.poll(Instant::from_millis(millis),&mut device,&mut sockets);
             {
                 let c = sockets.get_mut::<tcp::Socket>(client);
