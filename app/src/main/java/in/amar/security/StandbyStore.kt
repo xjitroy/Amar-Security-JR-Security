@@ -81,5 +81,14 @@ internal class StandbyStore(context:Context){
         if(outcome=="VERIFIED"){withContext(Dispatchers.IO){file(r.pkg).delete()};"Previous numeric bucket restored and read back"}
         else{withContext(Dispatchers.IO){save(r.copy(phase="UNCERTAIN"))};"Restore not verified; record retained"}
     }
+    data class Listing(val records:List<StandbyRecord>,val unreadable:Int)
+    suspend fun listRecovery():Listing=standbyMutex.withLock{withContext(Dispatchers.IO){
+        val files=if(dir.exists())dir.listFiles() ?: error("Recovery folder unavailable")else emptyArray()
+        val names=files.mapNotNull{f->listOf(".json.bak",".json.new",".json").firstOrNull{f.name.endsWith(it)}?.let{f.name.removeSuffix(it)}}.distinct()
+        check(names.size<=8192)
+        var unreadable=0
+        val records=names.mapNotNull{pkg->try{load(pkg).also{if(it==null)unreadable++}}catch(_:Exception){unreadable++;null}}
+        Listing(records,unreadable)
+    }}
     suspend fun forget(app:AppEntry)=standbyMutex.withLock{withContext(Dispatchers.IO){file(app.packageName).delete()}}
 }
