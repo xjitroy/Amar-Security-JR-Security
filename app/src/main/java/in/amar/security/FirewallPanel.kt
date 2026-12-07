@@ -38,6 +38,9 @@ internal fun FirewallPanel(app:AppEntry) {
     var confirm by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var observe by remember { mutableStateOf(false) }
+    var endpoints by remember { mutableStateOf<List<ObservedEndpoint>>(emptyList()) }
+    LaunchedEffect(state.target){endpoints=emptyList()}
     LaunchedEffect(app.packageName,app.lastUpdated) {
         eligible=withContext(Dispatchers.IO){firewallEligible(context,app)}
         checked=true
@@ -48,7 +51,7 @@ internal fun FirewallPanel(app:AppEntry) {
         }
         runCatching {
             FirewallState.update("Starting")
-            LocalFirewallService.start(context,app)
+            LocalFirewallService.start(context,app,observe)
         }.onFailure {
             FirewallState.update("Not started")
             message="Android refused firewall startup"
@@ -66,11 +69,17 @@ internal fun FirewallPanel(app:AppEntry) {
         OutlinedButton(enabled=eligible && !pending && state.target==null && state.phase!="Starting",onClick={confirm=true}){
             Text("Block selected app internet")
         }
+        Row { Checkbox(checked=observe,onCheckedChange={observe=it},enabled=state.target==null&&!pending&&state.phase!="Starting"); Text("Inspect sampled destination IPs during block (optional)") }
         FirewallStatusPanel()
+        if(state.target==app.packageName&&DiscardEvidence.isEnabled()){
+            OutlinedButton(onClick={endpoints=DiscardEvidence.snapshot()}){Text("Refresh sampled IPs")}
+            Text("Sampled blocked packet destinations, not successful connections. No DNS, payload, or reputation inferred. Cleared on stop.",style=MaterialTheme.typography.bodySmall)
+            for(endpoint in endpoints.take(20))Text(endpoint.ip+" · "+endpoint.samples+" samples")
+        }
         if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Block internet for "+app.label+"?")},
-        text={Text("This stops the selected app's routed IPv4 and IPv6 traffic while the local VPN is active. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. No always-on or lockdown mode is supported.")},
+        text={Text("This stops the selected app's routed IPv4 and IPv6 traffic while the local VPN is active. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled destination IPs are kept only in memory until stop.")},
         confirmButton={TextButton(onClick={
             confirm=false
             runCatching {
