@@ -6,7 +6,6 @@ import android.os.Process
 import android.os.UserManager
 import android.app.admin.DevicePolicyManager
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.util.AtomicFile
 import org.json.JSONObject
 import java.io.File
@@ -50,10 +49,9 @@ internal fun readDnsState(c:Context):DnsState?=runCatching{
 internal fun dnsMayWrite(c:Context):Boolean=runCatching{
     val u=c.getSystemService(UserManager::class.java) ?: return@runCatching false
     val d=c.getSystemService(DevicePolicyManager::class.java) ?: return@runCatching false
-    val n=c.getSystemService(ConnectivityManager::class.java) ?: return@runCatching false
     Process.myUid()/100000==0&&u.userProfiles.size==1&&!u.hasUserRestriction(UserManager.DISALLOW_CONFIG_PRIVATE_DNS)&&
         d.activeAdmins.isNullOrEmpty()&&
-        n.allNetworks.none{n.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN)==true}
+        noVisibleVpn(c)
 }.getOrDefault(false)
 internal fun dnsNetworkEvidence(c:Context):String=runCatching{
     val manager=c.getSystemService(ConnectivityManager::class.java) ?: return@runCatching "Unavailable"
