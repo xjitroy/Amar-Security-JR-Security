@@ -97,9 +97,9 @@ internal fun BulkBackgroundPanel(targets:List<AppEntry>, shizukuReady:Boolean, o
                     val before=row.before ?: break
                     val after=row.desired ?: break
                     val result=store.change(row.app,before,after)
-                    results=results+(row.app.packageName to result)
+                    results=results+(row.app.packageName to result.message)
                     // Any non-verified outcome halts the batch. No subsequent target is touched.
-                    if(result!="AOSP AppOps mode changed and read back; undo record saved"){
+                    if(result!=BackgroundOutcome.VERIFIED){
                         phase="Stopped at ${row.app.label}. Inspect its recovery record.";return@launchWork
                     }
                 }
