@@ -179,3 +179,10 @@ pub extern "system" fn Java_in_amar_security_NativeCore_privacyReview(mut env:JN
     let result=crate::audit::privacy_review(&grants,accessibility!=0,admin!=0,listener!=0).join("\n");
     env.new_string(result).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_indicatorReview(mut env:JNIEnv,_obj:JObject,raw:JString,evidence:JString,now:jni::sys::jlong)->jstring{
+    let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let evidence:String=match env.get_string(&evidence){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::indicators::review(&raw,&evidence,now).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
