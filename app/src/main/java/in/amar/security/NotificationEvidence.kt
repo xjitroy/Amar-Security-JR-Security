@@ -28,6 +28,7 @@ class NotificationEvidenceService : NotificationListenerService() {
         if (sbn == null || sbn.user != android.os.Process.myUserHandle()) return
         val pkg = sbn.packageName
         if (pkg != packageName) NotificationEvidence.posted(pkg,sbn.notification.channelId)
+        else SelfNotificationTest.observe(sbn.id,sbn.tag)
     }
 }
 
