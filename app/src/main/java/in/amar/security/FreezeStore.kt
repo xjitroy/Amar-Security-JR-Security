@@ -9,11 +9,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-internal data class FreezeRecord(val pkg:String,val uid:Int,val signature:String,val updated:Long,val original:Int,val phase:String,val expiresElapsed:Long?=null,val boot:Int?=null){
+internal data class FreezeRecord(val pkg:String,val uid:Int,val signature:String,val updated:Long,val original:Int,val phase:String,val expiresElapsed:Long?=null,val boot:Int?=null,val created:Long=0L){
     fun matches(app:AppEntry)=pkg==app.packageName&&uid==app.uid&&signature==app.signatureSha256&&updated==app.lastUpdated
     fun json()=JSONObject().put("schema",1).put("package",pkg).put("uid",uid).put("signature",signature)
         .put("updated",updated).put("original",original).put("phase",phase)
-        .put("expires_elapsed",expiresElapsed ?: JSONObject.NULL).put("boot",boot ?: JSONObject.NULL)
+        .put("expires_elapsed",expiresElapsed ?: JSONObject.NULL).put("boot",boot ?: JSONObject.NULL).put("created",created)
 }
 private val freezeMutex=Mutex()
 internal class FreezeStore(context:Context){
@@ -37,7 +37,7 @@ internal class FreezeStore(context:Context){
         check(j.getInt("schema")==1)
         val r=FreezeRecord(j.getString("package"),j.getInt("uid"),j.getString("signature"),j.getLong("updated"),
             j.getInt("original"),j.getString("phase"),
-            if(j.isNull("expires_elapsed"))null else j.getLong("expires_elapsed"),if(j.isNull("boot"))null else j.getInt("boot"))
+            if(j.isNull("expires_elapsed"))null else j.getLong("expires_elapsed"),if(j.isNull("boot"))null else j.getInt("boot"),j.optLong("created",0L))
         check(r.pkg==pkg&&r.uid in 10000..99999&&r.signature.length in 1..4096&&r.original in setOf(0,1)&&
             r.phase in setOf("PENDING","VERIFIED","UNCERTAIN"))
         check((r.expiresElapsed==null)==(r.boot==null))
@@ -77,7 +77,7 @@ internal class FreezeStore(context:Context){
         if(minutes!=null&&minutes !in setOf(30,60,120))return@withLock "Invalid duration"
         val boot=if(minutes!=null)readBoot() ?: return@withLock "Boot identity unavailable" else null
         val deadline=minutes?.let{android.os.SystemClock.elapsedRealtime()+it*60000L}
-        val r=FreezeRecord(app.packageName,app.uid,signature,app.lastUpdated,expected,"PENDING",deadline,boot)
+        val r=FreezeRecord(app.packageName,app.uid,signature,app.lastUpdated,expected,"PENDING",deadline,boot,System.currentTimeMillis())
         withContext(Dispatchers.IO){save(r)}
         if(minutes!=null&&!withContext(Dispatchers.IO){FreezeRecoveryJob.ensureScheduled(c)}){
             withContext(Dispatchers.IO){file(r.pkg).delete()}
@@ -99,8 +99,9 @@ internal class FreezeStore(context:Context){
             else->"Outcome uncertain; recovery record retained"
         }
     }
-    suspend fun undo(app:AppEntry):String=freezeMutex.withLock{
+    suspend fun undo(app:AppEntry,expectedRecord:String?=null):String=freezeMutex.withLock{
         val r=withContext(Dispatchers.IO){load(app.packageName)} ?: return@withLock "No saved freeze record"
+        if(expectedRecord!=null&&r.json().toString()!=expectedRecord)return@withLock "Recovery record changed; preview again"
         if(!r.matches(app))return@withLock "Identity changed; automatic restore refused"
         val actual=current(app)?.enabledSetting
         if(actual==r.original){withContext(Dispatchers.IO){file(r.pkg).delete()};return@withLock "Original enabled setting already reported"}
