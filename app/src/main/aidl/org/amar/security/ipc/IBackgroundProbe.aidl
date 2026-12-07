@@ -16,5 +16,6 @@ interface IBackgroundProbe {
     String changeStandby(String packageName, int uid, String signature, long updated, int expected, int desired) = 13;
     String readSensorGrant(String packageName, int uid, String signature, long updated, int sensor) = 14;
     String changeSensorGrant(String packageName, int uid, String signature, long updated, int sensor, String expected, boolean enable) = 15;
+    String restoreRetained(String packageName, int uid, String signature, long updated, long version) = 16;
     void destroy() = 16777114;
 }
