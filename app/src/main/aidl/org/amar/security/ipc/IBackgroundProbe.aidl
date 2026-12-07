@@ -10,5 +10,7 @@ interface IBackgroundProbe {
     String readNetworkPolicy(String packageName, int uid, String signature, long updated) = 7;
     String readSpecialAccess(String packageName, int uid, String signature, long updated, int operation) = 8;
     String readBatteryEvidence(String packageName, int uid, String signature, long updated) = 9;
+    boolean cacheOnlySupported() = 10;
+    String clearSelectedStorage(String packageName, int uid, String signature, long updated, boolean cacheOnly) = 11;
     void destroy() = 16777114;
 }
