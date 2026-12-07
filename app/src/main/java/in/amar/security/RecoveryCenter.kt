@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
+internal fun RecoveryCenter(onOpen:(AppEntry,String)->Unit,onBack:()->Unit){
     val context=LocalContext.current
     val store=remember(context){BackgroundChangeStore(context)}
     val freezeStore=remember(context){FreezeStore(context)}
@@ -64,7 +64,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
             Text("System qualification recovery",style=MaterialTheme.typography.titleMedium)
             Text(r.pkg+" · "+r.phase)
             val app=apps[r.pkg]
-            OutlinedButton(enabled=!busy&&!error&&systemTrial.debugEnabled()&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open system trial recovery")}
+            OutlinedButton(enabled=!busy&&!error&&systemTrial.debugEnabled()&&app!=null&&r.matches(app),onClick={app?.let{onOpen(it,"power")}}){Text("Open system trial recovery")}
         }
         removalRecord?.let{r->
             Text("Retained system removal trial",style=MaterialTheme.typography.titleMedium)
@@ -103,7 +103,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                         Text(app?.label ?: r.pkg)
                         Text("Previous enabled state: ${r.original} · ${r.phase}")
                         Text(if(r.expiresElapsed!=null)"Timed recovery record" else "Manual recovery record")
-                        OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open freeze recovery")}
+                        OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let{onOpen(it,"manager")}}){Text("Open freeze recovery")}
                     }
                 }
             }
@@ -125,7 +125,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                 val app=apps[r.pkg]
                 Text(app?.label ?: r.pkg)
                 Text("${r.before.substringBefore('|')} → ${r.after.substringBefore('|')} · ${r.phase}"+if(r.expiresElapsed!=null)" · timed" else "")
-                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open notification recovery")}
+                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let{onOpen(it,"notifications")}}){Text("Open notification recovery")}
             }
         }
         sensorRecords?.let{data->
@@ -135,7 +135,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                 val app=apps[r.pkg]
                 Text((app?.label ?: r.pkg)+" · "+if(r.sensor==0)"Camera"else "Microphone")
                 Text(r.phase)
-                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open sensor recovery")}
+                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let{onOpen(it,"privacy")}}){Text("Open sensor recovery")}
             }
         }
         standbyRecords?.let{data->
@@ -145,7 +145,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                 val app=apps[r.pkg]
                 Text(app?.label ?: r.pkg)
                 Text("Previous numeric bucket ${r.before} · ${r.phase}")
-                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open standby recovery")}
+                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let{onOpen(it,"power")}}){Text("Open standby recovery")}
             }
         }
         listing?.let{data->
@@ -159,7 +159,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                         Text("${record.before} → ${record.after} · ${record.phase}")
                         if(app!=null&&record.matches(app)&&record.after=="ignore"&&usage?.lastUsedMs?.get(record.pkg)?.let{it>record.created&&it<=System.currentTimeMillis()}==true)Text("App use reported after restriction; consider reviewing Undo.",style=MaterialTheme.typography.bodySmall)
                         Text(if(app!=null&&record.matches(app))"Installed identity matches" else "Missing or changed identity; no automatic restore")
-                        OutlinedButton(enabled=!busy&&!error&&app!=null&&record.matches(app),onClick={app?.let(onOpen)}){
+                        OutlinedButton(enabled=!busy&&!error&&app!=null&&record.matches(app),onClick={app?.let{onOpen(it,"power")}}){
                             Text("Open recovery controls")
                         }
                     }
