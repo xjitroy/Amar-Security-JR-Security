@@ -48,6 +48,9 @@
         <service android:name=".FreezeRecoveryJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".YaraScanService" android:exported="false" android:isolatedProcess="true" android:process=":offline_yara"/>
         <service android:name=".IocUpdateJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:name=".ForegroundSecurityScan" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-visible installed-app security scan and progress"/>
+        </service>
         <service android:name=".SimpleSecurityJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".PowerSampleJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.apkfiles" android:exported="false" android:grantUriPermissions="true">

@@ -44,6 +44,7 @@ class MainActivity: ComponentActivity() {
     private var openRevision by mutableIntStateOf(0)
     private var networkOpenRevision by mutableIntStateOf(0)
     private var wipeOpenRevision by mutableIntStateOf(0)
+    private var scanOpenRevision by mutableIntStateOf(0)
     private var alertOpenRevision by mutableIntStateOf(0)
     private var alertId by mutableStateOf<String?>(null)
     private fun receiveAlert(intent:Intent){
@@ -57,6 +58,7 @@ class MainActivity: ComponentActivity() {
         super.onCreate(savedInstanceState)
         if(intent.getBooleanExtra("open_network_review",false))networkOpenRevision++
         if(intent.getBooleanExtra("open_free_space_wipe",false))wipeOpenRevision++
+        if(intent.getBooleanExtra("open_smart_scan",false))scanOpenRevision++
         receiveAlert(intent)
         Shizuku.addBinderReceivedListenerSticky(binderReceived)
         Shizuku.addBinderDeadListener(binderDead)
@@ -65,7 +67,7 @@ class MainActivity: ComponentActivity() {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
             SecurityTheme(if(theme=="system")"dynamic" else theme) {
                 QuickEntrance {
-                    SimpleDashboard(revision,inventoryRevision,openRevision,networkOpenRevision,wipeOpenRevision,alertOpenRevision,alertId)
+                    SimpleDashboard(revision,inventoryRevision,openRevision,networkOpenRevision,wipeOpenRevision,alertOpenRevision,alertId,scanOpenRevision)
                 }
             }
         }
@@ -75,6 +77,7 @@ class MainActivity: ComponentActivity() {
         setIntent(intent)
         if(intent.getBooleanExtra("open_network_review",false))networkOpenRevision++
         if(intent.getBooleanExtra("open_free_space_wipe",false))wipeOpenRevision++
+        if(intent.getBooleanExtra("open_smart_scan",false))scanOpenRevision++
         receiveAlert(intent)
     }
     override fun onStart(){super.onStart();openRevision++;IocUpdates.appOpened(applicationContext)}

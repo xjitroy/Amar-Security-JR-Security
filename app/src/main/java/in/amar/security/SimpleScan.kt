@@ -56,12 +56,12 @@ internal suspend fun dataReview(c:Context,apps:List<AppEntry>,now:Long):Map<Int,
 }
 
 private val scanMutex=kotlinx.coroutines.sync.Mutex()
-internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onProgress:suspend (Int)->Unit):SimpleScanResult{
+internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPhase:suspend (String)->Unit={},onProgress:suspend (Int)->Unit):SimpleScanResult{
     scanMutex.lock()
-    try{return scanSimpleUnlocked(c,apps,ready,onProgress)}finally{scanMutex.unlock()}
+    try{return scanSimpleUnlocked(c,apps,ready,onPhase,onProgress)}finally{scanMutex.unlock()}
 }
 @Suppress("DEPRECATION")
-private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boolean,onProgress:suspend (Int)->Unit):SimpleScanResult=withContext(Dispatchers.IO){
+private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boolean,onPhase:suspend (String)->Unit={},onProgress:suspend (Int)->Unit):SimpleScanResult=withContext(Dispatchers.IO){
     val now=System.currentTimeMillis()
     val findings=mutableListOf<SimpleFinding>()
     val limits=mutableListOf<String>()
@@ -99,7 +99,8 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     if(data==null)limits.add("Background data history unavailable or incomplete; grant Usage Access.")
     else limits.add("Data: reported OS default-state UID totals, past 24 hours; not live connections.")
     val pm=c.packageManager
-    for(a in apps){
+    onPhase("apps")
+    for((index,a) in apps.withIndex()){
         kotlin.coroutines.coroutineContext.ensureActive()
         val valid=runCatching{
             val p=pm.getPackageInfo(a.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
@@ -129,14 +130,16 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
             if(flags and 4!=0&&n!=null)
                 add(a.packageName+":notify",a.label,"High notification rate: $n posted events in ${elapsed/60000} observed minutes. Updates may count.",a,"Notifications",n.toDouble()*3600000/elapsed)
         }
-        onProgress(reviewed)
+        onProgress(index+1)
     }
+    onPhase("hash")
     val offline=scanOfflineHashes(c,apps)
     for(hit in offline.hits){
         reviewedRisk++
         add(hit.app.packageName+":offline-ioc",hit.app.label,"Exact APK SHA-256 research indicator: "+offlineSourceNames(hit.sources)+". "+(if(hit.complete)"All admitted APK files hashed. " else "Partial APK coverage; positive evidence retained. ")+"Review source evidence; not proof of abuse.",hit.app,"Security",1000.0)
     }
     limits.add("Offline SHA-256: ${offline.complete}/${offline.total} visible apps checked, ${offline.count} unique indicators. Partial scans and nonmatches are not clean verdicts.")
+    onPhase("pattern")
     val pattern=scanLocalPatterns(c,apps)
     for(a in pattern.hits){
         reviewedRisk++
@@ -144,6 +147,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     }
     limits.add("YARA-X: ${pattern.checked}/${pattern.total} non-system apps reviewed with two curated NoviSpy DEX rules. Unreadable, skipped or unsupported APKs remain unknown."+if(pattern.unavailable)" Isolated engine unavailable." else "")
     if(ready){
+        onPhase("battery")
         // One service binding. Bound expensive charged-period dumps; never pretend unmeasured apps are clean.
         val candidates=apps.filter{it.uniqueUid&&it.signatureSha256!=null&&it.uid in 10000..99999}
         val selected=candidates.sortedWith(compareByDescending<AppEntry>{serviceTimes?.get(it.packageName)?:0L}.thenByDescending{data?.get(it.uid)?:0L}).take(20)

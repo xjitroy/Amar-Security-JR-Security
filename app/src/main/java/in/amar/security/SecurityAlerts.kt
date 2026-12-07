@@ -20,6 +20,8 @@ internal data class SecurityAlert(val id:String,val key:String,val label:String,
 internal object SecurityAlerts {
     private const val HIGH="security_threats_v2"
     private const val REVIEW="security_reviews_v2"
+    private const val SPOTLIGHT="critical_threat_spotlight_v1"
+    private const val ARCHIVE="critical_threat_history_v1"
     private const val LIMIT=64
     private const val DAY=86_400_000L
     private val changes=MutableStateFlow(0L)
@@ -68,7 +70,12 @@ internal object SecurityAlerts {
         nm.createNotificationChannel(NotificationChannel(REVIEW,"Security review alerts",NotificationManager.IMPORTANCE_DEFAULT))
         if(!nm.areNotificationsEnabled()||(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED))return
         val bn=ExperiencePreferences.language(c)=="bn"
-        val channel=if(r.danger)HIGH else REVIEW
+        val spotlight=r.danger&&CriticalAlertPreferences.enabled(c)&&CriticalAlertPreferences.eligible(r.key)
+        if(spotlight){
+            nm.createNotificationChannel(NotificationChannel(SPOTLIGHT,"Critical threat spotlight",NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(ARCHIVE,"Critical threat details",NotificationManager.IMPORTANCE_DEFAULT).apply{setSound(null,null);enableVibration(false)})
+        }
+        val channel=if(spotlight)ARCHIVE else if(r.danger)HIGH else REVIEW
         val open=Intent(c,MainActivity::class.java).setData(android.net.Uri.parse("amar-security://alert/"+r.id))
             .putExtra("security_alert_id",r.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val tap=PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -83,5 +90,12 @@ internal object SecurityAlerts {
             .setPublicVersion(public).setContentIntent(tap).setAutoCancel(true)
             .addAction(Notification.Action.Builder(null,if(bn)"বিস্তারিত / অ্যাকশন" else "Review & act",tap).build()).build()
         nm.notify(r.id,7428,n)
+        if(spotlight){
+            val temporary=Notification.Builder(c,SPOTLIGHT).setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle(title).setContentText(r.label.take(100)).setColor(0xffb91c1c.toInt())
+                .setCategory(Notification.CATEGORY_ERROR).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
+                .setContentIntent(tap).setAutoCancel(true).setTimeoutAfter(10000L).setOnlyAlertOnce(true).build()
+            nm.notify(r.id,7429,temporary)
+        }
     }
 }
