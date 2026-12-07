@@ -40,6 +40,8 @@ internal fun FirewallPanel(app:AppEntry) {
     var message by remember { mutableStateOf("") }
     var observe by remember { mutableStateOf(false) }
     var minutes by remember { mutableIntStateOf(0) }
+    var singleHost by remember { mutableStateOf(false) }
+    var host by remember { mutableStateOf("") }
     var endpoints by remember { mutableStateOf<List<ObservedEndpoint>>(emptyList()) }
     LaunchedEffect(state.target){endpoints=emptyList()}
     LaunchedEffect(app.packageName,app.lastUpdated) {
@@ -52,7 +54,7 @@ internal fun FirewallPanel(app:AppEntry) {
         }
         runCatching {
             FirewallState.update("Starting")
-            LocalFirewallService.start(context,app,observe,minutes)
+            LocalFirewallService.start(context,app,observe,minutes,if(singleHost)host.trim()else null)
         }.onFailure {
             FirewallState.update("Not started")
             message="Android refused firewall startup"
@@ -67,8 +69,13 @@ internal fun FirewallPanel(app:AppEntry) {
         Text("Routes only this selected app to a local discard tunnel. No remote server or packet logging. Other apps normally bypass it. Not yet device-certified.",style=MaterialTheme.typography.bodySmall)
         if(!checked)Text("Checking app eligibility…")
         else if(!eligible)Text("Not eligible: system, protected, shared UID or identity evidence unavailable.")
-        OutlinedButton(enabled=eligible && !pending && state.target==null && state.phase!="Starting",onClick={confirm=true}){
-            Text("Block selected app internet")
+        Row{Checkbox(checked=singleHost,onCheckedChange={singleHost=it},enabled=!pending&&state.target==null&&state.phase!="Starting");Text("Block only one numeric IP")}
+        if(singleHost){
+            OutlinedTextField(value=host,onValueChange={host=it.take(45)},singleLine=true,enabled=!pending&&state.target==null&&state.phase!="Starting",label={Text("IPv4 or IPv6 destination")})
+            Text("No DNS name or CIDR. Other routes are intended to bypass this tunnel; OEM behavior and DNS/shared-IP effects require testing.",style=MaterialTheme.typography.bodySmall)
+        }
+        OutlinedButton(enabled=eligible && (!singleHost||NativeCore.numericHostRoute(host.trim())!=null) && !pending && state.target==null && state.phase!="Starting",onClick={confirm=true}){
+            Text(if(singleHost)"Block selected destination" else "Block selected app internet")
         }
         Text("Block duration",style=MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
