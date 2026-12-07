@@ -80,9 +80,11 @@ internal class BackgroundChangeStore(context:Context) {
     }
     suspend fun listRecovery():RecoveryListing=transactionMutex.withLock {
         withContext(Dispatchers.IO){
-            val names=dir.listFiles()?.map{it.name.substringBefore(".json") to it.name}?.filter{(_,name)->
-                name.endsWith(".json") || name.endsWith(".json.bak") || name.endsWith(".json.new")
-            }?.map{it.first}?.distinct()?.sorted().orEmpty()
+            val files=if(dir.exists())dir.listFiles() ?: error("Recovery directory unreadable") else emptyArray()
+            val names=files.mapNotNull{file->
+                val suffix=listOf(".json.bak",".json.new",".json").firstOrNull{file.name.endsWith(it)}
+                suffix?.let{file.name.removeSuffix(it)}
+            }.distinct().sorted()
             check(names.size<=8192)
             val records=mutableListOf<BackgroundRecord>()
             var unreadable=0
