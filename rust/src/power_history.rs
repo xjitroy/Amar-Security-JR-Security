@@ -30,7 +30,7 @@ struct Trend {
     mode:&'static str,
     endpoints:&'static str,
 }
-fn valid(s:&Sample)->bool{
+pub(crate) fn valid(s:&Sample)->bool{
     s.wall_ms>0 && s.elapsed_ms>=0 && (0..=100).contains(&s.level) &&
     (0..24).contains(&s.hour) && (!s.charging || s.plugged) &&
     s.boot.is_none_or(|v|v>=0) && s.thermal.is_none_or(|v|(0..=6).contains(&v)) &&
