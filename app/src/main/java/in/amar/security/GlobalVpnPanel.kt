@@ -105,7 +105,7 @@ import kotlinx.coroutines.withContext
                     MotionCheckbox(checked=guarded,onCheckedChange={guarded=it},enabled=GuardedWireNative.available)
                     Text(tr("Guarded switching & live monitoring (experimental)","সুরক্ষিত সুইচিং ও লাইভ মনিটরিং (পরীক্ষামূলক)"),modifier=Modifier.weight(1f))
                 }
-                if(guarded)Text(tr("Uses only profiles with matching tunnel address, effective DNS and MTU. Internet is paused during verification; may not connect on this device. Stop to restore normal internet.","একই tunnel address, কার্যকর DNS ও MTU-র প্রোফাইল ব্যবহার করে। যাচাই চলাকালীন ইন্টারনেট বন্ধ থাকে; এই ফোনে সংযোগ ব্যর্থ হতে পারে। বন্ধ করলে স্বাভাবিক ইন্টারনেট ফিরবে।"),style=MaterialTheme.typography.bodySmall)
+                if(guarded)Text(tr("Uses verifiable profiles in the selected country, including compatible Android interface handover when addresses, DNS or MTU differ. Traffic stays paused during verification. Device validation is required. Stop to restore ordinary internet.","নির্বাচিত দেশের যাচাইযোগ্য প্রোফাইল ব্যবহার করে; address, DNS বা MTU বদলালে Android interface handover করে। যাচাই চলাকালীন ট্রাফিক বন্ধ থাকে। ফোনে যাচাই প্রয়োজন। বন্ধ করলে স্বাভাবিক ইন্টারনেট ফিরবে।"),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Selected country","নির্বাচিত দেশ"),style=MaterialTheme.typography.labelLarge)
                 MotionOutlinedButton(enabled=!importing,onClick={countryQuery="";chooseCountry=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
                     Text(country.flag+"  "+country.label,modifier=Modifier.weight(1f))
@@ -147,7 +147,7 @@ import kotlinx.coroutines.withContext
                     if(!profiles[country].isNullOrEmpty())MotionTextButton(enabled=!importing,onClick={CountryVpnProfiles.clear(country)}){Text(tr("Clear selected country profiles","নির্বাচিত দেশের প্রোফাইল সরান"))}
                 }
             }
-            Text(tr("Unlimited retries in the selected country while the session is running. No automatic country switching. No always-on. Standard mode may expose ordinary internet during reconnect; guarded mode retains its TUN during compatible retries. Leak-proof switching is not certified. Local VPN cannot run simultaneously.","সেশন চলাকালীন নির্বাচিত দেশেই সীমাহীন পুনঃচেষ্টা। নিজে থেকে দেশ পরিবর্তন হবে না। Always-on নয়। Standard mode-এ পুনঃসংযোগে সাধারণ ইন্টারনেট চলতে পারে; Guarded mode সামঞ্জস্যপূর্ণ retry-তে TUN ধরে রাখে। লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
+            Text(tr("Unlimited retries in the selected country while the session is running. No automatic country switching. No always-on. Standard mode may expose ordinary internet during reconnect; guarded mode retains or hands over its TUN during retries. Leak-proof switching is not certified. Local VPN cannot run simultaneously.","সেশন চলাকালীন নির্বাচিত দেশেই সীমাহীন পুনঃচেষ্টা। নিজে থেকে দেশ পরিবর্তন হবে না। Always-on নয়। Standard mode-এ পুনঃসংযোগে সাধারণ ইন্টারনেট চলতে পারে; Guarded mode retry-তে TUN ধরে রাখে অথবা handover করে। লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
             if(notice.isNotBlank())Text(notice,style=MaterialTheme.typography.bodySmall)
         }
     }

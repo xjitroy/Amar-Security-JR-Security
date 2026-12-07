@@ -79,10 +79,10 @@ class GuardedVpnService:VpnService(){
             cm.getNetworkCapabilities(n)?.let{!it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)}==true
         }
     }
-    private fun ownedVpn():Network?{
+    private fun ownedVpn(expected:InetAddress):Network?{
         val n=cm.activeNetwork?:return null
         val c=cm.getNetworkCapabilities(n)?:return null
-        return n.takeIf{c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&c.ownerUid==android.os.Process.myUid()}
+        return n.takeIf{c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&c.ownerUid==android.os.Process.myUid()&&cm.getLinkProperties(it)?.linkAddresses?.any{a->a.address==expected}==true}
     }
     private fun allowed():Boolean=!stop.get()&&VpnService.prepare(this)==null&&GlobalVpnControllerService.notificationReady(this)
     private fun addr(packet:ByteArray,n:Int,source:Boolean):InetAddress?=runCatching{
@@ -92,6 +92,14 @@ class GuardedVpnService:VpnService(){
         if(n<start+len)return null
         InetAddress.getByAddress(packet.copyOfRange(start,start+len))
     }.getOrNull()
+    private fun establishProfile(config:Config,shape:Shape,net:Network?):ParcelFileDescriptor?{
+        val b=Builder().setSession("Amar Secure VPN · Normal").setMtu(shape.mtu).setBlocking(false)
+            .addRoute("0.0.0.0",0).addRoute("::",0)
+            .setUnderlyingNetworks(if(net!=null)arrayOf(net)else emptyArray<Network>())
+        config.getInterface().addresses.forEach{b.addAddress(it.address,it.mask)}
+        shape.dns.forEach{b.addDnsServer(it)}
+        return b.establish()
+    }
     private fun runSession(country:VpnCountry,configs:List<Config>){
         var final="stopped"
         var fd:ParcelFileDescriptor?=null
@@ -102,24 +110,18 @@ class GuardedVpnService:VpnService(){
         try{
             val rules=NetworkRuleStore.read(this)
             val feedBlocking=VpnBrowsingProtection.feedBlocking(this)
-            val first=configs.first()
-            val initial=shape(first)
-            val addresses=first.getInterface().addresses
-            val locals=addresses.map{it.address}.toSet()
-            val probeAddress=locals.filterIsInstance<java.net.Inet4Address>().singleOrNull()?:error("One IPv4 address required")
-            // Retain the exact initial TUN address, DNS and MTU throughout this session.
-            val pool=configs.filter{shape(it)==initial}
+            // The isolated verifier needs exactly one local IPv4 address.
+            val pool=configs.filter{c->c.getInterface().addresses.count{it.address is java.net.Inet4Address}==1&&shape(c).dns.isNotEmpty()}
+            val first=pool.firstOrNull()?:error("No verifiable profile")
+            var initial=shape(first)
+            var locals=first.getInterface().addresses.map{it.address}.toSet()
+            var probeAddress=locals.filterIsInstance<java.net.Inet4Address>().single()
             val retry=CountryVpnRetry(pool)
-            val net=physical()?:error("No validated physical network")
+            val net=physical()
             check(allowed()&&!readVpnPolicy(this).startupBlocked)
-            val builder=Builder().setSession("Amar Secure VPN · Normal").setMtu(initial.mtu).setBlocking(false)
-                .addRoute("0.0.0.0",0).addRoute("::",0).setUnderlyingNetworks(arrayOf(net))
-            addresses.forEach{builder.addAddress(it.address,it.mask)}
-            val dns=initial.dns.toList()
-            dns.forEach{builder.addDnsServer(it)}
-            val established=builder.establish()?:error("Cannot establish VPN")
+            val established=establishProfile(first,initial,net)?:error("Cannot establish VPN")
             fd=established
-            val io=AndroidTunIo(established.fileDescriptor)
+            var io=AndroidTunIo(established.fileDescriptor)
             check(native.open(country.code))
             LiveNetworkEvidence.begin("normal")
             var attempt=0
@@ -137,12 +139,42 @@ class GuardedVpnService:VpnService(){
                 if(retryAt>SystemClock.elapsedRealtime())discardUntil(retryAt)
                 if(!allowed())break
                 val upstream=physical()
-                if(upstream==null){publish(country,"offline",attempt);discardUntil(SystemClock.elapsedRealtime()+1000);continue}
+                if(upstream==null){setUnderlyingNetworks(emptyArray<Network>());publish(country,"offline",attempt);discardUntil(SystemClock.elapsedRealtime()+1000);continue}
                 setUnderlyingNetworks(arrayOf(upstream))
                 val config=retry.next()?:error("No compatible profile")
                 attempt=(attempt+1).coerceAtMost(Int.MAX_VALUE-1)
                 publish(country,"connecting",attempt)
                 sampleTimes.clear()
+                val desired=shape(config)
+                if(desired!=initial){
+                    // Previous peer's application gate has been closed by its
+                    // attempt finally block. No plaintext forwarding during handover.
+                    // Android keeps the old route if establishing the new one fails.
+                    native.pause()
+                    val replacement=runCatching{establishProfile(config,desired,upstream)}.getOrNull()
+                    if(replacement==null){
+                        if(!allowed())break
+                        retry.recordFailure(config)
+                        publish(country,"retrying",attempt)
+                        retryAt=SystemClock.elapsedRealtime()+retry.failureDelayMs()
+                        continue
+                    }
+                    val previous=fd
+                    val oldIo=io
+                    fd=replacement
+                    try{
+                        io=AndroidTunIo(replacement.fileDescriptor)
+                        // Discard queued old-route packets; never replay into another peer.
+                        for(i in 0 until 64){
+                            val n=runCatching{oldIo.read(packet)}.getOrDefault(-1)
+                            if(n<=0)break
+                            packet.fill(0,0,n)
+                        }
+                    }finally{runCatching{previous?.close()}}
+                    initial=desired
+                    locals=config.getInterface().addresses.map{it.address}.toSet()
+                    probeAddress=locals.filterIsInstance<java.net.Inet4Address>().single()
+                }
                 val peer=config.peers.single()
                 val ep=peer.endpoint.orElseThrow()
                 // Resolve only the selected provider endpoint through the underlying
@@ -210,7 +242,7 @@ class GuardedVpnService:VpnService(){
                             if(cm.getNetworkCapabilities(upstream)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true)break
                             if(native.phase()==0||native.phase()==4)break
                             if(native.phase()==2&&probe==null){
-                                ownedVpn()?.let{v->probe=GuardedVpnProbe().also{it.start(v,probeAddress,g)};publish(country,"checking_country",attempt)}
+                                ownedVpn(probeAddress)?.let{v->probe=GuardedVpnProbe().also{it.start(v,probeAddress,g)};publish(country,"checking_country",attempt)}
                             }
                             val result=probe?.result?.get()
                             if(!verified&&result!=null&&result.generation==g){
