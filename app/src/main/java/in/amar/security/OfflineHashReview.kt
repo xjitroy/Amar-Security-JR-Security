@@ -15,6 +15,7 @@ private val recent=object:LinkedHashMap<Identity,Cached>(512,.75f,true){
     override fun removeEldestEntry(eldest:MutableMap.MutableEntry<Identity,Cached>?):Boolean=size>1024
 }
 private const val BUDGET=536870912L
+private var nextStart=0
 private fun stamps(paths:List<String>)=paths.map{val f=File(it);Stamp(it,f.length(),f.lastModified())}
 internal fun offlineSourceNames(bits:Int)=listOf("ESET Research","Amnesty Security Lab","Echap").filterIndexed{i,_->bits and (1 shl i)!=0}.joinToString(", ")
 /** Serialized by Smart Scan; immutable database snapshot, no network calls. */
@@ -23,7 +24,10 @@ internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHas
     val hits=mutableListOf<OfflineHit>()
     var left=BUDGET;var complete=0;var attempted=0
     val deadline=SystemClock.elapsedRealtime()+20000L
-    for(a in apps.sortedByDescending{it.lastUpdated}){
+    val sorted=apps.sortedByDescending{it.lastUpdated}
+    val start=if(sorted.isEmpty())0 else nextStart.mod(sorted.size)
+    var advance=0
+    for((index,a) in (sorted.drop(start)+sorted.take(start)).withIndex()){
         kotlin.coroutines.coroutineContext.ensureActive()
         val signer=a.signatureSha256?:continue
         val key=Identity(a.packageName,a.uid,signer,a.lastUpdated)
@@ -35,7 +39,7 @@ internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHas
             val remaining=deadline-SystemClock.elapsedRealtime()
             val size=before.sumOf{it.size}
             if(remaining<=0||size>left)continue
-            attempted++;left-=size
+            attempted++;left-=size;advance=index+1
             hashes=withTimeoutOrNull(remaining){
                 val out=ArrayList<String>()
                 for(p in paths)out.add(hashApkFile(p)?:return@withTimeoutOrNull null)
@@ -48,5 +52,6 @@ internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHas
         val bits=hashes.fold(0){acc,h->acc or (db.hashes[h]?:0)}
         if(bits!=0)hits.add(OfflineHit(a,bits))
     }
+    if(sorted.isNotEmpty())nextStart=(start+maxOf(1,advance)).mod(sorted.size)
     return OfflineHashReview(hits,complete,attempted,apps.size,db.hashes.size)
 }

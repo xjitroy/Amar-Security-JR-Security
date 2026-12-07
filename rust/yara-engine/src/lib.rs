@@ -43,7 +43,7 @@ fn scan_dex(scanner:&mut yara_x::Scanner<'_>,bytes:&[u8])->Option<bool>{
     if bytes.len()<8||!bytes.starts_with(b"dex\n"){return None;}
     scanner.scan(bytes).ok().map(|r|r.matching_rules().len()>0)
 }
-/// 1 match, 0 all admitted DEX files checked without match, -1 incomplete.
+/// 1 match, 0 admitted DEX files checked without match, 2 no root DEX, -1 incomplete.
 pub fn scan_apk<R:Read+Seek>(mut input:R)->i32{
     let start=Instant::now();
     if bounded_directory(&mut input).is_none(){return -1;}
@@ -68,7 +68,7 @@ pub fn scan_apk<R:Read+Seek>(mut input:R)->i32{
         if (&mut entry).take(len+1).read_to_end(&mut bytes).is_err()||bytes.len() as u64!=len{return -1;}
         match scan_dex(&mut scanner,&bytes){Some(true)=>return 1,Some(false)=>checked+=1,None=>return -1}
     }
-    if checked>0{0}else{-1}
+    if checked>0{0}else{2}
 }
 #[cfg(target_os="android")]
 #[no_mangle]
@@ -96,8 +96,12 @@ mod tests{
         assert_eq!(scan_apk(apk("classes.dex",b"dex\n035\0ordinary synthetic fixture")),0);
         // Artificial marker-only bytes, not executable malware.
         assert_eq!(scan_apk(apk("classes.dex",b"dex\n035\0kataklinger vibercajzna")),1);
-        assert_eq!(scan_apk(apk("assets/other",b"dex\n035\0ordinary")), -1);
+        assert_eq!(scan_apk(apk("assets/other",b"dex\n035\0ordinary")), 2);
         assert_eq!(scan_apk(Cursor::new(b"not an apk")), -1);
+        assert_eq!(scan_apk(apk("classes.dex",b"invalid DEX")), -1);
+        let mut bad=apk("classes.dex",b"dex\n035\0ordinary").into_inner();
+        bad.truncate(bad.len()-10);
+        assert_eq!(scan_apk(Cursor::new(bad)), -1);
     }
     #[test]fn dex_names(){assert!(dex_name("classes2.dex"));assert!(!dex_name("assets/classes.dex"));assert!(!dex_name("classes01.dex"));}
 }

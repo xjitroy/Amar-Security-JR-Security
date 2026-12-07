@@ -27,8 +27,8 @@ private suspend fun requestPattern(endpoint:Messenger,path:String,timeout:Long):
             msg.replyTo=reply;msg.data=Bundle().apply{putParcelable("apk",fd)}
             endpoint.send(msg)
         }
-        withTimeoutOrNull(timeout){answer.await()}?:-1
-    }catch(e:CancellationException){throw e}catch(_:Exception){-1}
+        withTimeoutOrNull(timeout){answer.await()}?:-2
+    }catch(e:CancellationException){throw e}catch(_:Exception){-2}
 }
 private data class PatternKey(val pkg:String,val uid:Int,val signer:String,val updated:Long,val stamps:List<String>)
 private data class PatternCache(val result:Int,val expires:Long)
@@ -58,23 +58,23 @@ internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):Patt
                 val size=paths.sumOf{File(it).length()}
                 if(size<=0||size>left||SystemClock.elapsedRealtime()>=deadline)continue
                 left-=size
-                var scanned=false;var partial=false;var match=false
+                var scanned=false;var partial=false;var match=false;var sessionFailed=false
                 for(path in paths){
                     val remaining=deadline-SystemClock.elapsedRealtime()
                     if(remaining<=0){partial=true;break}
                     when(requestPattern(endpoint,path,minOf(remaining,12000L))){
                         1->{match=true;break}
                         0->scanned=true
-                        else->partial=true
+                        2->Unit // Valid resource-only split: not a code scan or failure.
+                        -1->partial=true
+                        else->{partial=true;sessionFailed=true}
                     }
-                    // An unavailable or timed-out request must not queue further work in this service.
-                    if(partial)break
+                    // Only a transport timeout/death blocks further work in this session.
+                    if(sessionFailed)break
                 }
                 result=if(match)1 else if(scanned&&!partial)0 else -1
-                if(partial&&!match){
-                    // Stop this session rather than pile up work after possible native timeout.
-                    if(verifiedApkPaths(c,a)!=paths||stamps(paths)!=before)continue
-                    break
+                if(sessionFailed){
+                    return PatternReview(hits,checked,candidates.size,true)
                 }
                 if(result>=0)patternCache[key]=PatternCache(result,SystemClock.elapsedRealtime()+1800000L)
             }
