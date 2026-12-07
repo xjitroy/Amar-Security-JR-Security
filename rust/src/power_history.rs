@@ -29,6 +29,7 @@ struct Trend {
     charge_mah_per_hour:Option<f64>,
     mode:&'static str,
     endpoints:&'static str,
+    conditional_hours_to_empty:Option<f64>,
 }
 pub(crate) fn valid(s:&Sample)->bool{
     s.wall_ms>0 && s.elapsed_ms>=0 && (0..=100).contains(&s.level) &&
@@ -56,7 +57,11 @@ fn trend(a:&Sample,b:&Sample)->Option<Trend>{
         (Some(_),Some(_))=>"Different screen states",
         _=>"Screen state unavailable",
     };
-    Some(Trend{minutes:duration as f64/60_000.0,percentage_points_per_hour:delta as f64/hours,
+    let conditional_hours_to_empty=if !b.plugged && delta<=-2 && duration>=HOUR_MS && b.level>0 {
+        let estimate=b.level as f64*hours/(-delta) as f64;
+        (estimate<=72.0).then_some(estimate)
+    }else{None};
+    Some(Trend{conditional_hours_to_empty,minutes:duration as f64/60_000.0,percentage_points_per_hour:delta as f64/hours,
         charge_mah_per_hour:mah,mode:if b.charging{"Charging"}else if b.plugged{"Plugged, not charging"}else{"Unplugged"},endpoints})
 }
 fn analyze(s:&Sample,prior:Option<&Sample>)->Option<Analysis>{
@@ -100,6 +105,7 @@ mod tests{
     #[test] fn actual_trend(){let a=sample();let mut b=a.clone();b.wall_ms+=HOUR_MS;b.elapsed_ms+=HOUR_MS;b.level-=2;b.charge_uah=Some(1_900_000);let t=trend(&a,&b).unwrap();assert_eq!(t.percentage_points_per_hour,-2.0);assert_eq!(t.charge_mah_per_hour,Some(-100.0));}
     #[test] fn reboot_or_plug_change(){let a=sample();let mut b=a.clone();b.wall_ms+=HOUR_MS;b.elapsed_ms+=HOUR_MS;b.boot=Some(6);assert!(trend(&a,&b).is_none());b.boot=a.boot;b.plugged=true;assert!(trend(&a,&b).is_none());}
     #[test] fn invalid(){let mut s=sample();s.level=101;assert!(analyze(&s,None).is_none());}
+    #[test] fn conditional_estimate(){let a=sample();let mut b=a.clone();b.wall_ms+=HOUR_MS;b.elapsed_ms+=HOUR_MS;b.level=45;assert_eq!(trend(&a,&b).unwrap().conditional_hours_to_empty,Some(9.0));b.level=49;assert_eq!(trend(&a,&b).unwrap().conditional_hours_to_empty,None);}
     #[test] fn missing_boot(){let mut a=sample();a.boot=None;let mut b=a.clone();b.wall_ms+=HOUR_MS;b.elapsed_ms+=HOUR_MS;assert!(trend(&a,&b).is_none());}
     #[test] fn inconsistent_clock(){let a=sample();let mut b=a.clone();b.wall_ms+=2*HOUR_MS;b.elapsed_ms+=HOUR_MS;assert!(trend(&a,&b).is_none());}
 }
