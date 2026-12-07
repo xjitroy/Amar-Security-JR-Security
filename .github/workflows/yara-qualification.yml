@@ -1,0 +1,55 @@
+name: Isolated offline YARA-X qualification
+on:
+  push:
+    branches: [development/yara-x-qualification]
+    paths: ['rust/yara-lab/**', '.github/workflows/yara-qualification.yml']
+permissions:
+  contents: read
+jobs:
+  local-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - name: Compile and test local synthetic fixtures
+        run: cargo test --manifest-path rust/yara-lab/Cargo.toml
+      - name: Run local marker probe
+        run: cargo run --manifest-path rust/yara-lab/Cargo.toml
+      - name: Record resolved dependency tree
+        run: cargo tree --manifest-path rust/yara-lab/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yara-qualification-lock
+          path: rust/yara-lab/Cargo.lock
+          if-no-files-found: error
+  android-cross:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v4.0.3
+        with:
+          packages: platform-tools
+      - run: sdkmanager 'ndk;27.2.12479018'
+      - run: |
+          rustup update stable
+          rustup default stable
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+      - name: Cross-build probe binaries (no APK)
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          cd rust/yara-lab
+          cargo ndk -t arm64-v8a -t x86_64 -p 30 build --release
+          for abi in aarch64-linux-android x86_64-linux-android; do
+            file "target/$abi/release/amar_yara_qualification"
+            wc -c "target/$abi/release/amar_yara_qualification"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yara-android-probes
+          path: |
+            rust/yara-lab/target/aarch64-linux-android/release/amar_yara_qualification
+            rust/yara-lab/target/x86_64-linux-android/release/amar_yara_qualification
+          if-no-files-found: error

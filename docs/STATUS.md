@@ -209,3 +209,6 @@ CI #122 passed automatic scan/access-state changes (Rust, Android, registry); st
 
 ## Foreground refresh and network UI corrections
 Cancel and join stale foreground scan before new inventory/permission review. Access state invalidated on resume rather than displaying stale grants. Automatic permission-gated 24h network usage refresh with UID/signature/update identity checks and ranked cards. Optional consent-based PCAPdroid companion API fallback (no packet export or in-app live data yet); built-in VPN remains unqualified. Source/device verification pending, no APK.
+
+## Isolated YARA-X qualification
+Pinned offline rule evaluator probe and host/Android cross-build workflow on separate branch; synthetic fixtures only, no licensed threat database, production integration or APK. CI pending.

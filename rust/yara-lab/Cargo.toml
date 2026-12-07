@@ -1,0 +1,11 @@
+[package]
+name = "amar_yara_qualification"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+yara-x = { version = "=1.25.0", default-features = false, features = ["constant-folding", "exact-atoms", "fast-regexp", "pulley", "dex-module", "elf-module", "hash-module"] }
+
+[profile.release]
+strip = true
