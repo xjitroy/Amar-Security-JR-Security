@@ -41,7 +41,7 @@ private fun scanCapabilities(context:Context):List<CapabilityRow>{
         CapabilityRow("System app control","Not certified","Non-essential system review and OEM adapters are not complete."),
         CapabilityRow("Usage history",if(usage.accessGranted)"Access granted" else "Not granted","Foreground time only; background duration not inferred."),
         CapabilityRow("Notification counts",if(listener&&NotificationEvidence.snapshot().active)"Connected" else if(listener)"Authorized, disconnected" else "Not granted","Package event counts only."),
-        CapabilityRow("Direct notification setting","Native settings fallback","Privileged on/off and exact permission-flag undo not implemented."),
+        CapabilityRow("Direct notification setting",if(shell&&native&&user==0&&Build.VERSION.SDK_INT>=33)"Probe per app" else "Native settings fallback","Android 13+ runtime grant for eligible modern apps; recognized flags and exact grant readback required. No fixed-flag overrides; device testing pending."),
         CapabilityRow("Firewall",when(vpn){true->"VPN consent present";false->"VPN consent required";null->"Unavailable"},"One eligible ordinary app local discard; actual connectivity test required."),
         CapabilityRow("Own notifications",when(notices){true->"Enabled";false->"Disabled";null->"Unavailable"},"Firewall foreground-service notices depend on Android visibility policy."),
         CapabilityRow("ADB setting",when(adb){1->"Enabled";0->"Disabled";else->"Unavailable"},"USB debugging setting only; not proof of wireless pairing or exposure.")
