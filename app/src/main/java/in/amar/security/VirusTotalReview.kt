@@ -28,10 +28,10 @@ import kotlinx.coroutines.*
         Text(tr("Supplemental existing-report lookup. Authorized API access required. Public API cannot replace antivirus or be used commercially. Only base and split APK hashes are sent; no files uploaded.","সহায়ক রিপোর্ট যাচাই। অনুমোদিত API দরকার। Public API অ্যান্টিভাইরাসের বিকল্প বা বাণিজ্যিক কাজে ব্যবহারযোগ্য নয়। শুধু মূল ও split APK hash পাঠানো হয়।"),style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(key,{key=it.take(256)},enabled=job==null,singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text(tr("Authorized API key (session only)","অনুমোদিত API key (শুধু এই সেশন)"))},modifier=Modifier.fillMaxWidth())
         Row(verticalAlignment=Alignment.CenterVertically){
-            Checkbox(checked=consent,onCheckedChange={consent=it},enabled=job==null)
+            MotionCheckbox(checked=consent,onCheckedChange={consent=it},enabled=job==null)
             Text(tr("I have authorized access for this use and consent to sharing APK hashes.","এই ব্যবহারের অনুমোদন আছে এবং APK hash পাঠাতে সম্মত।"),style=MaterialTheme.typography.bodySmall)
         }
-        Button(enabled=job==null&&consent&&key.length in 16..256&&apps!=null,onClick={
+        MotionButton(enabled=job==null&&consent&&key.length in 16..256&&apps!=null,onClick={
             val targets=apps.orEmpty().toList();val credential=key
             results=emptyList();total=targets.size;message=""
             job=scope.launch{
@@ -46,7 +46,7 @@ import kotlinx.coroutines.*
         },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Review all visible apps","সব দৃশ্যমান অ্যাপ যাচাই"))}
         if(job!=null){
             LinearProgressIndicator(progress={if(total>0)results.size.toFloat()/total else 0f},modifier=Modifier.fillMaxWidth())
-            TextButton(onClick={job?.cancel()}){Text(tr("Stop","বন্ধ করুন"))}
+            MotionTextButton(onClick={job?.cancel()}){Text(tr("Stop","বন্ধ করুন"))}
         }
         if(total>0){
             Text(tr("Reviewed: ","যাচাই: ")+results.size+"/"+total+" · "+tr("Flagged: ","সতর্কতা: ")+results.count{it.flagged>0}+" · "+tr("Incomplete: ","অসম্পূর্ণ: ")+results.count{it.unknown>0})
@@ -62,7 +62,7 @@ import kotlinx.coroutines.*
                         Text("Flagged APKs: "+r.flagged+" · Unknown: "+r.unknown+" · Reports: "+r.reviewed+"/"+r.files,style=MaterialTheme.typography.bodySmall)
                         if(r.flagged>0)Text("Highest per-file engine count: malicious "+r.malicious+", suspicious "+r.suspicious+". Review before action.",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                         r.oldest?.let{date->Text(tr("Oldest report: ","পুরনো রিপোর্ট: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(date*1000)),style=MaterialTheme.typography.bodySmall)}
-                        TextButton(onClick={openAppSettings(c,r.app,false)}){Text(tr("Review app","অ্যাপ যাচাই"))}
+                        MotionTextButton(onClick={openAppSettings(c,r.app,false)}){Text(tr("Review app","অ্যাপ যাচাই"))}
                     }
                 }
             }

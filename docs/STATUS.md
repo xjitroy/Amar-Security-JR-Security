@@ -201,3 +201,6 @@ Rust thresholds for long observed service activity, high OS background-state byt
 
 ## Automatic scanning and access-state UI correction
 Every foreground entry starts a local review after fresh inventory; no blocking splash or duplicate concurrent scans. Default Smart Run auto (6h), user Off preserved, schedule/event jobs separated, process-visible install/update and notification rate triggers coalesced with 15min cooldown; Android may defer or miss events while process dead. No automatic VPN or remote VirusTotal requests. Central usage/listener/posting readback refreshed on resume; granted buttons replaced with status. No device confirmation yet. CI pending; no APK.
+
+## Premium interaction motion
+Shared Material button/card/check/chip press/release, 220ms page entrance, 420ms score progress, animated DNS choices and bounded static decorative blurred layers. No animation gate, no text blur, no invented score, system disabled animations respected. Device smoothness/large font/accessibility verification pending. No APK.

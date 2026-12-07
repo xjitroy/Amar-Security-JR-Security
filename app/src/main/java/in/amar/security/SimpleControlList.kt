@@ -80,7 +80,7 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
     }
     val modes=if(kind==0)listOf("restricted","smart","always")else listOf("blocked","default","exempt")
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick={nativeOnly=true},enabled=!busy,modifier=Modifier.heightIn(min=48.dp)){Text(tr("Android settings mode · no Shizuku needed","Android সেটিংস মোড · Shizuku লাগবে না"))}
+        MotionTextButton(onClick={nativeOnly=true},enabled=!busy,modifier=Modifier.heightIn(min=48.dp)){Text(tr("Android settings mode · no Shizuku needed","Android সেটিংস মোড · Shizuku লাগবে না"))}
         Text(if(notification)tr("Select apps and confirm ON or OFF.","অ্যাপ বেছে ON বা OFF নিশ্চিত করুন।")
             else if(kind==0)tr("Android policy: Restrict / Smart optimized / Doze exemption. OEM behavior may differ.","Android পলিসি: বন্ধ / স্মার্ট অপ্টিমাইজ / Doze exemption। OEM ভিন্ন হতে পারে।")
             else tr("Metered background data only; foreground mobile access is not blocked.","শুধু মিটারড ব্যাকগ্রাউন্ড ডেটা; সামনে চলা মোবাইল ডেটা বন্ধ হয় না।"),style=MaterialTheme.typography.bodySmall)
@@ -89,15 +89,15 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
         OutlinedTextField(search,{search=it},singleLine=true,label={Text(tr("Search apps","অ্যাপ খুঁজুন"))},modifier=Modifier.fillMaxWidth())
         if(notification){
             Row(verticalAlignment=Alignment.CenterVertically){
-                Checkbox(checked=visible.isNotEmpty()&&visible.all{it.app.packageName in selected},enabled=!busy,onCheckedChange={v->selected=if(v)selected+visible.map{it.app.packageName}else selected-visible.map{it.app.packageName}.toSet()})
+                MotionCheckbox(checked=visible.isNotEmpty()&&visible.all{it.app.packageName in selected},enabled=!busy,onCheckedChange={v->selected=if(v)selected+visible.map{it.app.packageName}else selected-visible.map{it.app.packageName}.toSet()})
                 Text(tr("Select all · ${selected.size}","সব নির্বাচন · ${selected.size}"))
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Button(enabled=!busy&&selected.isNotEmpty(),onClick={confirm="off"},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("OFF")}
-                OutlinedButton(enabled=!busy&&selected.isNotEmpty(),onClick={confirm="on"},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("ON")}
+                MotionButton(enabled=!busy&&selected.isNotEmpty(),onClick={confirm="off"},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("OFF")}
+                MotionOutlinedButton(enabled=!busy&&selected.isNotEmpty(),onClick={confirm="on"},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("ON")}
             }
         }else{
-            Button(enabled=!busy&&pending.isNotEmpty(),onClick={confirm="apply"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Apply ${pending.size} changes"," ${pending.size} পরিবর্তন প্রয়োগ"))}
+            MotionButton(enabled=!busy&&pending.isNotEmpty(),onClick={confirm="apply"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Apply ${pending.size} changes"," ${pending.size} পরিবর্তন প্রয়োগ"))}
             Row(verticalAlignment=Alignment.CenterVertically){
                 Spacer(Modifier.weight(1f))
                 for(m in modes)Box(Modifier.width(72.dp),contentAlignment=Alignment.Center){Text(label(m),style=MaterialTheme.typography.labelSmall)}
@@ -107,14 +107,14 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
         LazyColumn(Modifier.weight(1f)){
             items(visible,key={it.app.packageName}){r->
                 Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically){
-                    if(notification)Checkbox(checked=r.app.packageName in selected,enabled=!busy,onCheckedChange={v->selected=if(v)selected+r.app.packageName else selected-r.app.packageName})
+                    if(notification)MotionCheckbox(checked=r.app.packageName in selected,enabled=!busy,onCheckedChange={v->selected=if(v)selected+r.app.packageName else selected-r.app.packageName})
                     Column(Modifier.weight(1f)){
                         Text(r.app.label,style=MaterialTheme.typography.bodyMedium)
                         if(notification)Text(label(r.mode.substringBefore('|')),style=MaterialTheme.typography.labelSmall)
-                        if(r.recovery)TextButton(enabled=!busy,onClick={restoreRow=r},contentPadding=PaddingValues(0.dp),modifier=Modifier.heightIn(min=48.dp)){Text(tr("Undo","ফেরান"),style=MaterialTheme.typography.labelSmall)}
+                        if(r.recovery)MotionTextButton(enabled=!busy,onClick={restoreRow=r},contentPadding=PaddingValues(0.dp),modifier=Modifier.heightIn(min=48.dp)){Text(tr("Undo","ফেরান"),style=MaterialTheme.typography.labelSmall)}
                     }
                     if(!notification)for(m in modes)Box(Modifier.width(72.dp),contentAlignment=Alignment.Center){
-                        Checkbox(checked=(pending[r.app.packageName]?:r.mode)==m,enabled=!busy,onCheckedChange={v->
+                        MotionCheckbox(checked=(pending[r.app.packageName]?:r.mode)==m,enabled=!busy,onCheckedChange={v->
                             if(v)pending=if(m==r.mode)pending-r.app.packageName else pending+(r.app.packageName to m)
                         })
                     }
@@ -126,7 +126,7 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
     restoreRow?.let{r->
         AlertDialog(onDismissRequest={restoreRow=null},title={Text(tr("Restore original settings?","আগের সেটিং ফিরিয়ে আনবেন?"))},
             text={Text(r.app.label+" · "+tr("Identity and current state must match recovery evidence. No external changes will be overwritten knowingly.","পরিচয় ও বর্তমান অবস্থা সংরক্ষিত তথ্যের সঙ্গে মিলতে হবে।"))},
-            confirmButton={TextButton(onClick={
+            confirmButton={MotionTextButton(onClick={
                 restoreRow=null;busy=true
                 scope.launch{
                     try{
@@ -141,7 +141,7 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
                     }catch(e:CancellationException){throw e}catch(_:Exception){message=tr("Restore unavailable; record retained","ফেরানো সম্ভব নয়; রেকর্ড রাখা হয়েছে")}
                     finally{busy=false;reload++}
                 }
-            }){Text(tr("Restore","ফেরান"))}},dismissButton={TextButton(onClick={restoreRow=null}){Text(tr("Cancel","বাতিল"))}})
+            }){Text(tr("Restore","ফেরান"))}},dismissButton={MotionTextButton(onClick={restoreRow=null}){Text(tr("Cancel","বাতিল"))}})
     }
     confirm?.let{action->
         val plan=rows.mapNotNull{r->
@@ -154,7 +154,7 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
                 val important=plan.filter{(r,target)->target in setOf("off","restricted","blocked")&&autostartWarning(r.app.packageName,r.app.protectionStatus,r.app.system)}
                 if(important.isNotEmpty())Text(tr("Important apps: ","গুরুত্বপূর্ণ অ্যাপ: ")+important.take(5).joinToString(", "){it.first.app.label},color=MaterialTheme.colorScheme.error)
             }},
-            confirmButton={TextButton(enabled=plan.isNotEmpty(),onClick={
+            confirmButton={MotionTextButton(enabled=plan.isNotEmpty(),onClick={
                 confirm=null;busy=true
                 scope.launch{
                     var passed=0;var failed=0
@@ -177,6 +177,6 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
                     }
                 }
             }){Text(tr("Confirm","নিশ্চিত"))}},
-            dismissButton={TextButton(onClick={confirm=null}){Text(tr("Cancel","বাতিল"))}})
+            dismissButton={MotionTextButton(onClick={confirm=null}){Text(tr("Cancel","বাতিল"))}})
     }
 }

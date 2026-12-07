@@ -82,15 +82,15 @@ private fun nativeIdentity(c:Context,a:AppEntry):Boolean=runCatching{
         Text(tr("Android settings mode","Android সেটিংস মোড"),style=MaterialTheme.typography.titleMedium)
         Text(tr("No Shizuku required. Read available evidence and change settings in Android. Bulk direct changes require an authorized supported adapter.","Shizuku লাগবে না। উপলব্ধ তথ্য দেখুন ও Android সেটিংসে পরিবর্তন করুন। সরাসরি একসঙ্গে পরিবর্তনের জন্য অনুমোদিত সমর্থিত অ্যাডাপ্টার প্রয়োজন।"),style=MaterialTheme.typography.bodySmall)
         if(notification){
-            if(access?.listener==false)TextButton(onClick={settings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Grant notification access","নোটিফিকেশন গণনার অনুমতি"))}
+            if(access?.listener==false)MotionTextButton(onClick={settings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Grant notification access","নোটিফিকেশন গণনার অনুমতি"))}
             else if(access?.listener==true)Text(tr("✓ Notification access granted","✓ নোটিফিকেশন অনুমতি আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
         }else if(kind==0){
-            TextButton(onClick={settings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Battery optimization settings","ব্যাটারি অপ্টিমাইজেশন সেটিংস"))}
+            MotionTextButton(onClick={settings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Battery optimization settings","ব্যাটারি অপ্টিমাইজেশন সেটিংস"))}
         }else{
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                if(access?.usage==false)TextButton(onClick={settings(Settings.ACTION_USAGE_ACCESS_SETTINGS)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(tr("Grant usage access","Usage Access দিন"))}
+                if(access?.usage==false)MotionTextButton(onClick={settings(Settings.ACTION_USAGE_ACCESS_SETTINGS)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(tr("Grant usage access","Usage Access দিন"))}
                 else if(access?.usage==true)Text(tr("✓ Usage access granted","✓ Usage Access আছে"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
-                TextButton(onClick={settings(Settings.ACTION_DATA_USAGE_SETTINGS)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(tr("Data settings","ডেটা সেটিংস"))}
+                MotionTextButton(onClick={settings(Settings.ACTION_DATA_USAGE_SETTINGS)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(tr("Data settings","ডেটা সেটিংস"))}
             }
         }
         OutlinedTextField(query,{query=it},singleLine=true,label={Text(tr("Search apps","অ্যাপ খুঁজুন"))},modifier=Modifier.fillMaxWidth())
@@ -99,7 +99,7 @@ private fun nativeIdentity(c:Context,a:AppEntry):Boolean=runCatching{
         if(!busy&&visible.isEmpty())Text(tr("No visible matching apps","মিলেছে এমন অ্যাপ নেই"))
         LazyColumn(Modifier.weight(1f)){
             items(visible,key={it.packageName}){a->
-                OutlinedButton(onClick={
+                MotionOutlinedButton(onClick={
                     opening=true;message=""
                     scope.launch{
                         try{
@@ -131,7 +131,7 @@ private fun nativeIdentity(c:Context,a:AppEntry):Boolean=runCatching{
                 Spacer(Modifier.height(4.dp))
             }
         }
-        OutlinedButton(onClick=onDirect,enabled=!opening,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        MotionOutlinedButton(onClick=onDirect,enabled=!opening,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             Text(if(ready)tr("Direct bulk controls","সরাসরি একসঙ্গে কন্ট্রোল")else tr("Optional · connect Shizuku for bulk controls","ঐচ্ছিক · একসঙ্গে কন্ট্রোলের জন্য Shizuku"))
         }
     }

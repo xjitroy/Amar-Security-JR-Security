@@ -1,6 +1,14 @@
 package `in`.amar.security
 
 import android.content.ClipData
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
 import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
@@ -43,31 +51,32 @@ import kotlinx.coroutines.withContext
     }
     @Composable fun node(i:Int){
         val (name,host)=presets[i]
-        FilledTonalButton(onClick={apply(host)},enabled=!busy,shape=CircleShape,modifier=Modifier.size(86.dp),contentPadding=PaddingValues(6.dp)){
+        MotionTonalButton(onClick={apply(host)},enabled=!busy,shape=CircleShape,modifier=Modifier.size(86.dp),contentPadding=PaddingValues(6.dp)){
             Text(name,textAlign=TextAlign.Center,style=MaterialTheme.typography.labelMedium)
         }
     }
     Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
         Text(tr("Encrypted Private DNS","এনক্রিপ্টেড Private DNS"),style=MaterialTheme.typography.titleLarge)
-        if(open)node(0)
+        val duration=motionDuration(230)
+        AnimatedVisibility(open,enter=fadeIn(tween(duration))+scaleIn(tween(duration),initialScale=.8f)+expandVertically(tween(duration)),exit=fadeOut(tween(duration))+scaleOut(tween(duration),targetScale=.8f)+shrinkVertically(tween(duration))){node(0)}
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-            if(open)node(1)
-            Button(onClick={open=!open},shape=CircleShape,modifier=Modifier.size(100.dp),contentPadding=PaddingValues(4.dp)){Text("DNS",style=MaterialTheme.typography.titleLarge)}
-            if(open)node(2)
+            AnimatedVisibility(open,enter=fadeIn(tween(duration))+scaleIn(tween(duration),initialScale=.8f),exit=fadeOut(tween(duration))+scaleOut(tween(duration),targetScale=.8f)){node(1)}
+            MotionButton(onClick={open=!open},shape=CircleShape,modifier=Modifier.size(100.dp),contentPadding=PaddingValues(4.dp)){Text("DNS",style=MaterialTheme.typography.titleLarge)}
+            AnimatedVisibility(open,enter=fadeIn(tween(duration))+scaleIn(tween(duration),initialScale=.8f),exit=fadeOut(tween(duration))+scaleOut(tween(duration),targetScale=.8f)){node(2)}
         }
-        if(open)node(3)
+        AnimatedVisibility(open,enter=fadeIn(tween(duration))+scaleIn(tween(duration),initialScale=.8f),exit=fadeOut(tween(duration))+scaleOut(tween(duration),targetScale=.8f)){node(3)}
         Text(actual?.host?:tr("Automatic / unknown","অটোমেটিক / অজানা"))
         Text(evidence,style=MaterialTheme.typography.bodySmall)
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(msg.isNotBlank())Text(msg,style=MaterialTheme.typography.bodySmall)
         fallback?.let{host->
             Text(host)
-            OutlinedButton(onClick={
+            MotionOutlinedButton(onClick={
                 c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Private DNS",host))
                 runCatching{c.startActivity(Intent("android.settings.PRIVATE_DNS_SETTINGS"))}.onFailure{runCatching{c.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))}}
             },modifier=Modifier.heightIn(min=48.dp)){Text(tr("Copy DNS & open settings","DNS কপি ও সেটিংস খুলুন"))}
         }
-        TextButton(enabled=!busy,onClick={scope.launch{busy=true;try{msg=store.restore();read()}finally{busy=false}}}){Text(tr("Restore previous DNS","আগের DNS ফিরিয়ে আনুন"))}
+        MotionTextButton(enabled=!busy,onClick={scope.launch{busy=true;try{msg=store.restore();read()}finally{busy=false}}}){Text(tr("Restore previous DNS","আগের DNS ফিরিয়ে আনুন"))}
         Text(tr("DNS filtering varies. It cannot block every ad or identify all app connections.","DNS সব বিজ্ঞাপন বন্ধ বা সব অ্যাপ কানেকশন শনাক্ত করতে পারে না।"),style=MaterialTheme.typography.bodySmall)
     }
 }

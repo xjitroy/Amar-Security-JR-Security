@@ -122,7 +122,7 @@ class SimpleSecurityJob:JobService(){
             Text(tr("Smart Run","স্মার্ট রান"),style=MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 for((v,label) in listOf("off" to "Off","auto" to tr("Automatic","অটোমেটিক"),"day" to tr("Daily","দৈনিক"),"week" to tr("Weekly","সাপ্তাহিক"),"month" to tr("Monthly","মাসিক"))){
-                    FilterChip(selected=mode==v,onClick={
+                    MotionChip(selected=mode==v,onClick={
                         if(SimpleSchedule.set(c,v)){mode=v;message="";if(v!="off"&&Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)}
                         else message=tr("Schedule unavailable","সময়সূচি পাওয়া যায়নি")
                     },label={Text(label)},modifier=Modifier.heightIn(min=48.dp))
@@ -130,7 +130,7 @@ class SimpleSecurityJob:JobService(){
             }
             Text(tr("Automatic: roughly every six hours. Monthly: every 30 days. Android may defer runs; scheduled checks are read-only, with alerts for observed findings.","অটোমেটিক: প্রায় ছয় ঘণ্টা অন্তর। মাসিক: ৩০ দিন অন্তর। Android দেরি করতে পারে; স্ক্যান শুধু তথ্য দেখে ও সতর্ক করে।"),style=MaterialTheme.typography.bodySmall)
             Text(tr("Automatic also checks observed install/update events and notification spikes. Android may defer jobs or miss broadcasts when the process is stopped.","অটোমেটিক মোডে ইনস্টল/আপডেট ও অস্বাভাবিক নোটিফিকেশনেও স্ক্যান হয়। প্রসেস বন্ধ থাকলে কিছু ইভেন্ট পরবর্তী স্ক্যানে ধরা পড়বে।"),style=MaterialTheme.typography.bodySmall)
-            if(mode!="off"&&access?.alerts==false)TextButton(onClick={permission.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(tr("Allow security alerts","সিকিউরিটি সতর্কতা চালু করুন"))}
+            if(mode!="off"&&access?.alerts==false)MotionTextButton(onClick={permission.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(tr("Allow security alerts","সিকিউরিটি সতর্কতা চালু করুন"))}
             val last=SimpleSchedule.last(c)
             if(last>0)Text(tr("Last scheduled scan: ","শেষ নির্ধারিত স্ক্যান: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(last)),style=MaterialTheme.typography.bodySmall)
             Text(tr("Automatic uninstall is unavailable: findings require review and Android confirmation. No app is silently deleted.","স্বয়ংক্রিয় uninstall নেই: সন্দেহজনক ফলাফল যাচাই ও Android নিশ্চিতকরণ প্রয়োজন। চুপিসারে অ্যাপ মুছবে না।"),style=MaterialTheme.typography.bodySmall)

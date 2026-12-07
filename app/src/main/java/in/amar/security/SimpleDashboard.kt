@@ -3,6 +3,11 @@ package `in`.amar.security
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -98,26 +103,35 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
         Page.SCHEDULE->tr("Smart Run","স্মার্ট রান")
         Page.VIRUSTOTAL->"VirusTotal"
     }
+    val duration=motionDuration(220)
+    val pageMotion=remember(page){Animatable(if(duration>0)0f else 1f)}
+    LaunchedEffect(page,duration){pageMotion.animateTo(1f,tween(duration,easing=FastOutSlowInEasing))}
+    val scoreMotion=animateFloatAsState((scan?.score?:0)/100f,tween(motionDuration(420),easing=FastOutSlowInEasing),label="securityScore")
     BackHandler(page!=Page.HOME){page=Page.HOME}
     Scaffold(topBar={TopAppBar(title={Text(title(page))},navigationIcon={
-        if(page!=Page.HOME)TextButton(onClick={page=Page.HOME}){Text("‹",style=MaterialTheme.typography.headlineSmall)}
+        if(page!=Page.HOME)MotionTextButton(onClick={page=Page.HOME}){Text("‹",style=MaterialTheme.typography.headlineSmall)}
     },actions={
-        TextButton(onClick={menu=true}){Text(if(ready)"● Shizuku" else "○ Shizuku",color=if(ready)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)}
+        MotionTextButton(onClick={menu=true}){Text(if(ready)"● Shizuku" else "○ Shizuku",color=if(ready)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)}
         DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
             DropdownMenuItem(text={Text(tr("Connect / manage","কানেক্ট / ম্যানেজ"))},onClick={menu=false;shizuku()})
             DropdownMenuItem(text={Text("English / বাংলা")},onClick={menu=false;ExperiencePreferences.setLanguage(c,if(bn)"en" else "bn");(c as? android.app.Activity)?.recreate()})
         }
     })}){padding->
         Box(Modifier.padding(padding).fillMaxSize().background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface,MaterialTheme.colorScheme.primaryContainer.copy(alpha=.28f))))){
-            Column(Modifier.fillMaxSize().padding(horizontal=16.dp)){
+            GlassBackdrop()
+            Column(Modifier.fillMaxSize().padding(horizontal=16.dp).graphicsLayer{
+                val p=pageMotion.value
+                alpha=.88f+.12f*p;translationY=(1f-p)*8.dp.toPx()
+            }){
                 if(setupError)Text(tr("Shizuku setup unavailable","Shizuku সেটআপ পাওয়া যায়নি"),color=MaterialTheme.colorScheme.error)
                 when(page){
                     Page.HOME->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
                         item{
-                            ElevatedCard(onClick={page=Page.SCAN;if(scanJob==null&&scan==null&&!loading)startScan()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
+                            MotionCard(onClick={page=Page.SCAN;if(scanJob==null&&scan==null&&!loading)startScan()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
                                 Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
                                     Box(Modifier.size(138.dp),contentAlignment=Alignment.Center){
-                                        CircularProgressIndicator(progress={(scan?.score?:0)/100f},modifier=Modifier.fillMaxSize(),strokeWidth=10.dp,trackColor=MaterialTheme.colorScheme.surfaceContainerHighest)
+                                        if((loading||scanJob!=null)&&duration>0)CircularProgressIndicator(modifier=Modifier.fillMaxSize(),strokeWidth=10.dp,trackColor=MaterialTheme.colorScheme.surfaceContainerHighest)
+                                        else CircularProgressIndicator(progress={scoreMotion.value},modifier=Modifier.fillMaxSize(),strokeWidth=10.dp,trackColor=MaterialTheme.colorScheme.surfaceContainerHighest)
                                         Text(scan?.score?.let{"$it/100"}?:"—/100",style=MaterialTheme.typography.headlineMedium)
                                     }
                                     Text(title(Page.SCAN),style=MaterialTheme.typography.titleLarge)
@@ -149,7 +163,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                 }
                             }
                         }
-                        item{ElevatedCard(onClick={page=Page.DNS},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
+                        item{MotionCard(onClick={page=Page.DNS},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
                             Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                                 Surface(shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer){Box(Modifier.size(64.dp),contentAlignment=Alignment.Center){Text("DNS",style=MaterialTheme.typography.titleMedium)}}
                                 Column(Modifier.weight(1f)){Text(tr("Private DNS","প্রাইভেট DNS"),style=MaterialTheme.typography.titleMedium);Text(tr("Ad block · Family · Security","বিজ্ঞাপন · ফ্যামিলি · সিকিউরিটি"),style=MaterialTheme.typography.bodySmall)}
@@ -162,7 +176,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                         item{
                             Text(tr("Network usage review","নেটওয়ার্ক ব্যবহার যাচাই"),style=MaterialTheme.typography.titleLarge)
                             Text(tr("Live app-to-server tracking is not yet available. No VPN is activated and no traffic is interrupted.","লাইভ অ্যাপ-সার্ভার ট্র্যাকিং এখনও নেই। VPN চালু হবে না বা ইন্টারনেট বন্ধ হবে না।"),style=MaterialTheme.typography.bodySmall)
-                            if(access?.usage==false)TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
+                            if(access?.usage==false)MotionTextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                             else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                             SimpleNetworkReview(apps)
                         }
@@ -175,8 +189,8 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                         item{
                             Text(scan?.score?.let{"$it/100"}?:tr("Not scored yet","স্কোর এখনও নেই"),style=MaterialTheme.typography.displaySmall)
                             Text(tr("Evidence-based review score, not antivirus certification.","প্রমাণ-ভিত্তিক রিভিউ স্কোর, অ্যান্টিভাইরাস সার্টিফিকেশন নয়।"),style=MaterialTheme.typography.bodySmall)
-                            Button(enabled=!loading&&!apps.isNullOrEmpty()&&scanJob==null,onClick={startScan()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Scan now","এখন স্ক্যান করুন"))}
-                            if(scanJob!=null){LinearProgressIndicator(Modifier.fillMaxWidth());Text("$progress / $scanTotal");TextButton(onClick={scanJob?.cancel()}){Text(tr("Cancel","বাতিল"))}}
+                            MotionButton(enabled=!loading&&!apps.isNullOrEmpty()&&scanJob==null,onClick={startScan()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Scan now","এখন স্ক্যান করুন"))}
+                            if(scanJob!=null){LinearProgressIndicator(Modifier.fillMaxWidth());Text("$progress / $scanTotal");MotionTextButton(onClick={scanJob?.cancel()}){Text(tr("Cancel","বাতিল"))}}
                         }
                         if(scanMessage.isNotBlank())item{Text(scanMessage)}
                         scan?.let{r->
@@ -197,8 +211,8 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                         Text(f.label,color=if(f.category in setOf("Security","Suspicious activity"))MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall)
                                         Text(f.detail,style=MaterialTheme.typography.bodySmall)
                                         f.app?.let{a->
-                                            TextButton(onClick={openAppSettings(c,a,false)}){Text(tr("Review app","অ্যাপ যাচাই"))}
-                                            TextButton(onClick={page=Page.VIRUSTOTAL}){Text("VirusTotal")}
+                                            MotionTextButton(onClick={openAppSettings(c,a,false)}){Text(tr("Review app","অ্যাপ যাচাই"))}
+                                            MotionTextButton(onClick={page=Page.VIRUSTOTAL}){Text("VirusTotal")}
                                         }
                                     }
                                 }
@@ -208,9 +222,9 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                         }
                         item{
                             SimpleTile("VirusTotal",tr("Review all installed APK reports","সব ইনস্টল করা APK-এর রিপোর্ট যাচাই")){page=Page.VIRUSTOTAL}
-                            if(access?.usage==false)TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
+                            if(access?.usage==false)MotionTextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                             else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
-                            if(access?.listener==false)TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}}){Text(tr("Grant notification count access","নোটিফিকেশন গণনার অনুমতি দিন"))}
+                            if(access?.listener==false)MotionTextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}}){Text(tr("Grant notification count access","নোটিফিকেশন গণনার অনুমতি দিন"))}
                             else if(access?.listener==true)Text(tr("✓ Notification access granted","✓ নোটিফিকেশন অ্যাক্সেস দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -220,7 +234,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
     }
 }
 @Composable private fun SimpleTile(title:String,subtitle:String,open:()->Unit){
-    ElevatedCard(onClick=open,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){
+    MotionCard(onClick=open,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){
         Column(Modifier.fillMaxWidth().heightIn(min=106.dp).padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(title,style=MaterialTheme.typography.titleMedium)
             Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)

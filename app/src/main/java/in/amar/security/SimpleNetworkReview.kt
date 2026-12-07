@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text("Background network review · 24 h",style=MaterialTheme.typography.titleMedium)
         Text("Read-only OS data, not live server or country evidence. Shared or recently changed identities excluded.",style=MaterialTheme.typography.bodySmall)
-        OutlinedButton(enabled=!busy&&apps!=null,onClick={
+        MotionOutlinedButton(enabled=!busy&&apps!=null,onClick={
             val snapshot=apps ?: return@OutlinedButton
             busy=true;attempted=true;totals=null
             scope.launch{
