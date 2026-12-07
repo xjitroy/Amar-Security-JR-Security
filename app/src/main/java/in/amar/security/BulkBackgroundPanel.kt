@@ -16,11 +16,11 @@ private data class BatchEntry(val app:AppEntry,val before:String?,val desired:St
 }
 
 @Composable
-internal fun BulkBackgroundPanel(targets:List<AppEntry>, shizukuReady:Boolean, onBack:()->Unit) {
+internal fun BulkBackgroundPanel(targets:List<AppEntry>, shizukuReady:Boolean, profile:String?=null, usage:Map<String,Long>?=null, onBack:()->Unit) {
     val context=LocalContext.current
     val store=remember(context){BackgroundChangeStore(context)}
     val scope=rememberCoroutineScope()
-    var desired by remember {mutableStateOf("ignore")}
+    var desired by remember {mutableStateOf(if(profile!=null)"profile" else "ignore")}
     var rows by remember {mutableStateOf<List<BatchEntry>>(emptyList())}
     var results by remember {mutableStateOf<Map<String,String>>(emptyMap())}
     var job by remember {mutableStateOf<Job?>(null)}
@@ -44,6 +44,8 @@ internal fun BulkBackgroundPanel(targets:List<AppEntry>, shizukuReady:Boolean, o
             FilterChip(selected=desired=="allow",enabled=job==null,onClick={desired="allow";rows=emptyList();results=emptyMap()},label={Text("Allow")})
             FilterChip(selected=desired=="ignore",enabled=job==null,onClick={desired="ignore";rows=emptyList();results=emptyMap()},label={Text("Restrict")})
         }
+        if(profile!=null) FilterChip(selected=desired=="profile",enabled=job==null,
+            onClick={desired="profile";rows=emptyList();results=emptyMap()},label={Text("Apply $profile suggestions")})
         Button(enabled=job==null&&shizukuReady&&limited.isNotEmpty()&&targets.size<=20,onClick={
             val requested=desired
             rows=emptyList();results=emptyMap()
@@ -51,15 +53,17 @@ internal fun BulkBackgroundPanel(targets:List<AppEntry>, shizukuReady:Boolean, o
                 phase="Reading actual modes…"
                 for(app in limited){
                     val row=try {
+                        val target=if(requested=="profile")NativeCore.profileAospMode(profile ?: "Custom",app,usage?.get(app.packageName)) else requested
                         val eligible=withContext(Dispatchers.IO){firewallEligible(context,app)}
                         if(!eligible)BatchEntry(app,null,null,"Protected or not eligible")
+                        else if(target==null)BatchEntry(app,null,null,"Keep unchanged or unsupported Smart Control")
                         else if(store.read(app)!=null)BatchEntry(app,null,null,"Previous recovery record exists")
                         else{
                             val mode=store.currentMode(app)
                             when{
                                 mode==null->BatchEntry(app,null,null,"Mode unavailable or ambiguous")
-                                mode==requested->BatchEntry(app,null,null,"Already requested mode")
-                                else->BatchEntry(app,mode,requested,"Ready for confirmation")
+                                mode==target->BatchEntry(app,null,null,"Already requested mode")
+                                else->BatchEntry(app,mode,target,"Ready for confirmation")
                             }
                         }
                     }catch(e:kotlinx.coroutines.CancellationException){throw e}
