@@ -14,5 +14,7 @@ interface IBackgroundProbe {
     String clearSelectedStorage(String packageName, int uid, String signature, long updated, boolean cacheOnly) = 11;
     int readStandby(String packageName, int uid, String signature, long updated) = 12;
     String changeStandby(String packageName, int uid, String signature, long updated, int expected, int desired) = 13;
+    String readSensorGrant(String packageName, int uid, String signature, long updated, int sensor) = 14;
+    String changeSensorGrant(String packageName, int uid, String signature, long updated, int sensor, String expected, boolean enable) = 15;
     void destroy() = 16777114;
 }
