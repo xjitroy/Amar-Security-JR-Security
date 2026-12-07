@@ -35,3 +35,5 @@ pub mod battery_evidence;
 pub mod indicators;
 
 pub mod dns_metadata;
+
+pub mod standby;
