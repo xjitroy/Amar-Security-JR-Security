@@ -38,6 +38,7 @@ pub fn question(packet:&[u8])->Option<String>{
         if len==0{break;}
         if len>63{return None;} // includes all compression and reserved encodings
         let label=std::str::from_utf8(dns.get(pos..pos+len)?).ok()?;
+        if label.contains('.')||domain(label).is_none(){return None;}
         if !name.is_empty(){name.push('.');}
         name.push_str(label);
         if name.len()>253{return None;}
@@ -60,6 +61,7 @@ pub fn question(packet:&[u8])->Option<String>{
     }
     #[test]fn query(){assert_eq!(question(&packet()).as_deref(),Some("example.org"));}
     #[test]fn truncated(){let p=packet();for i in 0..p.len(){assert!(question(&p[..i]).is_none());}}
+    #[test]fn embedded_dot(){let mut p=packet();p[42]=b'.';assert!(question(&p).is_none());}
     #[test]fn fragment(){let mut p=packet();p[6]=0x20;assert!(question(&p).is_none());}
     #[test]fn pointer(){let mut p=packet();p[40]=0xc0;assert!(question(&p).is_none());}
     #[test]fn reply(){let mut p=packet();p[30]=0x81;assert!(question(&p).is_none());}
