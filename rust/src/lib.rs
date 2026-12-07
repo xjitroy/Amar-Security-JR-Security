@@ -41,3 +41,5 @@ pub mod standby;
 pub mod geoip;
 
 pub mod udp_forward;
+
+pub mod tcp_wire;
