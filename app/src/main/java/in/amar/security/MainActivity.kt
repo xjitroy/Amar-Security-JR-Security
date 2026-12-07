@@ -48,10 +48,9 @@ class MainActivity: ComponentActivity() {
         setContent {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
             SecurityTheme(theme) {
-                var opening by rememberSaveable { mutableStateOf(true) }
-                if (opening) Surface(modifier=Modifier.fillMaxSize()) {
-                    OpeningBrand { opening=false }
-                } else Screen(revision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
+                QuickEntrance {
+                    Screen(revision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
+                }
             }
         }
     }
@@ -89,6 +88,17 @@ class MainActivity: ComponentActivity() {
         var checked by remember { mutableStateOf(setOf<String>()) }
         var reviewTargets by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
         val systemReviewStore=remember { SystemReviewStore(this@MainActivity) }
+        var reviewedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+        LaunchedEffect(list,filter,refresh){
+            reviewedPackages=if(filter=="Reviewed")withContext(Dispatchers.IO){list.orEmpty().filter{it.system&&systemReviewStore.approved(it)}.map{it.packageName}.toSet()}else emptySet()
+        }
+        val matches=remember(list,filter,query,reviewedPackages){
+            list.orEmpty().filter{
+                (when(filter){"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;"Reviewed"->it.system&&it.packageName in reviewedPackages;"No launcher"->it.launcherDeclared==false;else->true})&&
+                    (it.label.contains(query,true)||it.packageName.contains(query,true))
+            }
+        }
+        val filtered=remember(matches,sort){if(sort=="Recent")matches.sortedByDescending{it.lastUpdated}else matches}
         var reviewOrigin by remember { mutableStateOf("Background Activity") }
         LaunchedEffect(page,refresh,sampleRequest) {
             notificationAccess=NotificationEvidence.accessGranted(this@MainActivity)
@@ -111,10 +121,21 @@ class MainActivity: ComponentActivity() {
                 list=refreshed
                 selected?.let{old->selected=refreshed.firstOrNull{it.packageName==old.packageName && it.uid==old.uid && it.signatureSha256==old.signatureSha256}}
             }.onFailure { list=null;selected=null;message="Inventory unavailable" }
-            usage=withContext(Dispatchers.IO) { readUsageEvidence(this@MainActivity) }
         }
-        val status=remember(refresh) { connection() }
-        val setupState=remember(refresh) { ShizukuSetup.state(this@MainActivity) }
+        LaunchedEffect(page,refresh){
+            if(page in setOf("Apps","Background Activity","Power Saver","Bulk Background")||selected!=null){
+                usage=withContext(Dispatchers.IO){readUsageEvidence(this@MainActivity)}
+            }
+        }
+        LaunchedEffect(selected?.packageName){
+            if(selected!=null&&page !in setOf("Apps","Background Activity","Power Saver","Bulk Background"))usage=withContext(Dispatchers.IO){readUsageEvidence(this@MainActivity)}
+        }
+        var status by remember{mutableStateOf("Checking Shizuku")}
+        var setupState by remember{mutableStateOf(ShizukuState.UNKNOWN)}
+        LaunchedEffect(refresh){
+            val evidence=withContext(Dispatchers.IO){connection() to ShizukuSetup.state(this@MainActivity)}
+            status=evidence.first;setupState=evidence.second
+        }
         fun setupAction() {
             val ok=when(ShizukuSetup.state(this@MainActivity)) {
                 ShizukuState.MISSING -> ShizukuSetup.download(this@MainActivity)
@@ -241,7 +262,7 @@ class MainActivity: ComponentActivity() {
                             }
                         }
                         item { Tile(stringResource(R.string.exp_power_saver),stringResource(R.string.exp_power_detail)){page="Power Saver"} }
-                        item { Text("Battery: $percent · Installed packages: ${list?.size ?: "Loading"}"); Text("Device-reported battery level; no estimated savings.") }
+                        item { Text("Battery: $percent · Installed packages: ${list?.size?.toString() ?: "Not yet read"}"); Text("Device-reported battery level; no estimated savings.") }
                         item { Tile(stringResource(R.string.exp_security),stringResource(R.string.exp_security_detail)){page="Security"} }
                         item { FirewallStatusPanel() }
                         item { Tile(stringResource(R.string.exp_time_machine),stringResource(R.string.exp_time_machine_detail)){page="Time Machine"} }
@@ -287,11 +308,6 @@ class MainActivity: ComponentActivity() {
                                 TextButton(onClick={sort=if(sort=="Name") "Recent" else "Name"}) { Text("Sort: $sort") }
                             }
                         }
-                        val matches=list.orEmpty().filter {
-                            (when(filter) {"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;"Reviewed"->it.system&&systemReviewStore.approved(it);"No launcher"->it.launcherDeclared==false;else->true}) &&
-                            (it.label.contains(query,true)||it.packageName.contains(query,true))
-                        }
-                        val filtered=if(sort=="Recent") matches.sortedByDescending { it.lastUpdated } else matches
                         if(page!="Apps") {
                             item {
                                 val targets=filtered.map { it.packageName }.toSet()
