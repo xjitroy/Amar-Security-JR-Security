@@ -80,7 +80,8 @@ internal fun PowerHistoryPanel(onBack:()->Unit){
                 Text("Observed ${number("minutes")} min interval · ${t.optString("mode")}")
                 Text("${number("percentage_points_per_hour")} percentage points/hour")
                 if(!t.isNull("charge_mah_per_hour"))Text("${number("charge_mah_per_hour")} mAh/hour (charge-counter change)")
-                Text(t.optString("endpoints")+". Conditions between samples are unknown; this is not continuous idle/screen-on drain or a battery-life prediction.",style=MaterialTheme.typography.bodySmall)
+                Text(t.optString("endpoints")+". Conditions between samples are unknown; this is not continuous idle/screen-on drain.",style=MaterialTheme.typography.bodySmall)
+                if(!t.isNull("conditional_hours_to_empty"))Text("Conditional remaining time: ~"+number("conditional_hours_to_empty")+" h if the observed rate continues. Not a guaranteed forecast.",style=MaterialTheme.typography.bodySmall)
             }else Text("Trend unavailable until compatible samples exist.")
         }
         TextButton(onClick={runCatching{context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))}.onFailure{message="Battery saver settings unavailable"}}){Text("Open Android Battery Saver")}
