@@ -23,7 +23,7 @@ internal fun SystemReviewPanel(app:AppEntry){
     var message by remember{mutableStateOf("")}
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text("Non-essential system app review",style=MaterialTheme.typography.titleMedium)
-        Text("A system flag alone does not prove criticality. Review roles, signing, UID, exemptions, manifest dependencies and shared libraries. OEM capability remains unverified; no direct system-app write is enabled yet.",style=MaterialTheme.typography.bodySmall)
+        Text("A system flag alone does not prove criticality. Review roles, signing, UID, exemptions, manifest dependencies and shared libraries. OEM capability remains unverified. A separately confirmed debug-only qualification trial may be available; production system writes remain disabled.",style=MaterialTheme.typography.bodySmall)
         OutlinedButton(enabled=!busy,onClick={
             busy=true
             scope.launch{
