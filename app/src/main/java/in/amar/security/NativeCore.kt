@@ -56,6 +56,10 @@ object NativeCore {
     fun numericHostRoute(raw:String):String?=if(loaded)runCatching{hostRoute(raw)}.getOrNull()else null
     private external fun dnsQuestion(raw:ByteArray,length:Int):String?
     fun observedDnsQuestion(raw:ByteArray,length:Int):String?=if(loaded)runCatching{dnsQuestion(raw,length)}.getOrNull()else null
+    private external fun standbyBucket(raw:String):Int
+    private external fun standbyTransition(before:Int,after:Int):String?
+    fun reportedStandby(raw:String):Int?=if(loaded)runCatching{standbyBucket(raw).takeIf{it>=0}}.getOrNull()else null
+    fun standbyCommand(before:Int,after:Int):String?=if(loaded)runCatching{standbyTransition(before,after)}.getOrNull()else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
