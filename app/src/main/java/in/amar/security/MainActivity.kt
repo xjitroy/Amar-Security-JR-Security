@@ -179,7 +179,7 @@ class MainActivity: ComponentActivity() {
                         }) { Text(if(probing) "Reading…" else "Read background AppOps") }
                         backgroundEvidence?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
                         Text("Read-only AOSP evidence; OEM settings may differ.",style=MaterialTheme.typography.bodySmall)
-                        key(a.packageName,a.lastUpdated) { BackgroundControlPanel(a,setupState==ShizukuState.READY) }
+                        key(a.packageName,a.lastUpdated) { BackgroundControlPanel(a,setupState==ShizukuState.READY); StandbyControlPanel(a,setupState==ShizukuState.READY) }
                         Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
                         Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                         OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
