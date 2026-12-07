@@ -366,7 +366,7 @@ class MainActivity: ComponentActivity() {
                     "Recovery Center" -> { item { RecoveryCenter(onOpen={selected=it},onBack={page="Home"}) } }
                     "Power History" -> { item { PowerHistoryPanel{page="Home"} } }
                     "Install APK" -> { item { ApkInstallPanel() } }
-                    "Time Machine" -> { item { SnapshotPanel() } }
+                    "Time Machine" -> { item { SnapshotPanel(); SnapshotRestorePanel(setupState==ShizukuState.READY) } }
                     "Capabilities" -> { item { CapabilityPanel() } }
                     "Settings" -> {
                         item { NotificationTestPanel() }
