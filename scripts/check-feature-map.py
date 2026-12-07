@@ -47,6 +47,7 @@ def main():
     require(hashlib.sha256(original.encode("utf-8")).hexdigest() == ORIGINAL, "Original ZIP feature names/priority/module/test references changed")
     test_map = {t["test_id"]: t for t in tests}
     for t in tests:
+        require(bool(t["acceptance_criteria"].strip()), t["test_id"] + ": missing original acceptance criteria")
         require(t["status"] in ACCEPTANCE, t["test_id"] + ": invalid test status")
         if t["status"] != "UNTESTED":
             require(bool(t["evidence"].strip()), t["test_id"] + ": missing evidence")
