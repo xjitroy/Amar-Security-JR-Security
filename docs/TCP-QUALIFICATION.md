@@ -1,0 +1,8 @@
+# TCP forwarding qualification
+The original F120/T12–T15 requirement remains incomplete. This batch adds:
+- A bounded Rust structural IPv4/IPv6 TCP header classifier used to distinguish unsupported TCP packets in the current UDP test. No TCP payload logs or claim of checksum validity/connection success.
+- A separate host-only crate with pinned smoltcp 0.12.0 (0BSD) as a reproducible evaluation candidate, not a production dependency. Minimal std, IP medium, IPv4/IPv6 and TCP features. Tests use only synthetic in-memory loopback packets; 8 KiB in each direction with 1 KiB TCP buffers, exact byte checks and bounded close. CI will run the tests; success has not yet been observed.
+- No new Android library size, no network server, no production stack changes beyond classification. Check a current maintained smoltcp version and its advisory/dependency/license status before production adoption. Record actual release size and performance delta.
+## Next integration gates
+Use a bounded TUN adapter and established TCP state machine; connect only the validated selected app's authorized numeric destination using Android-protected sockets bound to the intended network. Handle partial reads/writes, retransmission, flow control, SYN/FIN/RST, idle expiry, half-close, MTU, fragments and IPv6 extension headers. Enforce socket/buffer caps and backpressure; test packet loss and reordering, network loss, service cancellation, and normal connectivity for unblocked apps. No payload retention. Device qualification is mandatory before enabling production or always-on/lockdown.
+References: https://docs.rs/crate/smoltcp/0.12.0 ; https://docs.rs/smoltcp/0.12.0/smoltcp/socket/tcp/struct.Socket.html ; https://developer.android.com/develop/connectivity/vpn .
