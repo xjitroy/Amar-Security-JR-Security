@@ -21,7 +21,7 @@ import android.system.StructPollfd
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal data class FirewallStatus(val phase:String="Stopped",val target:String?=null)
+internal data class FirewallStatus(val phase:String="Stopped",val target:String?=null,val expiresElapsed:Long?=null)
 internal data class ObservedEndpoint(val ip:String,val samples:Int)
 internal object DiscardEvidence {
     private val entries=linkedMapOf<String,Int>()
@@ -34,7 +34,7 @@ internal object DiscardEvidence {
 internal object FirewallState {
     private val mutable=MutableStateFlow(FirewallStatus())
     val state=mutable.asStateFlow()
-    fun update(phase:String,target:String?=null){mutable.value=FirewallStatus(phase,target)}
+    fun update(phase:String,target:String?=null,expiresElapsed:Long?=null){mutable.value=FirewallStatus(phase,target,expiresElapsed)}
 }
 
 @Suppress("DEPRECATION")
@@ -71,10 +71,10 @@ class LocalFirewallService:VpnService() {
         internal const val STOP="in.amar.security.firewall.STOP"
         private const val CHANNEL="local_firewall"
         private const val NOTIFICATION_ID=4201
-        internal fun start(context:Context,app:AppEntry,observe:Boolean) {
+        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0) {
             context.startForegroundService(Intent(context,LocalFirewallService::class.java)
                 .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
-                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe))
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes))
         }
     }
     @Volatile private var active=false
@@ -118,15 +118,22 @@ class LocalFirewallService:VpnService() {
                 .addAllowedApplication(pkg).setBlocking(false).establish() ?: error("VPN not established")
             tunnel=fd
             val observe=intent.getBooleanExtra("observe",false)
+            val minutes=intent.getIntExtra("minutes",0)
+            check(minutes in setOf(0,15,30,60)){"Invalid time limit"}
+            val deadline=if(minutes==0)null else android.os.SystemClock.elapsedRealtime()+minutes*60000L
             DiscardEvidence.reset(observe)
             active=true
-            FirewallState.update("VPN established; selected app routed to discard",pkg)
+            FirewallState.update("VPN established; selected app routed to discard",pkg,deadline)
             worker=Thread({
                 val poll=StructPollfd().apply{this.fd=fd.fileDescriptor;events=OsConstants.POLLIN.toShort()}
                 val buffer=ByteArray(65575)
                 var nextSample=0L
                 try {
                     while(active) {
+                        if(deadline!=null&&android.os.SystemClock.elapsedRealtime()>=deadline){
+                            android.os.Handler(mainLooper).post{if(active&&tunnel===fd)finish("Stopped: selected time limit ended")}
+                            break
+                        }
                         poll.revents=0
                         if(Os.poll(arrayOf(poll),1000)<=0)continue
                         if(poll.revents.toInt() and (OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL)!=0) error("Tunnel unavailable")
@@ -143,7 +150,7 @@ class LocalFirewallService:VpnService() {
                         }
                         catch(e:ErrnoException){if(e.errno!=OsConstants.EAGAIN && e.errno!=OsConstants.EINTR)throw e}
                     }
-                }catch(_:Exception){if(active) android.os.Handler(mainLooper).post{finish("Stopped: tunnel unavailable")}}
+                }catch(_:Exception){if(active) android.os.Handler(mainLooper).post{if(active&&tunnel===fd)finish("Stopped: tunnel unavailable")}}
                 finally{buffer.fill(0)}
             },"local-vpn-discard").apply{isDaemon=true;start()}
         }catch(_:Exception){finish("Not started: VPN consent, eligibility or setup unavailable")}
