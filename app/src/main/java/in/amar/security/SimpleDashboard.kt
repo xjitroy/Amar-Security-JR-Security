@@ -53,7 +53,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
     val ready=status==ShizukuState.READY
     LaunchedEffect(refresh){status=withContext(Dispatchers.IO){ShizukuSetup.state(c)}}
     fun startScan(list:List<AppEntry> = apps.orEmpty(),openResults:Boolean=true){
-        if(openResults)page=Page.SCAN
+        if(openResults){page=Page.SCAN;IocUpdates.appOpened(c.applicationContext)}
         if(scanJob!=null||list.isEmpty())return
         scan=null;progress=0;scanTotal=list.size;scanMessage=""
         val job=scope.launch(start=kotlinx.coroutines.CoroutineStart.LAZY){
@@ -225,8 +225,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                         Text(f.label,color=if(f.category in setOf("Security","Suspicious activity"))MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall)
                                         Text(f.detail,style=MaterialTheme.typography.bodySmall)
                                         f.app?.let{a->
-                                            MotionTextButton(onClick={openAppSettings(c,a,false)}){Text(tr("Review app","অ্যাপ যাচাই"))}
-                                            MotionTextButton(onClick={page=Page.VIRUSTOTAL}){Text("VirusTotal")}
+                                            FindingActions(f,a,bn)
                                         }
                                     }
                                 }

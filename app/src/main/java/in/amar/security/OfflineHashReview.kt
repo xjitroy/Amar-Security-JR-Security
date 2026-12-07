@@ -43,7 +43,7 @@ internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHas
             }?:continue
         }
         if(verifiedApkPaths(c,a)!=paths||stamps(paths)!=before)continue
-        recent[key]=Cached(before,hashes,SystemClock.elapsedRealtime()+1800000L)
+        if(recent[key]?.hashes!==hashes)recent[key]=Cached(before,hashes,SystemClock.elapsedRealtime()+1800000L)
         complete++
         val bits=hashes.fold(0){acc,h->acc or (db.hashes[h]?:0)}
         if(bits!=0)hits.add(OfflineHit(a,bits))

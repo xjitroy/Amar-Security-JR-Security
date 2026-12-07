@@ -209,3 +209,6 @@ CI #122 passed automatic scan/access-state changes (Rust, Android, registry); st
 
 ## Foreground refresh and network UI corrections
 Cancel and join stale foreground scan before new inventory/permission review. Access state invalidated on resume rather than displaying stale grants. Automatic permission-gated 24h network usage refresh with UID/signature/update identity checks and ranked cards. Optional consent-based PCAPdroid companion API fallback (no packet export or in-app live data yet); built-in VPN remains unqualified. Source/device verification pending, no APK.
+
+## Offline threat intelligence (development)
+Bundled three licensed source snapshots: ESET 78, Amnesty 4, Echap 3228, total 3310 unique hashes. Foreground check on Activity start and explicit Smart Scan, persisted daily connected job, per-source atomic replacement, fixed license text, HTTPS commit ancestry and Git tree blob integrity; no publisher signature guarantee. Same curated source paths only; new campaigns require review. Existing databases retained on failed refresh. Smart Scan rechecks changed data, hashes visible base/split APKs locally with bounded budget/cache, shows exact matches as review evidence and explicit guarded Android uninstall for eligible ordinary apps. No silent uninstall. YARA-X separate qualification, not production. CI and real-device tests pending.

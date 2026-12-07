@@ -17,7 +17,7 @@ internal object IocUpdates{
         if(foreground?.isActive==true)return
         foreground=scope.launch{
             ensureDaily(c)
-            OfflineIocDatabase.refresh(c)
+            try{if(OfflineIocDatabase.refresh(c))SimpleSchedule.requestEvent(c)}catch(e:CancellationException){throw e}catch(_:Exception){}
         }
     }
     private fun ensureDaily(c:Context){
@@ -35,7 +35,7 @@ class IocUpdateJob:JobService(){
     override fun onStartJob(params:JobParameters):Boolean{
         if(active?.isActive==true)return false
         val job=scope.launch(start=CoroutineStart.LAZY){
-            try{OfflineIocDatabase.refresh(applicationContext)}
+            try{if(OfflineIocDatabase.refresh(applicationContext))SimpleSchedule.requestEvent(applicationContext)}
             catch(e:CancellationException){throw e}
             catch(_:Exception){}
             finally{if(active===coroutineContext[Job]){active=null;if(isActive)jobFinished(params,false)}}

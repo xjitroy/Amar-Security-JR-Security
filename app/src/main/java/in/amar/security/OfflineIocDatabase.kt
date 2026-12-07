@@ -14,11 +14,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
-internal data class IocSource(val id:String,val repo:String,val base:String,val licensePath:String,val licenseBlob:String,val paths:List<String>)
+internal data class IocSource(val id:String,val repo:String,val base:String,val baseDate:String,val licensePath:String,val licenseBlob:String,val paths:List<String>)
 private val sources=listOf(
-    IocSource("eset","eset/malware-ioc","1889c1d8eecdf4cf2b4e936a380d5d8ceceda281","LICENSE","c37ba14fb7cc54dd842fabdfcf27fca5ea5125aa",listOf("aridspy","callphantom","evilvideo","gravityrat","gref","kamran","ngate").map{"$it/samples.sha256"}),
-    IocSource("amnesty","AmnestyTech/investigations","3d8f248a0d015f183724ae7d096a5c46a8bb5fc7","README.md","49f90ea52eb57c752c5b0e205b9f2dc8af4d4e8d",listOf("2024-12-16_serbia_novispy/sha256.txt")),
-    IocSource("echap","AssoEchap/stalkerware-indicators","426156175adc84af7fbdd41486c046f9ecb40436","README.md","8fcd299326d475830f7862cc07fd4728fbe3971a",listOf("samples.csv"))
+    IocSource("eset","eset/malware-ioc","1889c1d8eecdf4cf2b4e936a380d5d8ceceda281","2026-12-01T15:16:59Z","LICENSE","c37ba14fb7cc54dd842fabdfcf27fca5ea5125aa",listOf("aridspy","callphantom","evilvideo","gravityrat","gref","kamran","ngate").map{"$it/samples.sha256"}),
+    IocSource("amnesty","AmnestyTech/investigations","3d8f248a0d015f183724ae7d096a5c46a8bb5fc7","2024-12-16T11:26:46Z","README.md","49f90ea52eb57c752c5b0e205b9f2dc8af4d4e8d",listOf("2024-12-16_serbia_novispy/sha256.txt")),
+    IocSource("echap","AssoEchap/stalkerware-indicators","426156175adc84af7fbdd41486c046f9ecb40436","2026-10-20T19:19:33Z","README.md","8fcd299326d475830f7862cc07fd4728fbe3971a",listOf("samples.csv"))
 )
 private const val CAP=2*1024*1024
 private val sha256=Regex("[a-f0-9]{64}")
@@ -57,17 +57,25 @@ internal object OfflineIocDatabase{
         check(dir.isDirectory||dir.mkdirs())
         return AtomicFile(File(dir,s.id+".txt"))
     }
-    private fun bundled(c:Context,s:IocSource)=SourceData(s.base,0,c.assets.open("offline-ioc/${s.id}.sha256").bufferedReader().use{parseIocHashes(it.readText())})
+    private fun bundled(c:Context,s:IocSource)=SourceData(s.base,Instant.parse(s.baseDate).toEpochMilli(),c.assets.open("offline-ioc/${s.id}.sha256").bufferedReader().use{parseIocHashes(it.readText())})
     private fun read(c:Context,s:IocSource):SourceData=synchronized(fileLock){
         val baseline=bundled(c,s)
         try{
             val file=store(c,s)
-            val raw=file.openRead().use{it.readNBytes(CAP+1)}
+            val raw=file.openRead().use{input->
+                val out=java.io.ByteArrayOutputStream()
+                val b=ByteArray(8192)
+                while(true){
+                    val n=input.read(b);if(n<0)break
+                    require(out.size()+n<=CAP);out.write(b,0,n)
+                }
+                out.toByteArray()
+            }
             require(raw.size<=CAP)
             val lines=raw.toString(Charsets.UTF_8).split('\n',limit=4)
             require(lines.size==4&&revision.matches(lines[0]))
             val date=lines[1].toLong()
-            require(date>0&&date<=System.currentTimeMillis()+300000L)
+            require(date>=baseline.date&&date<=System.currentTimeMillis()+300000L)
             require(digest(lines[3].toByteArray(Charsets.UTF_8))==lines[2])
             val hashes=parseIocHashes(lines[3])
             require(hashes.size>=baseline.values.size/2)
@@ -116,11 +124,36 @@ internal object OfflineIocDatabase{
         if(rev==current.rev)return false
         val date=Instant.parse(metadata.getJSONObject("commit").getJSONObject("committer").getString("date")).toEpochMilli()
         require(date>current.date&&date<=System.currentTimeMillis()+300000L)
+        // Refuse history rewrites and rollback. Verify data against the same commit's tree.
+        val comparison=JSONObject(fetch("https://api.github.com/repos/${s.repo}/compare/${current.rev}...$rev",CAP).toString(Charsets.UTF_8))
+        require(comparison.getString("status")=="ahead")
+        require(comparison.getJSONObject("merge_base_commit").getString("sha")==current.rev)
+        val treeId=metadata.getJSONObject("commit").getJSONObject("tree").getString("sha")
+        require(revision.matches(treeId))
+        val listing=JSONObject(fetch("https://api.github.com/repos/${s.repo}/git/trees/$treeId?recursive=1",4*CAP).toString(Charsets.UTF_8))
+        require(!listing.optBoolean("truncated",true)&&listing.getString("sha")==treeId)
+        val entries=listing.getJSONArray("tree")
+        val needed=(s.paths+s.licensePath).toSet()
+        val expected=HashMap<String,String>()
+        for(i in 0 until entries.length()){
+            val entry=entries.getJSONObject(i)
+            val path=entry.getString("path")
+            if(path in needed){
+                require(entry.getString("type")=="blob"&&entry.getString("mode")=="100644")
+                val blob=entry.getString("sha");require(revision.matches(blob))
+                expected[path]=blob
+            }
+        }
+        require(expected.keys==needed)
         val prefix="https://raw.githubusercontent.com/${s.repo}/$rev/"
         // Freeze the reviewed licensing text. Any change needs manual review before updates resume.
         require(gitBlob(fetch(prefix+s.licensePath,131072))==s.licenseBlob)
         val merged=HashSet<String>()
-        for(path in s.paths)merged.addAll(parseIocHashes(fetch(prefix+path).toString(Charsets.UTF_8),s.id=="echap"))
+        for(path in s.paths){
+            val raw=fetch(prefix+path)
+            require(gitBlob(raw)==expected[path])
+            merged.addAll(parseIocHashes(raw.toString(Charsets.UTF_8),s.id=="echap"))
+        }
         require(merged.size in maxOf(1,current.values.size/2)..20000)
         save(c,s,SourceData(rev,date,merged))
         return true
