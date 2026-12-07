@@ -183,7 +183,7 @@ class LocalFirewallService:VpnService() {
             if(routes.isEmpty())builder.addRoute("0.0.0.0",0).addRoute("::",0)
             else routes.forEach{route->builder.addRoute(route.substringBefore('/'),route.substringAfter('/').toInt())}
             val minutes=intent.getIntExtra("minutes",0)
-            check(minutes in setOf(0,15,30,60)&&(!forwardUdp||minutes!=0)){"Invalid time limit"}
+            check(minutes in setOf(0,15,30,60)&&(!(forwardUdp||intent.getBooleanExtra("observe",false))||minutes!=0)){"Invalid time limit"}
             check(!readVpnPolicy(this).startupBlocked){"VPN conflict or policy changed"}
             val fd=builder.establish() ?: error("VPN not established")
             tunnel=fd

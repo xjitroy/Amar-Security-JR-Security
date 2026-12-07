@@ -112,9 +112,9 @@ internal fun FirewallPanel(app:AppEntry) {
         Text("Selected-transport sessions stop when the visible default network changes or becomes unavailable. This is best-effort, not a persistent network rule.",style=MaterialTheme.typography.bodySmall)
         Text("Block duration",style=MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            for(n in if(forwardUdp)listOf(15,30,60)else listOf(0,15,30,60))FilterChip(selected=minutes==n,enabled=state.target==null&&!pending&&state.phase!="Starting",onClick={minutes=n},label={Text(if(n==0)"Manual" else "$n min")})
+            for(n in if(forwardUdp||observe)listOf(15,30,60)else listOf(0,15,30,60))FilterChip(selected=minutes==n,enabled=state.target==null&&!pending&&state.phase!="Starting",onClick={minutes=n},label={Text(if(n==0)"Manual" else "$n min")})
         }
-        Row { Checkbox(checked=observe,onCheckedChange={observe=it;if(!it)inspectDns=false},enabled=!forwardUdp&&state.target==null&&!pending&&state.phase!="Starting"); Text("Inspect sampled destination IPs during block (optional)") }
+        Row { Checkbox(checked=observe,onCheckedChange={observe=it;if(it&&minutes==0)minutes=15;if(!it)inspectDns=false},enabled=!forwardUdp&&state.target==null&&!pending&&state.phase!="Starting"); Text("Inspect sampled destination IPs during block (optional)") }
         if(observe)Row{
             Checkbox(checked=inspectDns,onCheckedChange={inspectDns=it},enabled=state.target==null&&!pending&&state.phase!="Starting")
             Text("Also inspect sampled plain DNS query names (optional; private)")

@@ -53,6 +53,8 @@ private fun captureIntent()=controlIntent("start")
             running=if(data?.hasExtra("running")==true)data.getBooleanExtra("running",false)else null
             version=data?.getIntExtra("version_code",0)?:0
             message=if(running==null)tr("Status unavailable","অবস্থা অজানা")else ""
+        }else if(previous=="stop"){
+            running=null;message=tr("Stop request accepted; check capture status to verify.","বন্ধ করার অনুরোধ গৃহীত; স্ট্যাটাস যাচাই করুন।")
         }else{
             running=null
             message=tr("Start request accepted. Verify status or open companion.","শুরুর অনুরোধ গৃহীত। স্ট্যাটাস যাচাই করুন বা companion খুলুন।")
@@ -72,6 +74,7 @@ private fun captureIntent()=controlIntent("start")
                 Text(when(running){true->tr("Capture running (last reported)","ক্যাপচার চলছে (সর্বশেষ তথ্য)");false->tr("Capture stopped (last reported)","ক্যাপচার বন্ধ (সর্বশেষ তথ্য)");null->tr("Capture status not verified","ক্যাপচারের অবস্থা অজানা")},style=MaterialTheme.typography.bodySmall)
                 MotionOutlinedButton(enabled=action.isEmpty()&&!checking,onClick={launch(controlIntent("get_status"),"status")},modifier=Modifier.fillMaxWidth()){Text(tr("Check capture status","ক্যাপচার স্ট্যাটাস দেখুন"))}
                 if(running==false&&version>=92)MotionButton(enabled=action.isEmpty()&&!checking,onClick={consent=true},modifier=Modifier.fillMaxWidth()){Text(tr("Request local VPN monitoring","লোকাল VPN মনিটরিং অনুরোধ"))}
+                if(running==true)MotionOutlinedButton(enabled=action.isEmpty()&&!checking,onClick={launch(controlIntent("stop"),"stop")},modifier=Modifier.fillMaxWidth()){Text(tr("Stop monitoring","মনিটরিং বন্ধ করুন"))}
                 MotionTextButton(onClick={
                     runCatching{val i=c.packageManager.getLaunchIntentForPackage(PCAP_PACKAGE)?:error("Unavailable");c.startActivity(i)}.onFailure{message=tr("Companion unavailable","Companion পাওয়া যায়নি")}
                 }){Text(tr("Open monitor / stop capture","মনিটর খুলুন / ক্যাপচার বন্ধ করুন"))}

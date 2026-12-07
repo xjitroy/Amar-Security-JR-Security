@@ -130,7 +130,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     val offline=scanOfflineHashes(c,apps)
     for(hit in offline.hits){
         reviewedRisk++
-        add(hit.app.packageName+":offline-ioc",hit.app.label,"Exact APK SHA-256 research indicator: "+offlineSourceNames(hit.sources)+". Review source evidence; not proof of abuse.",hit.app,"Security",1000.0)
+        add(hit.app.packageName+":offline-ioc",hit.app.label,"Exact APK SHA-256 research indicator: "+offlineSourceNames(hit.sources)+". "+(if(hit.complete)"All admitted APK files hashed. " else "Partial APK coverage; positive evidence retained. ")+"Review source evidence; not proof of abuse.",hit.app,"Security",1000.0)
     }
     limits.add("Offline SHA-256: ${offline.complete}/${offline.total} visible apps checked, ${offline.count} unique indicators. Partial scans and nonmatches are not clean verdicts.")
     val pattern=scanLocalPatterns(c,apps)
