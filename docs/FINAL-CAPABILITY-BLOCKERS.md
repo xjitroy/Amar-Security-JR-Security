@@ -21,3 +21,6 @@ Vivo/iQOO, Xiaomi/Redmi/POCO and Oppo/Realme/OnePlus community-reported startup 
 
 ### Owner-requested batch review and warning
 Home Autostart opens the existing lazy multi-select inventory, supports select-all filtered, and sends selected targets to one On/Off review. Known messaging packages, protected roles and system apps get red advisory warning; disable of important apps requires a second warning with continue option. Warnings do not prohibit native settings navigation. Recheck every selected package identity off the UI thread. Open native settings once for manual switching; no direct bulk write, no assumed verification, no change to privileged safety guards. F082 remains open for direct functionality.
+
+### Multi-selection usability and identity freshness
+CI #107/#108 passed all source jobs. Selection now retains a package UID/signature/update identity across searches and filters; only matching identity survives inventory refresh, unknown identity is never silently selected. Select-all affects matching apps only; count includes hidden selections, and clear-all is explicit. Red warning in app list, expandable bulk preview and important-only review. No OEM write path added. New CI and device validation pending.

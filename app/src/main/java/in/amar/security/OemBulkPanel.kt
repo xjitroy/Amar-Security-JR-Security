@@ -28,6 +28,8 @@ import kotlinx.coroutines.withContext
     var result by remember(selected){mutableStateOf<Int?>(null)}
     var roles by remember(selected){mutableStateOf<Set<String>>(emptySet())}
     var rolesReady by remember(selected){mutableStateOf(false)}
+    var visibleCount by remember(selected){mutableIntStateOf(30)}
+    var onlyImportant by remember(selected){mutableStateOf(false)}
     LaunchedEffect(selected){
         rolesReady=false
         roles=withContext(Dispatchers.IO){readProtectedRoles(c).protectedPackages}
@@ -74,12 +76,14 @@ import kotlinx.coroutines.withContext
         if(busy||!rolesReady)LinearProgressIndicator(Modifier.fillMaxWidth())
         result?.let{Text(stringResource(it))}
         // The existing lazy app list is the selection surface. Keep this preview bounded.
-        selected.take(30).forEach{app->
+        FilterChip(selected=onlyImportant,onClick={onlyImportant=!onlyImportant;visibleCount=30},label={Text(stringResource(R.string.oem_important_only))},modifier=Modifier.heightIn(min=48.dp))
+        val preview=if(onlyImportant)important else selected
+        preview.take(visibleCount).forEach{app->
             Text(app.label,style=MaterialTheme.typography.titleSmall)
             Text(app.packageName,style=MaterialTheme.typography.bodySmall)
             if(app in important)Text(stringResource(R.string.oem_risk_label),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelMedium)
         }
-        if(selected.size>30)Text(stringResource(R.string.oem_more,selected.size-30),style=MaterialTheme.typography.bodySmall)
+        if(preview.size>visibleCount)TextButton(onClick={visibleCount=(visibleCount+30).coerceAtMost(preview.size)}){Text(stringResource(R.string.oem_show_more,preview.size-visibleCount))}
     }
     desired?.let{enable->
         val risk=!enable&&important.isNotEmpty()

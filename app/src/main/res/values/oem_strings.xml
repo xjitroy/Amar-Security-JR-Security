@@ -23,4 +23,11 @@
     <string name="oem_bulk_enable">Turn Autostart on for these %1$d selected apps in native Settings.</string>
     <string name="oem_bulk_disable">Turn Autostart off for these %1$d selected apps in native Settings.</string>
     <string name="oem_bulk_stale">Selection changed or identity could not be verified. Return and select the apps again.</string>
+    <string name="oem_select_filtered">Select all matching apps (%1$d)</string>
+    <string name="oem_selected">%1$d selected · %2$d visible in filter</string>
+    <string name="oem_clear">Clear all selections</string>
+    <string name="oem_selection_notice">Selections are retained while searching or changing filters. Updated or removed packages are not silently selected.</string>
+    <string name="oem_identity_unknown">App identity unavailable; cannot add to review.</string>
+    <string name="oem_important_only">Important apps only</string>
+    <string name="oem_show_more">Show more (%1$d remaining)</string>
 </resources>

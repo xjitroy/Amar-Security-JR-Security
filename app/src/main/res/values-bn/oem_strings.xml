@@ -23,4 +23,11 @@
     <string name="oem_bulk_enable">নির্বাচিত %1$dটি অ্যাপের অটোস্টার্ট ফোনের সেটিংসে চালু করুন।</string>
     <string name="oem_bulk_disable">নির্বাচিত %1$dটি অ্যাপের অটোস্টার্ট ফোনের সেটিংসে বন্ধ করুন।</string>
     <string name="oem_bulk_stale">নির্বাচন বদলেছে অথবা পরিচয় যাচাই করা যায়নি। ফিরে অ্যাপগুলি আবার নির্বাচন করুন।</string>
+    <string name="oem_select_filtered">ফিল্টারের সব অ্যাপ নির্বাচন করুন (%1$d)</string>
+    <string name="oem_selected">%1$dটি নির্বাচিত · ফিল্টারে %2$dটি</string>
+    <string name="oem_clear">সব নির্বাচন মুছুন</string>
+    <string name="oem_selection_notice">সার্চ বা ফিল্টার বদলালেও নির্বাচন থাকবে। আপডেট বা সরানো অ্যাপ নিজে থেকে নির্বাচিত হবে না।</string>
+    <string name="oem_identity_unknown">অ্যাপের পরিচয় পাওয়া যায়নি; তালিকায় যোগ করা যাচ্ছে না।</string>
+    <string name="oem_important_only">শুধু গুরুত্বপূর্ণ অ্যাপ</string>
+    <string name="oem_show_more">আরও দেখুন (%1$dটি বাকি)</string>
 </resources>
