@@ -9,3 +9,6 @@ References: https://docs.rs/crate/smoltcp/0.12.0 ; https://docs.rs/smoltcp/0.12.
 
 ## Follow-on qualification
 Added IPv4 and IPv6 half-close cases: client queues 8 KiB then closes its send direction; server consumes all bytes and waits for CloseWait before returning 8 KiB; both sockets close within a bounded simulated time. The test uses 1 KiB socket buffers and continuous monotonic simulated timestamps rather than jumping the clock between transfer and shutdown. New cases require fresh CI; no production adapter, device traffic, or feature acceptance is claimed. Packet loss/reordering and protected-socket integration remain next gates.
+
+## Deterministic loss qualification
+Rust and host TCP jobs in #96 passed the half-close baseline; Android was still running at observation. New isolated IP link uses MTU 1500 and a 64-packet queue bound. For each address family, intentionally discard the first SYN and the first data-bearing segment from each endpoint, assert that all three loss events actually occurred, require exact 8 KiB transfer both ways, half-close and bounded shutdown. No real device traffic, packet logs or production dependency. New tests require fresh CI. Reordering, cancellation, actual protected sockets and device testing remain outstanding.
