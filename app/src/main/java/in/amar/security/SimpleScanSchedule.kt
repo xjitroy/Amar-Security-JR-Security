@@ -129,7 +129,9 @@ class SimpleSecurityJob:JobService(){
                         }else{
                             val result=withTimeoutOrNull(180000L){scanSimple(c,listOf(app),false,targeted=true){}}
                             withContext(Dispatchers.IO){
-                                TargetedScanQueue.finish(c,key,result?.limits?.filter{it.startsWith("Offline SHA-256:")||it.startsWith("YARA-X:")}?.joinToString(" ")?: "Targeted scan timed out; coverage incomplete")
+                                val coverage=result?.limits?.filter{it.startsWith("Offline SHA-256:")||it.startsWith("YARA-X:")}?.joinToString(" ")?: "Targeted scan timed out; coverage incomplete"
+                                if(result!=null&&result.checked==1&&result.hashComplete==1&&result.patternComplete==1)TargetedScanQueue.finish(c,key,coverage)
+                                else if(!TargetedScanQueue.retryPartial(c,key,coverage))TargetedScanQueue.finish(c,key,coverage+" · retry limit; incomplete coverage")
                             }
                         }
                     }

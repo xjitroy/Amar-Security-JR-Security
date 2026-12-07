@@ -7,3 +7,5 @@
 6. Scoped download checks: file hash, next implement APK-pattern scan through isolated descriptor with resource limits, watch only explicitly authorized storage.
 7. System-app network restriction: verify selected-app isolation and recovery; keep core/shared UID exclusions. Android one-VPN slot and privileged system bypass limits remain. No destructive automatic actions.
 No final APK or release certification before validation.
+
+Workstream 6: scoped downloaded APK snapshot now uses isolated YARA pattern review as well as local SHA-256. Targeted app scans retry incomplete coverage twice. Arbitrary documents and encrypted/private storage not comprehensively scanned. Source validation pending.

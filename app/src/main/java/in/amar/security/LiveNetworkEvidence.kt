@@ -20,11 +20,12 @@ internal object LiveNetworkEvidence{
     private var unsupportedCount=0L
     private var omitted=0L
     private var lastPublish=0L
+    private var dirty=false
     @Synchronized fun begin(modeName:String){
         entries.clear();unsupportedCount=0;omitted=0;lastPublish=0;mode=modeName;active=true;PublicNetworkIntelligence.begin();publish()
     }
     @Synchronized fun end(){active=false;PublicNetworkIntelligence.end();publish()}
-    @Synchronized fun flush(){if(active&&SystemClock.elapsedRealtime()-lastPublish>=1000)publish()}
+    @Synchronized fun flush(){if(active&&dirty&&SystemClock.elapsedRealtime()-lastPublish>=1000)publish()}
     @Synchronized fun clear(){entries.clear();unsupportedCount=0;omitted=0;publish()}
     @Synchronized fun unsupported(){
         if(!active)return
@@ -52,6 +53,6 @@ internal object LiveNetworkEvidence{
             ((old?.samples?:0)+1).coerceAtMost(Long.MAX_VALUE-1),((old?.sampledBytes?:0)+bytes).coerceAtMost(Long.MAX_VALUE-1500),SystemClock.elapsedRealtime())
         maybePublish()
     }
-    private fun maybePublish(){if(SystemClock.elapsedRealtime()-lastPublish>=1000)publish()}
-    private fun publish(){lastPublish=SystemClock.elapsedRealtime();mutable.value=LiveNetworkSnapshot(mode,active,entries.values.sortedByDescending{it.seen},unsupportedCount,omitted)}
+    private fun maybePublish(){dirty=true;if(SystemClock.elapsedRealtime()-lastPublish>=1000)publish()}
+    private fun publish(){dirty=false;lastPublish=SystemClock.elapsedRealtime();mutable.value=LiveNetworkSnapshot(mode,active,entries.values.sortedByDescending{it.seen},unsupportedCount,omitted)}
 }

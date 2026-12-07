@@ -275,7 +275,7 @@ mod android {
         }
         fn threat_block(&self,f:Flow,domain:Option<&str>)->bool{
             let Ok(mut env)=self.vm.attach_current_thread() else{return false};
-            let result=env.with_local_frame(4,|e|{
+            let result:jni::errors::Result<bool>=env.with_local_frame(4,|e|{
                 let ip=JObject::from(e.new_string(f.key.1.ip().to_string())?);
                 let dom=JObject::from(e.new_string(domain.unwrap_or(""))?);
                 e.call_method(self.service.as_obj(),"nativeThreatBlock","(Ljava/lang/String;Ljava/lang/String;)Z",&[JValue::Object(&ip),JValue::Object(&dom)])?.z()

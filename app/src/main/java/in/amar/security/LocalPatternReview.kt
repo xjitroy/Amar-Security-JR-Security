@@ -31,6 +31,23 @@ private suspend fun requestPattern(endpoint:Messenger,path:String,timeout:Long):
         withTimeoutOrNull(timeout){answer.await()}?:-2
     }catch(e:CancellationException){throw e}catch(_:Exception){-2}
 }
+// Use the existing isolated, read-only descriptor protocol for explicitly
+// selected APK snapshots. Serialize isolated pattern work with installed scans.
+private val patternMutex=kotlinx.coroutines.sync.Mutex()
+internal suspend fun scanDownloadedApk(c:Context,file:File):Int{
+    patternMutex.lock()
+    try{
+        if(!file.isFile||file.length() !in 1..128L*1024*1024)return -1
+        val connection=PatternConnection()
+        val ctx=c.applicationContext
+        val bound=withContext(Dispatchers.Main.immediate){runCatching{ctx.bindService(Intent(ctx,YaraScanService::class.java),connection,Context.BIND_AUTO_CREATE)}.getOrDefault(false)}
+        if(!bound)return -2
+        try{
+            val endpoint=withTimeoutOrNull(6000L){connection.ready.await()}?:return -2
+            return requestPattern(endpoint,file.absolutePath,30000L)
+        }finally{withContext(NonCancellable+Dispatchers.Main.immediate){runCatching{ctx.unbindService(connection)}}}
+    }finally{patternMutex.unlock()}
+}
 private data class PatternKey(val pkg:String,val uid:Int,val signer:String,val updated:Long,val stamps:List<String>)
 private data class PatternCache(val result:Int,val expires:Long)
 // Only serialized Smart Scan uses this process-local cache; rule version fixed in APK.
@@ -39,6 +56,10 @@ private val patternCache=object:LinkedHashMap<PatternKey,PatternCache>(512,.75f,
 }
 private fun stamps(paths:List<String>)=paths.map{val f=File(it);"$it|${f.length()}|${f.lastModified()}"}
 internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):PatternReview{
+    patternMutex.lock()
+    try{return scanLocalPatternsUnlocked(context,apps)}finally{patternMutex.unlock()}
+}
+private suspend fun scanLocalPatternsUnlocked(context:Context,apps:List<AppEntry>):PatternReview{
     val c=context.applicationContext;val connection=PatternConnection()
     val sorted=apps.sortedByDescending{it.lastUpdated}
     if(sorted.isEmpty())return PatternReview(emptyList(),0,0,false)

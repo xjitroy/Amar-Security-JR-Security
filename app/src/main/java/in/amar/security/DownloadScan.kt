@@ -76,28 +76,45 @@ internal object DownloadScan{
     }
     private suspend fun hash(c:Context,uri:Uri,label:String):String=withContext(Dispatchers.IO){
         val digest=MessageDigest.getInstance("SHA-256")
+        val apk=label.endsWith(".apk",true)||runCatching{c.contentResolver.getType(uri)=="application/vnd.android.package-archive"}.getOrDefault(false)
+        val dir=java.io.File(c.cacheDir,"download-review")
+        var scratch:java.io.File?=null
         var size=0L
-        val ok=withTimeoutOrNull(30000L){
-            c.contentResolver.openInputStream(uri)?.use{input->
-                val buf=ByteArray(65536)
-                while(true){
-                    kotlin.coroutines.coroutineContext.ensureActive()
-                    val n=input.read(buf);if(n<0)break
-                    size+=n;check(size<=MAX);digest.update(buf,0,n)
-                }
-                buf.fill(0)
-            }?:error("File unavailable")
-            true
-        }==true
-        if(!ok)return@withContext "File scan timed out; unknown"
-        val h=digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}
-        val db=OfflineIocDatabase.snapshot(c)
-        val bits=db.hashes[h]?:0
-        if(bits!=0){
-            SecurityAlerts.report(c,SimpleFinding("file:offline-ioc:$h:offline-ioc",label,
+        try{
+            if(apk){
+                check(dir.isDirectory||dir.mkdirs())
+                // Only this scanner owns this directory and holds its mutex.
+                dir.listFiles()?.filter{it.isFile&&it.name.startsWith("review-")&&it.name.endsWith(".apk")}?.forEach{it.delete()}
+                scratch=java.io.File.createTempFile("review-",".apk",dir)
+            }
+            val ok=withTimeoutOrNull(30000L){
+                val out=scratch?.outputStream()
+                try{
+                    c.contentResolver.openInputStream(uri)?.use{input->
+                        val buf=ByteArray(65536)
+                        try{
+                            while(true){
+                                kotlin.coroutines.coroutineContext.ensureActive()
+                                val n=input.read(buf);if(n<0)break
+                                size+=n;check(size<=MAX);digest.update(buf,0,n);out?.write(buf,0,n)
+                            }
+                        }finally{buf.fill(0)}
+                    }?:error("File unavailable")
+                    true
+                }finally{out?.close()}
+            }==true
+            if(!ok||size==0L)return@withContext "File scan timed out or empty; unknown"
+            val h=digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}
+            val bits=OfflineIocDatabase.snapshot(c).hashes[h]?:0
+            if(bits!=0)SecurityAlerts.report(c,SimpleFinding("file:$h:offline-ioc",label,
                 "Selected accessible file matched a known SHA-256 indicator: "+offlineSourceNames(bits)+". No file was executed or deleted.",category="Security"))
-            "Known hash indicator matched"
-        }else "No known hash match; not a clean verdict"
+            val pattern=if(scratch!=null)scanDownloadedApk(c,scratch)else null
+            if(pattern==1)SecurityAlerts.report(c,SimpleFinding("file:$h:yara-ioc",label,
+                "Downloaded APK snapshot matched a curated NoviSpy DEX research pattern. Review the file; no installation, execution or deletion.",category="Security"))
+            val hashResult=if(bits!=0)"Known hash indicator matched" else "No known hash match"
+            val patternResult=when(pattern){1->" · Known APK pattern matched";0->" · No curated APK pattern match";2->" · No DEX code";null->"";else->" · APK pattern coverage unknown"}
+            hashResult+patternResult+if(bits==0&&pattern!=1)" · not a clean verdict" else ""
+        }finally{scratch?.delete()}
     }
     suspend fun single(c:Context,uri:Uri)=withContext(Dispatchers.IO){
         mutex.withLock{
@@ -137,7 +154,7 @@ internal object DownloadScan{
                         if(count>=3||size !in 1..MAX||changed<=0){if(old.has(id))current.put(id,old.optString(id));continue}
                         val uri=DocumentsContract.buildDocumentUriUsingTree(tree,id)
                         val result=try{hash(c,uri,name.take(120))}catch(e:CancellationException){throw e}catch(_:Exception){"File unreadable or changed; unknown"}
-                        if(!result.contains("unknown")||result.startsWith("No known"))current.put(id,stamp)
+                        if(!result.contains("unknown")||result.contains("indicator matched")||result.contains("pattern matched"))current.put(id,stamp)
                         count++
                         mutable.value=mutable.value.copy(last=name.take(120)+" · "+result,checked=mutable.value.checked+1)
                     }
@@ -161,7 +178,7 @@ internal object DownloadScan{
     }}
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text(tr("Targeted file scan","নির্দিষ্ট ফাইল স্ক্যান"),style=MaterialTheme.typography.titleMedium)
-        Text(tr("Select a file or grant access to an allowed download subfolder. New/changed direct child files are checked locally for known hashes, up to 128 MB each, max 3 per observation. Android may restrict the Downloads root, private browser files and other apps' storage. No full scan or file deletion.","একটি ফাইল বা অনুমোদিত ডাউনলোড সাবফোল্ডার বাছুন। নতুন/পরিবর্তিত সরাসরি ফাইল লোকাল পরিচিত hash দিয়ে যাচাই হবে, প্রতি ফাইল সর্বোচ্চ ১২৮ MB, প্রতি পর্যবেক্ষণে ৩টি। Android Downloads root, private browser file ও অন্য অ্যাপের storage সীমিত করতে পারে। ফুল স্ক্যান বা ফাইল ডিলিট নয়।"),style=MaterialTheme.typography.bodySmall)
+        Text(tr("Select a file or grant access to an allowed download subfolder. New/changed direct child files are checked locally for known hashes and accessible APKs for curated isolated malware patterns, up to 128 MB each, max 3 per observation. Android may restrict the Downloads root, private browser files and other apps' storage. No full scan or file deletion.","একটি ফাইল বা অনুমোদিত ডাউনলোড সাবফোল্ডার বাছুন। নতুন/পরিবর্তিত সরাসরি ফাইলের পরিচিত hash ও APK-এর isolated malware pattern যাচাই হবে, প্রতি ফাইল সর্বোচ্চ ১২৮ MB, প্রতি পর্যবেক্ষণে ৩টি। Android Downloads root, private browser file ও অন্য অ্যাপের storage সীমিত করতে পারে। ফুল স্ক্যান বা ফাইল ডিলিট নয়।"),style=MaterialTheme.typography.bodySmall)
         MotionOutlinedButton(enabled=!s.busy,onClick={pick.launch(arrayOf("*/*"))}){Text(tr("Scan selected file","নির্বাচিত ফাইল স্ক্যান"))}
         MotionOutlinedButton(enabled=!s.busy,onClick={folder.launch(null)}){Text(if(s.folder)tr("Change watched folder","পর্যবেক্ষিত ফোল্ডার বদলান")else tr("Watch download folder","ডাউনলোড ফোল্ডার পর্যবেক্ষণ"))}
         if(s.folder)MotionTextButton(enabled=!s.busy,onClick={scope.launch{DownloadScan.stop(c)}}){Text(tr("Stop watching folder","ফোল্ডার পর্যবেক্ষণ বন্ধ"))}

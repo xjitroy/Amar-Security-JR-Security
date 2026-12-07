@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 internal data class SimpleFinding(val key:String,val label:String,val detail:String,val app:AppEntry?=null,val category:String="Security",val weight:Double=0.0)
-internal data class SimpleScanResult(val score:Int?,val checked:Int,val findings:List<SimpleFinding>,val limits:List<String>)
+internal data class SimpleScanResult(val score:Int?,val checked:Int,val findings:List<SimpleFinding>,val limits:List<String>,val hashComplete:Int=0,val patternComplete:Int=0)
 
 internal fun localReviewScore(checks:List<Boolean?>,appReviews:Int):Int?{
     val known=checks.filterNotNull()
@@ -184,7 +184,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     limits.add("Native core system apps are not flagged for expected permission/activity heuristics. Actual APK hash and curated pattern evidence remains reviewable. System status is not a clean verdict.")
     limits.add("No complete live endpoint or comprehensive malware detection yet. Server country alone is not a threat verdict.")
     limits.add("VirusTotal in-app existing-report batch review requires authorized API access and consent; no APK upload or bundled key.")
-    SimpleScanResult(if(targeted)null else localReviewScore(checks,reviewedRisk),reviewed,findings.sortedWith(compareBy<SimpleFinding>{when(it.category){SystemThreatPolicy.SYSTEM_MATCH->0;"Security"->0;SystemThreatPolicy.ADMIN_REVIEW->1;"Suspicious activity"->1;"Background activity"->2;"Battery drain"->3;"Background data"->4;else->5}}.thenByDescending{it.weight}).take(250),limits)
+    SimpleScanResult(if(targeted)null else localReviewScore(checks,reviewedRisk),reviewed,findings.sortedWith(compareBy<SimpleFinding>{when(it.category){SystemThreatPolicy.SYSTEM_MATCH->0;"Security"->0;SystemThreatPolicy.ADMIN_REVIEW->1;"Suspicious activity"->1;"Background activity"->2;"Battery drain"->3;"Background data"->4;else->5}}.thenByDescending{it.weight}).take(250),limits,offline.complete,pattern.checked)
 }
 
 /** The user's explicit report tap sends only the calculated base-APK hash, not a file. */

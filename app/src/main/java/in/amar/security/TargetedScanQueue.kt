@@ -44,18 +44,25 @@ internal object TargetedScanQueue{
         }
         val editor=p.edit().putString("known",known.toString())
         // Remove obsolete per-version cooldowns; cap persistent history to current identities.
-        p.all.keys.filter{it.startsWith("done:")}.forEach{k->
-            val value=k.removePrefix("done:");if(current[value.substringBefore('|')]?.toString()!=value.substringAfter('|'))editor.remove(k)
+        p.all.keys.filter{it.startsWith("done:")||it.startsWith("retry:")}.forEach{k->
+            val value=k.substringAfter(':');if(current[value.substringBefore('|')]?.toString()!=value.substringAfter('|'))editor.remove(k)
         }
         editor.commit()
         mutable.value=mutable.value.copy(pending=pending(c).size)
     }
-    @Synchronized fun next(c:Context)=pending(c).sorted().firstOrNull()
+    @Synchronized fun next(c:Context)=pending(c).sortedWith(compareBy<String>{prefs(c).getLong("retry:$it",0)}.thenBy{it}).firstOrNull()
     @Synchronized fun hasPending(c:Context)=pending(c).isNotEmpty()
+    @Synchronized fun retryPartial(c:Context,key:String,coverage:String):Boolean{
+        val p=prefs(c);val count=p.getLong("retry:$key",0)
+        if(key !in pending(c)||count>=2)return false
+        if(!p.edit().putLong("retry:$key",count+1).commit())return false
+        mutable.value=TargetedStatus(pending(c).size,key.substringBefore('|'),System.currentTimeMillis(),coverage.take(300)+" · retry queued")
+        return true
+    }
     @Synchronized fun finish(c:Context,key:String,coverage:String){
         val rows=pending(c);rows.remove(key)
         val now=System.currentTimeMillis()
-        prefs(c).edit().putStringSet("pending",rows).putLong("done:$key",now).commit()
+        prefs(c).edit().putStringSet("pending",rows).putLong("done:$key",now).remove("retry:$key").commit()
         mutable.value=TargetedStatus(rows.size,key.substringBefore('|'),now,coverage.take(300))
     }
 }
