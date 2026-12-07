@@ -167,6 +167,7 @@ class MainActivity: ComponentActivity() {
                         Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
                         Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                         OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
+                        key(a.packageName,a.lastUpdated) { NotificationControlPanel(a,setupState==ShizukuState.READY) }
                         Text("Installed APKs: "+(inspection?.apkBytes?.let { android.text.format.Formatter.formatFileSize(this@MainActivity,it) } ?: "Unavailable"))
                         Text("Split APKs: "+(inspection?.splitCount?.toString() ?: "Unavailable"))
                         Text("APK size excludes user data and cache.",style=MaterialTheme.typography.bodySmall)
@@ -273,6 +274,9 @@ class MainActivity: ComponentActivity() {
                                             page=if(page=="Notifications")"Notification Review" else "Bulk Background"
                                         }) {Text(if(page=="Notifications")"Review notification settings" else "Preview bulk AOSP changes")}
                                     }
+                                    if(page=="Notifications") OutlinedButton(onClick={
+                                        reviewTargets=selection.toList();reviewOrigin=page;page="Bulk Notifications"
+                                    }) {Text("Preview direct notification changes")}
                                     TextButton(onClick={checked=emptySet()}) { Text("Clear selection") }
                                 }
                             }
@@ -325,6 +329,7 @@ class MainActivity: ComponentActivity() {
                     }
                     "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY,if(reviewOrigin=="Power Saver")powerProfile else null,usage.foregroundMs){page=reviewOrigin} } }
                     "Notification Review" -> { item { NotificationReviewPanel(reviewTargets){page=reviewOrigin} } }
+                    "Bulk Notifications" -> { item { BulkNotificationPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
                     "Recovery Center" -> { item { RecoveryCenter(onOpen={selected=it},onBack={page="Home"}) } }
                     "Power History" -> { item { PowerHistoryPanel{page="Home"} } }
                     "Time Machine" -> { item { SnapshotPanel() } }
