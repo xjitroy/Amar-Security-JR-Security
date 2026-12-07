@@ -161,3 +161,9 @@ pub extern "system" fn Java_in_amar_security_NativeCore_packetDestination(env:JN
     let bytes:Vec<u8>=head[..n].iter().map(|x|*x as u8).collect();
     crate::endpoint::destination(&bytes,length as usize).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_batteryEvidence(mut env:JNIEnv,_obj:JObject,raw:JString,uid:jint,updated:jni::sys::jlong)->jstring{
+    let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::battery_evidence::parse(&raw,uid,updated).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
