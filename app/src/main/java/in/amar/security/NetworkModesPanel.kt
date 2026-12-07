@@ -45,8 +45,8 @@ import androidx.compose.ui.unit.dp
         if(monitor.active)LiveNetworkPanel(apps)
         GlobalVpnPanel()
         SimpleNetworkReview(apps,refresh,usageGranted)
-        if(global.guarded)LiveNetworkPanel(apps,showStart=false)
-        else Text(tr("Standard VPN has peer counters; experimental guarded mode adds pre-encryption endpoint samples.","সাধারণ VPN-এ peer কাউন্টার; পরীক্ষামূলক guarded mode-এ এনক্রিপশনের আগে এন্ডপয়েন্ট স্যাম্পল।"),style=MaterialTheme.typography.bodySmall)
+        if(global.guarded&&global.monitoring)LiveNetworkPanel(apps,showStart=false)
+        else if(global.active)Text(tr("Network monitoring paused · VPN security remains active","নেটওয়ার্ক মনিটরিং বিরত · VPN সিকিউরিটি চালু"),style=MaterialTheme.typography.bodySmall)
     }else{
         if(global.active){
             OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){

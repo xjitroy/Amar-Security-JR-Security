@@ -28,7 +28,7 @@ internal object PublicNetworkIntelligence {
     private const val IP_TTL=60*60*1000L
     private const val DOMAIN_TTL=48*60*60*1000L
     private const val DAY=86400000L
-    private data class Sample(val context:Context,val uid:Int,val ip:String,val domain:String?,val mode:String,val session:Long)
+    private data class Sample(val context:Context,val uid:Int,val ip:String,val domain:String?,val mode:String,val session:Long,val securityOnly:Boolean=false,val refreshOnly:Boolean=false)
     private val queue=Channel<Sample>(256)
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val mutable=MutableStateFlow(PublicIntelStatus())
@@ -55,9 +55,9 @@ internal object PublicNetworkIntelligence {
         scope.launch{
             for(s in queue){
                 if(!current(s.session))continue
-                runCatching{refresh()}
-                if(!current(s.session))continue
-                val country=runCatching{lookup(s.ip)}.getOrNull()
+                runCatching{refresh(!s.securityOnly)}
+                if(!current(s.session)||s.refreshOnly)continue
+                val country=if(s.securityOnly)null else runCatching{lookup(s.ip)}.getOrNull()
                 val now=SystemClock.elapsedRealtime()
                 if(country!=null)rememberCountry(s,country)
                 val matchedIp=ips?.contains(s.ip)==true&&now-ipAt in 0..IP_TTL
@@ -71,13 +71,16 @@ internal object PublicNetworkIntelligence {
     @Synchronized fun begin(){activeSession++;active=true;recent.clear();mutable.value=mutable.value.copy(countries=emptyMap(),omitted=0)}
     @Synchronized fun end(){active=false;activeSession++;recent.clear()}
     @Synchronized private fun current(session:Long)=active&&activeSession==session
-    @Synchronized fun offer(c:Context,uid:Int,ip:String,domain:String?,mode:String){
+    @Synchronized fun requestRefresh(c:Context,securityOnly:Boolean){
+        if(active)queue.trySend(Sample(c.applicationContext,-1,"",null,"normal",activeSession,securityOnly,true))
+    }
+    @Synchronized fun offer(c:Context,uid:Int,ip:String,domain:String?,mode:String,securityOnly:Boolean=false){
         if(!active)return
         val now=SystemClock.elapsedRealtime()
         val key="$uid|$ip|${domain.orEmpty()}|$mode"
         val previous=recent[key]
         if(previous!=null&&now-previous<60000L)return
-        if(queue.trySend(Sample(c.applicationContext,uid,ip,domain,mode,activeSession)).isSuccess)recent[key]=now
+        if(queue.trySend(Sample(c.applicationContext,uid,ip,domain,mode,activeSession,securityOnly)).isSuccess)recent[key]=now
         else mutable.value=mutable.value.copy(omitted=mutable.value.omitted+1)
     }
     private fun fetch(url:String,max:Int):ByteArray{
@@ -95,9 +98,9 @@ internal object PublicNetworkIntelligence {
         while(true){val n=input.read(buf);if(n<0)break;check(out.size()+n<=max);out.write(buf,0,n)}
         return out.toByteArray()
     }
-    private fun refresh(){
+    private fun refresh(includeGeo:Boolean){
         val now=SystemClock.elapsedRealtime()
-        if(now<nextIp&&now<nextDomain&&now<nextGeo)return
+        if(now<nextIp&&now<nextDomain&&(!includeGeo||now<nextGeo))return
         update{it.copy(loading=true)}
         try{
             if(now>=nextIp){
@@ -118,7 +121,7 @@ internal object PublicNetworkIntelligence {
                     update{it.copy(domainCount=domains?.size,domainUpdated=System.currentTimeMillis())}
                 }.onFailure{nextDomain=now+60*60000L}
             }
-            if(now>=nextGeo){
+            if(includeGeo&&now>=nextGeo){
                 nextGeo=now+DAY
                 val month=YearMonth.now(ZoneOffset.UTC)
                 if(geoVersion!=month){

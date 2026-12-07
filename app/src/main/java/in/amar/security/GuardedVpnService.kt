@@ -35,6 +35,8 @@ class GuardedVpnService:VpnService(){
     }
     private val stop=AtomicBoolean(false)
     private var filtering=false
+    private var monitoring=true
+    private var measuredLatency:Long?=null
     private var worker:Thread?=null
     private val cm get()=requireNotNull(getSystemService(ConnectivityManager::class.java))
     private fun notification(s:GlobalVpnStatus):Notification{
@@ -48,9 +50,9 @@ class GuardedVpnService:VpnService(){
     }
     private fun publish(country:VpnCountry,phase:String,attempt:Int,rx:Long?=null,tx:Long?=null){
         val before=GlobalVpnControllerService.status.value
-        val s=GlobalVpnStatus(country,phase,attempt,rx,tx,guarded=true,filtering=filtering)
+        val s=GlobalVpnStatus(country,phase,attempt,rx,tx,guarded=true,filtering=filtering,monitoring=monitoring,latencyMs=measuredLatency)
         GlobalVpnControllerService.guardedStatus(s)
-        if(before.phase!=phase||before.country!=country)runCatching{getSystemService(NotificationManager::class.java)?.notify(ID,notification(s))}
+        if(before.phase!=phase||before.country!=country||before.monitoring!=monitoring)runCatching{getSystemService(NotificationManager::class.java)?.notify(ID,notification(s))}
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
         if(intent?.action==STOP){stop.set(true);if(worker==null)stopSelf();return START_NOT_STICKY}
@@ -65,6 +67,8 @@ class GuardedVpnService:VpnService(){
             val configs=CountryVpnProfiles.profiles.value[country].orEmpty()
             check(configs.isNotEmpty())
             filtering=VpnBrowsingProtection.enabled(this)
+            NormalVpnPreferences.load(this)
+            monitoring=NormalVpnPreferences.monitoring.value
             stop.set(false);publish(country,"connecting",0)
             worker=Thread({runSession(country,configs)},"guarded-wireguard").apply{start()}
         }catch(_:Exception){
@@ -123,7 +127,11 @@ class GuardedVpnService:VpnService(){
             fd=established
             var io=AndroidTunIo(established.fileDescriptor)
             check(native.open(country.code))
-            LiveNetworkEvidence.begin("normal")
+            if(monitoring)LiveNetworkEvidence.begin("normal")else PublicNetworkIntelligence.begin()
+            var lastQualification=0L
+            var qualifiedNetwork:Network?=null
+            var latencies:Map<Config,Long> = emptyMap()
+            var nextFeedRefresh=0L
             var attempt=0
             val sampleTimes=linkedMapOf<FlowTuple,Long>()
             var nextStatus=0L
@@ -141,7 +149,15 @@ class GuardedVpnService:VpnService(){
                 val upstream=physical()
                 if(upstream==null){setUnderlyingNetworks(emptyArray<Network>());publish(country,"offline",attempt);discardUntil(SystemClock.elapsedRealtime()+1000);continue}
                 setUnderlyingNetworks(arrayOf(upstream))
+                if(qualifiedNetwork!=upstream||lastQualification==0L||SystemClock.elapsedRealtime()-lastQualification>=5*60000L){
+                    publish(country,"qualifying",0)
+                    latencies=WireLatencyQualification.measure(country,pool,upstream,{protect(it.socket())},{allowed()}){done,total->publish(country,"qualifying",done)}
+                    if(!allowed())break
+                    qualifiedNetwork=upstream;lastQualification=SystemClock.elapsedRealtime()
+                    retry.prioritize(latencies)
+                }
                 val config=retry.next()?:error("No compatible profile")
+                measuredLatency=latencies[config]
                 attempt=(attempt+1).coerceAtMost(Int.MAX_VALUE-1)
                 publish(country,"connecting",attempt)
                 sampleTimes.clear()
@@ -230,6 +246,19 @@ class GuardedVpnService:VpnService(){
                         output(native.operate(0,g,empty,0,""))
                         while(allowed()){
                             val now=SystemClock.elapsedRealtime()
+                            val wanted=NormalVpnPreferences.monitoring.value
+                            if(wanted!=monitoring){
+                                LiveNetworkEvidence.end();LiveNetworkEvidence.clear()
+                                monitoring=wanted;sampleTimes.clear()
+                                if(monitoring)LiveNetworkEvidence.begin("normal")else PublicNetworkIntelligence.begin()
+                                nextFeedRefresh=0L
+                                publish(country,if(verified)"connected" else "checking_country",attempt,rx,tx)
+                            }
+                            if(verified&&now>=nextFeedRefresh){
+                                PublicNetworkIntelligence.requestRefresh(this,!monitoring)
+                                FreeServerRefresh.request()
+                                nextFeedRefresh=now+60000L
+                            }
                             if(verified&&now>=nextCountryCheck){
                                 // Gate application traffic before starting a fresh isolated probe.
                                 if(!native.reverify(g))break
@@ -283,22 +312,23 @@ class GuardedVpnService:VpnService(){
                                                 output(native.operate(2,g,packet,n,""))
                                         }else{
                                             val dnsQuestion=if(t?.protocol==17&&t.remote.port==53)NativeCore.observedDnsQuestion(packet,n) else null
-                                            if(t!=null&&NativeCore.observedFlow(packet,n)!=null){
+                                            val destination=addr(packet,n,false)
+                                            val known=destination!=null&&PublicNetworkIntelligence.blocks(destination.hostAddress.orEmpty(),dnsQuestion)
+                                            if((monitoring||known)&&t!=null&&NativeCore.observedFlow(packet,n)!=null){
                                                 val last=sampleTimes[t]
                                                 if(last==null||now-last>=1000){
                                                     if(sampleTimes.size>=1024)sampleTimes.entries.iterator().let{it.next();it.remove()}
                                                     sampleTimes[t]=now
-                                                    LiveNetworkEvidence.observe(this,t.protocol,t.local.address.hostAddress.orEmpty(),t.local.port,t.remote.address.hostAddress.orEmpty(),t.remote.port,n,dnsQuestion.orEmpty())
+                                                    LiveNetworkEvidence.observe(this,t.protocol,t.local.address.hostAddress.orEmpty(),t.local.port,t.remote.address.hostAddress.orEmpty(),t.remote.port,n,dnsQuestion.orEmpty(),securityOnly=!monitoring)
                                                 }
-                                            }else LiveNetworkEvidence.unsupported()
-                                            val destination=addr(packet,n,false)
-                                            val feedBlocked=feedBlocking&&destination!=null&&PublicNetworkIntelligence.blocks(destination.hostAddress.orEmpty(),dnsQuestion)
+                                            }else if(monitoring)LiveNetworkEvidence.unsupported()
+                                            val feedBlocked=feedBlocking&&known
                                             if(!feedBlocked&&!rules.blocks(destination,dnsQuestion))output(native.operate(1,g,packet,n,""))
                                         }
                                     }finally{packet.fill(0,0,n)}
                                 }
                             }
-                            if(verified&&now>=nextStatus){LiveNetworkEvidence.flush();publish(country,"connected",attempt,rx,tx);nextStatus=now+1000}
+                            if(verified&&now>=nextStatus){if(monitoring)LiveNetworkEvidence.flush();publish(country,"connected",attempt,rx,tx);nextStatus=now+1000}
                         }
                     }
                 }catch(_:Exception){/* bounded attempt, no key or endpoint logs */}

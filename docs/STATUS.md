@@ -290,3 +290,5 @@ Workstream continuation: downloaded APK isolated curated pattern review + bounde
 Coverage continuation: expanded bounded full-scan budgets; saved identity/hash/pattern counts with explicit partial report; recent endpoint ledger retention; watched-folder bounded backlog drain and metadata recheck. No certification of all APKs, malicious sites, free VPN countries or device acceptance. Latest CI pending; no APK.
 
 Guarded VPN interface-shape handover added: full-route replacement established before closing old descriptor, gate paused, verify exact owned VPN link address, bounded discard old packets, offline route retention. Actual Android transition not yet tested. No APK.
+
+Normal VPN: automatic VPN Gate directory metadata refresh (not OpenVPN connection), authenticated handshake latency ranking of up to ten authorized endpoints, independent persistent live-monitoring switch defaults on; encryption, firewall rules and fresh public feed blocking remain independent. VPNBook provisioning external. CI/device pending; no APK.

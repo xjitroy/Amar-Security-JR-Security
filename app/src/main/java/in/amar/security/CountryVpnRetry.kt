@@ -27,6 +27,10 @@ internal class CountryVpnRetry<T>(candidates:List<T>, private val shuffle:(List<
         val q=quality[candidate]?:return 0L
         return q.successes*5000L-q.failures*5000L-(if(q.successes>0)q.handshakeMs/10 else 0L)
     }
+    fun prioritize(measured:Map<T,Long>){
+        round=WireLatencyQualification.rank(shuffle(candidates),measured)
+        position=0
+    }
     fun next():T? {
         if(candidates.isEmpty())return null
         if(position>=round.size){

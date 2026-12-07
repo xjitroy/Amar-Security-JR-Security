@@ -33,13 +33,14 @@ internal object LiveNetworkEvidence{
         unsupportedCount=(unsupportedCount+1).coerceAtMost(Long.MAX_VALUE-1)
         maybePublish()
     }
-    fun observe(c:Context,proto:Int,src:String,sp:Int,dst:String,dp:Int,bytes:Int,domain:String){
+    fun observe(c:Context,proto:Int,src:String,sp:Int,dst:String,dp:Int,bytes:Int,domain:String,securityOnly:Boolean=false){
         if(proto !in listOf(6,17)||sp !in 1..65535||dp !in 1..65535||bytes !in 20..1500)return
         val uid=runCatching{
             val manager=c.getSystemService(ConnectivityManager::class.java)?:return@runCatching -1
             manager.getConnectionOwnerUid(proto,InetSocketAddress(InetAddresses.parseNumericAddress(src),sp),InetSocketAddress(InetAddresses.parseNumericAddress(dst),dp))
         }.getOrDefault(-1).coerceAtLeast(-1)
         val name=domain.takeIf{it.length in 1..253&&it.matches(Regex("[a-z0-9.-]+"))}
+        if(securityOnly){PublicNetworkIntelligence.offer(c,uid,dst,name,"normal",securityOnly=true);return}
         record(uid,dst,proto,dp,bytes,name)
         val modeName=state.value.mode
         LiveNetworkThreats.offer(c,uid,dst,name,modeName)

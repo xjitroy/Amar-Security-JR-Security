@@ -30,7 +30,10 @@ import kotlinx.coroutines.withContext
     var country by rememberSaveable{mutableStateOf(state.country?:VpnCountry.CANADA)}
     LaunchedEffect(state.country){state.country?.let{country=it}}
     var requested by remember{mutableStateOf<VpnCountry?>(null)}
-    var guarded by rememberSaveable{mutableStateOf(GuardedWireNative.available)}
+    val guarded=GuardedWireNative.available
+    val monitoring by NormalVpnPreferences.monitoring.collectAsState()
+    val serverSnapshot by FreeServerRefresh.state.collectAsState()
+    LaunchedEffect(Unit){NormalVpnPreferences.load(c);while(true){FreeServerRefresh.request();kotlinx.coroutines.delay(60000L)}}
     var requestedGuarded by remember{mutableStateOf(false)}
     var providerSetup by remember{mutableStateOf<VpnCountry?>(null)}
     var importCountry by remember{mutableStateOf<VpnCountry?>(null)}
@@ -38,9 +41,7 @@ import kotlinx.coroutines.withContext
     var chooseCountry by remember{mutableStateOf(false)}
     var countryQuery by remember{mutableStateOf("")}
     var freeConfirmed by remember{mutableStateOf(false)}
-    var directory by remember{mutableStateOf<List<FreeRelay>?>(null)}
-    var discovering by remember{mutableStateOf(false)}
-    var discoveryError by remember{mutableStateOf(false)}
+
     var importing by remember{mutableStateOf(false)}
     var notice by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
@@ -69,8 +70,8 @@ import kotlinx.coroutines.withContext
     }
     fun connect(){
                     notice=""
-                    if((!NetworkRuleStore.read(c).empty||VpnBrowsingProtection.feedBlocking(c))&&!guarded){notice=tr("Firewall rules require guarded monitoring. Enable it before connecting.","ফায়ারওয়াল নিয়মের জন্য Guarded monitoring চালু করে সংযোগ করুন।");return}
-                    if(guarded&&!GuardedWireNative.available){notice=tr("Monitored VPN engine is unavailable.","মনিটরিং VPN ইঞ্জিন অনুপলব্ধ।");return}
+                    FreeServerRefresh.request()
+                    if(!guarded){notice=tr("Secure VPN engine is unavailable.","সিকিউর VPN ইঞ্জিন অনুপলব্ধ।");return}
                     if(CountryVpnProfiles.profiles.value[country].isNullOrEmpty()){
                         if(FreeWireProvider.listed(country))providerSetup=country
                         else notice=tr("No compatible free profile is provisioned for this country.","এই দেশের সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল নেই।")
@@ -99,36 +100,32 @@ import kotlinx.coroutines.withContext
                 Text(tr("Tunnel received: ","টানেল ডাউনলোড: ")+android.text.format.Formatter.formatFileSize(c,rx)+" · "+tr("Sent: ","আপলোড: ")+android.text.format.Formatter.formatFileSize(c,tx),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Current attempt wire counters; not per-app byte totals.","বর্তমান চেষ্টার টানেল কাউন্টার; অ্যাপভিত্তিক মোট বাইট নয়।"),style=MaterialTheme.typography.bodySmall)
             }
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text(tr("Network monitoring","নেটওয়ার্ক মনিটরিং"),modifier=Modifier.weight(1f))
+                Switch(checked=monitoring,onCheckedChange={NormalVpnPreferences.setMonitoring(c,it)})
+            }
+            Text(tr("Off stops ordinary endpoint history and country review, not VPN encryption or known-threat blocking. Known-threat alerts remain; optional imported-list monitoring pauses.","বন্ধ করলে সাধারণ এন্ডপয়েন্ট ইতিহাস ও দেশভিত্তিক পর্যালোচনা বন্ধ হয়, VPN এনক্রিপশন বা পরিচিত থ্রেট ব্লক নয়। পরিচিত থ্রেট সতর্কতা থাকবে; ঐচ্ছিক imported-list মনিটরিং বিরত থাকবে।"),style=MaterialTheme.typography.bodySmall)
+            state.latencyMs?.let{Text(tr("Measured handshake latency: ","মাপা handshake latency: ")+"$it ms",style=MaterialTheme.typography.labelMedium)}
+            if(state.phase=="qualifying")Text(tr("Checking candidate ","সার্ভার পরীক্ষা: ")+state.attempt+" / "+minOf(10,profiles[country]?.size?:0))
             if(state.active){Text(state.country?.label.orEmpty());Text(tr("Country locked · Automatic retry until connected","দেশ লক করা আছে · সংযোগ না হওয়া পর্যন্ত পুনঃচেষ্টা"),style=MaterialTheme.typography.bodySmall);MotionOutlinedButton(onClick={GlobalVpnControllerService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Disconnect","সংযোগ বন্ধ"))}}
             else {
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    MotionCheckbox(checked=guarded,onCheckedChange={guarded=it},enabled=GuardedWireNative.available)
-                    Text(tr("Guarded switching & live monitoring (experimental)","সুরক্ষিত সুইচিং ও লাইভ মনিটরিং (পরীক্ষামূলক)"),modifier=Modifier.weight(1f))
-                }
-                if(guarded)Text(tr("Uses verifiable profiles in the selected country, including compatible Android interface handover when addresses, DNS or MTU differ. Traffic stays paused during verification. Device validation is required. Stop to restore ordinary internet.","নির্বাচিত দেশের যাচাইযোগ্য প্রোফাইল ব্যবহার করে; address, DNS বা MTU বদলালে Android interface handover করে। যাচাই চলাকালীন ট্রাফিক বন্ধ থাকে। ফোনে যাচাই প্রয়োজন। বন্ধ করলে স্বাভাবিক ইন্টারনেট ফিরবে।"),style=MaterialTheme.typography.bodySmall)
+                Text(tr("Secure engine checks up to 10 authorized profiles and tries the lowest measured handshake latency first. Exit country verification remains mandatory.","সিকিউর ইঞ্জিন সর্বোচ্চ ১০টি অনুমোদিত প্রোফাইল পরীক্ষা করে কম handshake latency-রটি আগে চেষ্টা করে। দেশ যাচাই বাধ্যতামূলক।"),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Selected country","নির্বাচিত দেশ"),style=MaterialTheme.typography.labelLarge)
                 MotionOutlinedButton(enabled=!importing,onClick={countryQuery="";chooseCountry=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
                     Text(country.flag+"  "+country.label,modifier=Modifier.weight(1f))
                     Text(tr("Change","বদলান"))
                 }
                 Text(tr("Loaded compatible free profiles: ","লোড করা সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল: ")+(profiles[country]?.size?:0),style=MaterialTheme.typography.bodySmall)
-                MotionOutlinedButton(enabled=!discovering&&!importing,onClick={
-                    discovering=true;discoveryError=false
-                    scope.launch{
-                        try{
-                            directory=withContext(Dispatchers.IO){FreeRelayDirectory.fetch()}
-                        }catch(e:kotlinx.coroutines.CancellationException){throw e}
-                        catch(_:Exception){directory=null;discoveryError=true}
-                        finally{discovering=false}
-                    }
-                },modifier=Modifier.fillMaxWidth()){Text(if(discovering)tr("Checking free relays…","ফ্রি রিলে পরীক্ষা চলছে…") else tr("Check free relay availability","ফ্রি রিলে আছে কি না দেখুন"))}
-                if(discovering)LinearProgressIndicator(Modifier.fillMaxWidth())
-                if(discoveryError)Text(tr("Official directory unavailable; no server is assumed.","অফিসিয়াল তালিকা পাওয়া যায়নি; কোনো সার্ভার অনুমান করা হয়নি।"),style=MaterialTheme.typography.bodySmall)
-                directory?.let{rows->
-                    val ranked=FreeRelayDirectory.ranked(rows,country)
-                    Text(tr("VPN Gate directory: ","VPN Gate তালিকা: ")+ranked.size+tr(" listed relays in selected country","টি রিলে নির্বাচিত দেশে"),style=MaterialTheme.typography.bodyMedium)
-                    Text(tr("Volunteer OpenVPN relays; listed quality is provider-reported, not a successful connection. OpenVPN transport is not included yet. Connection logging applies.","স্বেচ্ছাসেবী OpenVPN রিলে; মান প্রোভাইডারের তথ্য, সফল কানেকশন নয়। OpenVPN transport এখনও নেই। কানেকশন লগিং প্রযোজ্য।"),style=MaterialTheme.typography.bodySmall)
+                MotionOutlinedButton(enabled=!serverSnapshot.loading&&!importing,onClick={FreeServerRefresh.request(true)},modifier=Modifier.fillMaxWidth()){Text(if(serverSnapshot.loading)tr("Refreshing free server list…","ফ্রি সার্ভার তালিকা আপডেট হচ্ছে…")else tr("Refresh server list","সার্ভার তালিকা আপডেট"))}
+                if(serverSnapshot.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(serverSnapshot.failed)Text(tr("Directory refresh failed. Last known list is not live availability.","তালিকা আপডেট ব্যর্থ। আগের তালিকা বর্তমান availability নয়।"),style=MaterialTheme.typography.bodySmall)
+                val ranked=FreeRelayDirectory.ranked(serverSnapshot.rows,country)
+                if(serverSnapshot.checked>0){
+                    Text(tr("VPN Gate listed relays: ","VPN Gate তালিকাভুক্ত রিলে: ")+ranked.size+(if(serverSnapshot.stale)tr(" · stale"," · পুরোনো")else ""),style=MaterialTheme.typography.bodyMedium)
+                    Text(tr("Updated: ","আপডেট: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(serverSnapshot.checked)),style=MaterialTheme.typography.bodySmall)
+                    ranked.firstOrNull()?.ping?.let{Text(tr("Lowest directory-reported ping: ","তালিকায় সর্বনিম্ন ping: ")+"$it ms",style=MaterialTheme.typography.bodySmall)}
                 }
+                Text(tr("Automatically refreshes VPN Gate while this page or a verified Normal VPN session is active (15-minute cache). Volunteer OpenVPN relays are discovery only; OpenVPN transport not included. Directory ping is not measured from this phone.","এই পেজ বা যাচাইকৃত Normal VPN চালু থাকলে VPN Gate তালিকা নিজে আপডেট হয় (১৫ মিনিট cache)। স্বেচ্ছাসেবী OpenVPN রিলে শুধু discovery; OpenVPN engine নেই। তালিকার ping এই ফোন থেকে মাপা নয়।"),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Directory lookup contacts VPN Gate over HTTPS and exposes your current IP to that service. No app traffic is sent.","তালিকা যাচাই HTTPS দিয়ে VPN Gate-এ যায় এবং বর্তমান IP ওই সেবা দেখতে পায়। কোনো অ্যাপ ট্রাফিক পাঠানো হয় না।"),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Connect checks the VPN exit country using an HTTPS request to Cloudflare. The service sees the VPN exit IP; no credentials are sent. A wrong or unknown country is rejected.","Connect চাপলে Cloudflare-এ HTTPS অনুরোধ দিয়ে VPN-এর IP দেশ যাচাই হবে। সেবা VPN-এর exit IP দেখতে পায়; কোনো credentials পাঠানো হয় না। ভুল বা অজানা দেশ বাতিল হবে।"),style=MaterialTheme.typography.bodySmall)
                 MotionButton(enabled=!importing&&(profiles[country]?.isNotEmpty()==true||FreeWireProvider.listed(country)),onClick={connect()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Connect","সংযোগ করুন"))}
@@ -147,7 +144,7 @@ import kotlinx.coroutines.withContext
                     if(!profiles[country].isNullOrEmpty())MotionTextButton(enabled=!importing,onClick={CountryVpnProfiles.clear(country)}){Text(tr("Clear selected country profiles","নির্বাচিত দেশের প্রোফাইল সরান"))}
                 }
             }
-            Text(tr("Unlimited retries in the selected country while the session is running. No automatic country switching. No always-on. Standard mode may expose ordinary internet during reconnect; guarded mode retains or hands over its TUN during retries. Leak-proof switching is not certified. Local VPN cannot run simultaneously.","সেশন চলাকালীন নির্বাচিত দেশেই সীমাহীন পুনঃচেষ্টা। নিজে থেকে দেশ পরিবর্তন হবে না। Always-on নয়। Standard mode-এ পুনঃসংযোগে সাধারণ ইন্টারনেট চলতে পারে; Guarded mode retry-তে TUN ধরে রাখে অথবা handover করে। লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
+            Text(tr("Unlimited retries in the selected country while the session is running. No automatic country switching. No always-on. The secure engine retains or hands over its TUN during retries. Leak-proof switching is not certified. Local VPN cannot run simultaneously.","সেশন চলাকালীন নির্বাচিত দেশেই সীমাহীন পুনঃচেষ্টা। নিজে থেকে দেশ পরিবর্তন হবে না। Always-on নয়। সিকিউর ইঞ্জিন retry-তে TUN ধরে রাখে অথবা handover করে। লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
             if(notice.isNotBlank())Text(notice,style=MaterialTheme.typography.bodySmall)
         }
     }

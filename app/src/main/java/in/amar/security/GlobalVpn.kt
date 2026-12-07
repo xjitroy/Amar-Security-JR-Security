@@ -51,7 +51,7 @@ internal object CountryVpnProfiles {
         } finally {data.fill(0)}
     }
 }
-internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0,val rxBytes:Long?=null,val txBytes:Long?=null,val guarded:Boolean=false,val filtering:Boolean=false) {
+internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0,val rxBytes:Long?=null,val txBytes:Long?=null,val guarded:Boolean=false,val filtering:Boolean=false,val monitoring:Boolean=false,val latencyMs:Long?=null) {
     val active:Boolean get()=country!=null
 }
 class GlobalVpnControllerService:Service() {
@@ -69,7 +69,7 @@ class GlobalVpnControllerService:Service() {
             return nm.areNotificationsEnabled()&&(nm.getNotificationChannel(CHANNEL)?.importance?:NotificationManager.IMPORTANCE_NONE)!=NotificationManager.IMPORTANCE_NONE &&
                 (Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
         }
-        internal fun start(c:Context,country:VpnCountry,guarded:Boolean=false) {
+        internal fun start(c:Context,country:VpnCountry,guarded:Boolean=true) {
             if(guarded){GuardedVpnService.start(c,country);return}
             check(NetworkRuleStore.read(c).empty&&!VpnBrowsingProtection.feedBlocking(c)){"Endpoint firewall requires monitored Normal VPN"}
             check(VpnService.prepare(c)==null)
@@ -209,6 +209,7 @@ class GlobalVpnControllerService:Service() {
     override fun onDestroy(){stopping.set(true);worker?.interrupt();super.onDestroy()}
 }
 internal fun globalVpnPhase(s:String,bn:Boolean):String=when(s){
+    "qualifying"->if(bn)"সার্ভারের latency পরীক্ষা চলছে" else "Checking server latency"
     "connecting"->if(bn)"সুরক্ষিত সংযোগের চেষ্টা চলছে" else "Establishing authenticated tunnel"
     "connected"->if(bn)"সংযোগ ও IP দেশের মিল যাচাই হয়েছে" else "Handshake and exit-country match observed"
     "checking_country"->if(bn)"VPN-এর IP দেশ যাচাই চলছে" else "Checking VPN exit country"

@@ -40,7 +40,7 @@ internal object FreeRelayDirectory {
         return rows.values.toList()
     }
     fun ranked(rows:List<FreeRelay>,country:VpnCountry):List<FreeRelay> =
-        rows.filter{it.country==country.code}.sortedWith(compareByDescending<FreeRelay>{it.score}.thenBy{it.ping?:Int.MAX_VALUE}.thenByDescending{it.speed})
+        rows.filter{it.country==country.code}.sortedWith(compareBy<FreeRelay>{it.ping?:Int.MAX_VALUE}.thenByDescending{it.score}.thenByDescending{it.speed})
     fun fetch():List<FreeRelay>{
         val connection=URL(URL_STRING).openConnection() as HttpsURLConnection
         try {
