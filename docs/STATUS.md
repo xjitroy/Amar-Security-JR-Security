@@ -292,3 +292,5 @@ Coverage continuation: expanded bounded full-scan budgets; saved identity/hash/p
 Guarded VPN interface-shape handover added: full-route replacement established before closing old descriptor, gate paused, verify exact owned VPN link address, bounded discard old packets, offline route retention. Actual Android transition not yet tested. No APK.
 
 Normal VPN: automatic VPN Gate directory metadata refresh (not OpenVPN connection), authenticated handshake latency ranking of up to ten authorized endpoints, independent persistent live-monitoring switch defaults on; encryption, firewall rules and fresh public feed blocking remain independent. VPNBook provisioning external. CI/device pending; no APK.
+
+Added VPNBook published endpoint metadata refresh alongside VPN Gate; strict provider hostname/country parsing, no automatic credential generation. Latest CI pending. No APK.
