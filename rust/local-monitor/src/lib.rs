@@ -165,7 +165,7 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>)->io::Result<()>{
             item=udp_read.next()=>{
                 let Some((data,src,dst))=item else{return Err(stopped())};
                 let key=(src,dst);
-                if data.len()>if dst.is_ipv4(){MTU-28}else{MTU-48}{continue}
+                if data.len()>(if dst.is_ipv4(){MTU-28}else{MTU-48}){continue}
                 if udp_flows.get(&key).is_some_and(|s|s.is_closed()){udp_flows.remove(&key);}
                 if !udp_flows.contains_key(&key){
                     if udp_flows.len()>=UDP_LIMIT{continue}
@@ -179,7 +179,7 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>)->io::Result<()>{
                             let activity=tokio::time::timeout(Duration::from_secs(45),async{
                                 tokio::select!{
                                     data=rx.recv()=>{let Some(mut data)=data else{return false};let ok=socket.send(&data).await.is_ok();data.fill(0);ok}
-                                    n=socket.recv(&mut buf)=>{match n{Ok(n) if n<=if dst.is_ipv4(){MTU-28}else{MTU-48}=>{let ok=reply.send((buf[..n].to_vec(),dst,src)).await.is_ok();buf[..n].fill(0);ok},Ok(n)=>{buf[..n].fill(0);true},Err(_)=>false}}
+                                    n=socket.recv(&mut buf)=>{match n{Ok(n) if n<=(if dst.is_ipv4(){MTU-28}else{MTU-48})=>{let ok=reply.send((buf[..n].to_vec(),dst,src)).await.is_ok();buf[..n].fill(0);ok},Ok(n)=>{buf[..n].fill(0);true},Err(_)=>false}}
                                 }
                             }).await;
                             if !matches!(activity,Ok(true)){break}
@@ -258,5 +258,62 @@ mod tests {
         let f=flow(&p).unwrap();assert_eq!(f.key.1.port(),53);
         for i in 0..p.len(){assert!(flow(&p[..i]).is_none())}
         p[6]=0x20;assert!(flow(&p).is_none());
+    }
+
+    // Actual bidirectional UDP relay over a synthetic datagram TUN and loopback
+    // socket, no public network, Android permissions or user traffic.
+    #[test]
+    fn synthetic_tun_udp_loopback(){
+        use std::cell::Cell;
+        use std::os::unix::net::UnixDatagram;
+        struct TestCallbacks{running:Cell<bool>,protected:Cell<usize>,observed:Cell<usize>}
+        impl Callbacks for TestCallbacks{
+            fn running(&self)->bool{self.running.get()}
+            fn protect(&self,_:i32)->bool{self.protected.set(self.protected.get()+1);true}
+            fn observe(&self,_:Flow,_:usize,_:Option<&str>){self.observed.set(self.observed.get()+1)}
+            fn unsupported(&self){}
+        }
+        let rt=tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let local=tokio::task::LocalSet::new();
+        local.block_on(&rt,async{
+            let (inside,outside)=UnixDatagram::pair().unwrap();
+            inside.set_nonblocking(true).unwrap();outside.set_nonblocking(true).unwrap();
+            let inside:OwnedFd=inside.into();
+            let outside:OwnedFd=outside.into();
+            let endpoint=AsyncFd::new(outside).unwrap();
+            let echo=UdpSocket::bind("127.0.0.1:0").await.unwrap();
+            let port=echo.local_addr().unwrap().port();
+            let e=tokio::task::spawn_local(async move{
+                let mut buf=[0u8;64];
+                let (n,src)=echo.recv_from(&mut buf).await.unwrap();
+                echo.send_to(&buf[..n],src).await.unwrap();
+            });
+            let cb=Rc::new(TestCallbacks{running:Cell::new(true),protected:Cell::new(0),observed:Cell::new(0)});
+            let c=cb.clone();
+            let job=tokio::task::spawn_local(async move{run(inside,c).await});
+            let mut packet=vec![0u8;32];
+            packet[0]=0x45;packet[3]=32;packet[8]=64;packet[9]=17;
+            packet[12..16].copy_from_slice(&[10,0,0,2]);
+            packet[16..20].copy_from_slice(&[127,0,0,1]);
+            packet[20..22].copy_from_slice(&12345u16.to_be_bytes());
+            packet[22..24].copy_from_slice(&port.to_be_bytes());
+            packet[25]=12;packet[28..32].copy_from_slice(b"test");
+            // IPv4 header checksum; zero UDP checksum is allowed on IPv4.
+            let sum=packet[..20].chunks_exact(2).map(|p|u32::from(u16::from_be_bytes([p[0],p[1]]))).sum::<u32>();
+            let folded=(sum&65535)+(sum>>16);
+            let checksum=!(((folded&65535)+(folded>>16)) as u16);
+            packet[10..12].copy_from_slice(&checksum.to_be_bytes());
+            write_tun(&endpoint,&packet).await.unwrap();
+            let mut response=[0u8;1501];
+            let n=tokio::time::timeout(Duration::from_secs(5),read_tun(&endpoint,&mut response)).await.unwrap().unwrap();
+            assert_eq!(&response[28..n],b"test");
+            assert_eq!(&response[12..16],&[127,0,0,1]);
+            assert_eq!(u16::from_be_bytes([response[22],response[23]]),12345);
+            assert_eq!(cb.protected.get(),1);
+            assert_eq!(cb.observed.get(),1);
+            cb.running.set(false);
+            tokio::time::timeout(Duration::from_secs(2),job).await.unwrap().unwrap().unwrap();
+            e.await.unwrap();
+        });
     }
 }

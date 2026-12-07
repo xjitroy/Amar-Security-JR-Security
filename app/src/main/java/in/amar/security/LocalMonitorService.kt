@@ -99,7 +99,7 @@ class LocalMonitorService:VpnService(){
     @Suppress("unused") fun nativeRunning():Boolean{
         val net=upstream?:return false
         return running.get()&&runCatching{
-            prepare(this)==null&&ready(this)&&cm.getNetworkCapabilities(net)?.let{!it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)}==true
+            VpnService.prepare(this)==null&&ready(this)&&cm.getNetworkCapabilities(net)?.let{!it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)}==true
         }.getOrDefault(false)
     }
     @Suppress("unused") fun nativeProtect(fd:Int):Boolean=runCatching{
