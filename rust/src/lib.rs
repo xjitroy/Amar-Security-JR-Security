@@ -33,3 +33,5 @@ pub mod endpoint;
 pub mod battery_evidence;
 
 pub mod indicators;
+
+pub mod dns_metadata;
