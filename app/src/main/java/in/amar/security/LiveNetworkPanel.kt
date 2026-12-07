@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
             if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
             Text(tr("Observed endpoint records: ","পর্যবেক্ষিত এন্ডপয়েন্ট: ")+evidence.endpoints.size)
             Text(tr("Unsupported packets: ","অসমর্থিত প্যাকেট: ")+evidence.unsupported+" · "+tr("Omitted samples: ","বাদ পড়া স্যাম্পল: ")+evidence.omitted,style=MaterialTheme.typography.bodySmall)
+            Text(tr("Older endpoint records replaced: ","পুরোনো এন্ডপয়েন্ট রেকর্ড প্রতিস্থাপিত: ")+evidence.evicted,style=MaterialTheme.typography.bodySmall)
             Text(tr("Outgoing sampled packets, not HTTP requests, full byte totals or confirmed connections. DNS questions are not proof of a domain connection. Unknown/shared UIDs are not guessed.","বহির্গামী প্যাকেটের নমুনা, HTTP request, সম্পূর্ণ বাইট বা সফল কানেকশন নয়। DNS প্রশ্ন ডোমেইন কানেকশনের প্রমাণ নয়। অজানা বা shared UID অনুমান করা হয় না।"),style=MaterialTheme.typography.bodySmall)
             MotionTextButton(onClick={expanded=!expanded}){Text(if(expanded)tr("Hide endpoints","এন্ডপয়েন্ট লুকান")else tr("View endpoints","এন্ডপয়েন্ট দেখুন"))}
             if(expanded){

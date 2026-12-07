@@ -154,7 +154,7 @@ class SimpleSecurityJob:JobService(){
                                 }
                                 if(result!=null){
                                     val saved=withContext(Dispatchers.IO){SimpleSchedule.finish(c,result)}
-                                    ForegroundScanState.update(ForegroundScanState.state.value.copy(running=false,phase=if(saved)"complete" else "failed",result=if(saved)result else previous,scheduled=false))
+                                    ForegroundScanState.update(ForegroundScanState.state.value.copy(running=false,phase=if(!saved)"failed" else if(result.fullyCovered)"complete" else "partial",result=if(saved)result else previous,scheduled=false))
                                 }else ForegroundScanState.update(ForegroundScanState.state.value.copy(running=false,phase="failed",scheduled=false))
                             }
                         }finally{

@@ -14,7 +14,8 @@ private data class Cached(val stamps:List<Stamp>,val hashes:List<String>,val exp
 private val recent=object:LinkedHashMap<Identity,Cached>(512,.75f,true){
     override fun removeEldestEntry(eldest:MutableMap.MutableEntry<Identity,Cached>?):Boolean=size>1024
 }
-private const val BUDGET=536870912L
+private const val APK_LIMIT=536870912L
+private const val FULL_BUDGET=4L*1024*1024*1024
 private var nextStart=0
 private fun stamps(paths:List<String>)=paths.map{val f=File(it);Stamp(it,f.length(),f.lastModified())}
 internal fun offlineMatchBits(hashes:Iterable<String>,db:Map<String,Int>):Int=hashes.fold(0){acc,h->acc or (db[h]?:0)}
@@ -23,8 +24,8 @@ internal fun offlineSourceNames(bits:Int)=listOf("ESET Research","Amnesty Securi
 internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHashReview{
     val db=OfflineIocDatabase.snapshot(c)
     val hits=mutableListOf<OfflineHit>()
-    var left=BUDGET;var complete=0;var attempted=0
-    val deadline=SystemClock.elapsedRealtime()+(if(apps.size==1)90000L else 20000L)
+    var left=if(apps.size==1)APK_LIMIT else FULL_BUDGET;var complete=0;var attempted=0
+    val deadline=SystemClock.elapsedRealtime()+(if(apps.size==1)90000L else 120000L)
     val sorted=apps.sortedByDescending{it.lastUpdated}
     val start=if(sorted.isEmpty())0 else nextStart.mod(sorted.size)
     var advance=0
@@ -34,7 +35,7 @@ internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHas
         val key=Identity(a.packageName,a.uid,signer,a.lastUpdated)
         val paths=verifiedApkPaths(c,a)?:continue
         val before=stamps(paths)
-        if(before.any{it.size !in 1..BUDGET||it.modified<=0})continue
+        if(before.any{it.size !in 1..APK_LIMIT||it.modified<=0})continue
         val cached=recent[key]?.takeIf{it.expires>=SystemClock.elapsedRealtime()&&it.stamps==before}?.hashes
         val hashes=ArrayList<String>(paths.size)
         val finished:Boolean
@@ -43,7 +44,7 @@ internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHas
             val size=before.sumOf{it.size}
             if(remaining<=0||size>left)continue
             attempted++;left-=size;advance=index+1
-            finished=withTimeoutOrNull(remaining){
+            finished=withTimeoutOrNull(minOf(remaining,if(apps.size==1)90000L else 30000L)){
                 for(p in paths)hashApkFile(p)?.let{hashes.add(it)}
                 hashes.size==paths.size
             }==true

@@ -31,6 +31,7 @@ internal fun scanPhaseText(phase:String,bn:Boolean):String=when(phase){
     "pattern"->if(bn)"Malware pattern যাচাই চলছে" else "Checking malware patterns"
     "battery"->if(bn)"ব্যাটারি তথ্য যাচাই চলছে" else "Reviewing battery evidence"
     "complete"->if(bn)"স্ক্যান সম্পন্ন" else "Scan completed"
+    "partial"->if(bn)"রিপোর্ট সংরক্ষিত · কিছু APK যাচাই বাকি" else "Report saved · partial APK coverage"
     "canceled"->if(bn)"স্ক্যান বাতিল" else "Scan canceled"
     "failed"->if(bn)"স্ক্যান অসম্পূর্ণ; আবার চেষ্টা করুন" else "Scan interrupted; retry"
     else->if(bn)"স্ক্যান প্রস্তুত" else "Ready to scan"
@@ -83,7 +84,7 @@ class ForegroundSecurityScan:Service(){
                         }
                     }
                     val saved=withContext(Dispatchers.IO){SimpleSchedule.finish(applicationContext,result)}
-                    final=ForegroundScanState.state.value.copy(running=false,phase=if(saved)"complete" else "failed",result=if(saved)result else ForegroundScanState.state.value.result)
+                    final=ForegroundScanState.state.value.copy(running=false,phase=if(!saved)"failed" else if(result.fullyCovered)"complete" else "partial",result=if(saved)result else ForegroundScanState.state.value.result)
                 }catch(_:TimeoutCancellationException){final=ForegroundScanState.state.value.copy(running=false,phase="failed")}
                 catch(e:CancellationException){final=ForegroundScanState.state.value.copy(running=false,phase="canceled");throw e}
                 catch(_:Exception){final=ForegroundScanState.state.value.copy(running=false,phase="failed")}

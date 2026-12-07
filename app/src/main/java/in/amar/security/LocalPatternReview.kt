@@ -7,7 +7,8 @@ import kotlinx.coroutines.*
 
 internal data class PatternReview(val hits:List<AppEntry>,val checked:Int,val total:Int,val unavailable:Boolean)
 private const val PATTERN_BUDGET=512L*1024*1024
-private const val PATTERN_WINDOW=25000L
+private const val PATTERN_FULL_BUDGET=4L*1024*1024*1024
+private const val PATTERN_WINDOW=180000L
 private var patternStart=0
 private class PatternConnection:ServiceConnection{
     val ready=CompletableDeferred<Messenger?>()
@@ -70,7 +71,7 @@ private suspend fun scanLocalPatternsUnlocked(context:Context,apps:List<AppEntry
     if(!bound)return PatternReview(emptyList(),0,candidates.size,true)
     try{
         val endpoint=withTimeoutOrNull(6000){connection.ready.await()}?:return PatternReview(emptyList(),0,candidates.size,true)
-        val hits=mutableListOf<AppEntry>();var checked=0;var left=PATTERN_BUDGET
+        val hits=mutableListOf<AppEntry>();var checked=0;var left=if(apps.size==1)PATTERN_BUDGET else PATTERN_FULL_BUDGET
         val deadline=SystemClock.elapsedRealtime()+(if(apps.size==1)90000L else PATTERN_WINDOW)
         for((index,a) in candidates.withIndex()){
             kotlin.coroutines.coroutineContext.ensureActive()
@@ -81,11 +82,12 @@ private suspend fun scanLocalPatternsUnlocked(context:Context,apps:List<AppEntry
             var result=patternCache[key]?.takeIf{it.expires>=SystemClock.elapsedRealtime()}?.result
             if(result==null){
                 val size=paths.sumOf{File(it).length()}
-                if(size<=0||size>left||SystemClock.elapsedRealtime()>=deadline)continue
+                if(size<=0||size>left||size>PATTERN_BUDGET||SystemClock.elapsedRealtime()>=deadline)continue
                 left-=size;advance=index+1
                 var scanned=false;var partial=false;var match=false;var sessionFailed=false
+                val appDeadline=minOf(deadline,SystemClock.elapsedRealtime()+(if(apps.size==1)90000L else 45000L))
                 for(path in paths){
-                    val remaining=deadline-SystemClock.elapsedRealtime()
+                    val remaining=appDeadline-SystemClock.elapsedRealtime()
                     if(remaining<=0){partial=true;break}
                     when(requestPattern(endpoint,path,minOf(remaining,if(apps.size==1)30000L else 12000L))){
                         1->{match=true;break}

@@ -54,7 +54,13 @@ internal object DownloadScan{
     }
     @Synchronized fun requestCheck(c:Context){
         if(pending?.isActive==true)return
-        pending=scope.launch{delay(5000);checkWatched(c.applicationContext)}
+        pending=scope.launch{
+            delay(5000)
+            repeat(4){
+                if(!checkWatched(c.applicationContext))return@launch
+                delay(2000)
+            }
+        }
     }
     suspend fun chooseFolder(c:Context,uri:Uri)=withContext(Dispatchers.IO){
         mutex.withLock{
@@ -130,9 +136,10 @@ internal object DownloadScan{
     suspend fun checkWatched(c:Context)=withContext(Dispatchers.IO){
         mutex.withLock{
             val p=prefs(c)
-            val raw=p.getString("folder",null)?:return@withLock
+            val raw=p.getString("folder",null)?:return@withLock false
             val tree=Uri.parse(raw)
             mutable.value=mutable.value.copy(folder=true,busy=true)
+            var more=false
             try{
                 val parent=DocumentsContract.getTreeDocumentId(tree)
                 val children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parent)
@@ -151,17 +158,20 @@ internal object DownloadScan{
                         if(id.length>512)continue
                         val stamp="$size|$changed"
                         if(first||old.optString(id)==stamp){current.put(id,stamp);continue}
-                        if(count>=3||size !in 1..MAX||changed<=0){if(old.has(id))current.put(id,old.optString(id));continue}
+                        if(size !in 1..MAX||changed<=0){if(old.has(id))current.put(id,old.optString(id));continue}
+                        if(count>=3){more=true;if(old.has(id))current.put(id,old.optString(id));continue}
                         val uri=DocumentsContract.buildDocumentUriUsingTree(tree,id)
                         val result=try{hash(c,uri,name.take(120))}catch(e:CancellationException){throw e}catch(_:Exception){"File unreadable or changed; unknown"}
-                        if(!result.contains("unknown")||result.contains("indicator matched")||result.contains("pattern matched"))current.put(id,stamp)
+                        val unchanged=runCatching{c.contentResolver.query(uri,arrayOf(DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED),null,null,null)?.use{it.moveToFirst()&&it.getLong(0)==size&&it.getLong(1)==changed}==true}.getOrDefault(false)
+                        if(unchanged&&(!result.contains("unknown")||result.contains("indicator matched")||result.contains("pattern matched")))current.put(id,stamp)
                         count++
                         mutable.value=mutable.value.copy(last=name.take(120)+" · "+result,checked=mutable.value.checked+1)
                     }
                 }?:error("Folder unavailable")
-                p.edit().putString("known",current.toString()).commit()
-            }catch(e:CancellationException){throw e}catch(_:Exception){mutable.value=mutable.value.copy(last="Watched folder unavailable or exceeds limits")}
+                if(!p.edit().putString("known",current.toString()).commit())more=false
+            }catch(e:CancellationException){throw e}catch(_:Exception){more=false;mutable.value=mutable.value.copy(last="Watched folder unavailable or exceeds limits")}
             finally{mutable.value=mutable.value.copy(busy=false)}
+            more
         }
     }
 }

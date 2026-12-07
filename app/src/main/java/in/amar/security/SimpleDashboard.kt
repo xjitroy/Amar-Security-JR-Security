@@ -57,7 +57,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
     val scanTotal=scanSession.total
     var loading by remember{mutableStateOf(true)}
     var inventoryMessage by remember{mutableStateOf("")}
-    val scanMessage=if(scanSession.phase in setOf("failed","canceled"))scanPhaseText(scanSession.phase,bn)else inventoryMessage
+    val scanMessage=if(scanSession.phase in setOf("failed","canceled","partial"))scanPhaseText(scanSession.phase,bn)else inventoryMessage
     var setupError by remember{mutableStateOf(false)}
     var menu by remember{mutableStateOf(false)}
     var alertSettings by remember{mutableStateOf(false)}
@@ -214,6 +214,13 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                         item{
                             Text(scan?.score?.let{"$it/100"}?:tr("Not scored yet","স্কোর এখনও নেই"),style=MaterialTheme.typography.displaySmall)
                             Text(tr("Evidence-based score includes acknowledged evidence; marking does not certify safety.","প্রমাণ-ভিত্তিক স্কোরে স্বীকৃত তথ্যও থাকে; চিহ্নিত করলে নিরাপত্তা নিশ্চিত হয় না।"),style=MaterialTheme.typography.bodySmall)
+                            scan?.let{r->
+                                if(r.total>0){
+                                    Text(tr("Identity checks: ","পরিচয় যাচাই: ")+"${r.checked}/${r.total}",style=MaterialTheme.typography.bodySmall)
+                                    Text("SHA-256: ${r.hashComplete}/${r.total} · YARA-X: ${r.patternComplete}/${r.total}",style=MaterialTheme.typography.bodySmall)
+                                    if(!r.fullyCovered)Text(tr("Partial APK coverage · unchecked apps remain unknown","আংশিক APK যাচাই · অবশিষ্ট অ্যাপের অবস্থা অজানা"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
+                                }else Text(tr("Older report · detailed APK coverage unavailable","পুরোনো রিপোর্ট · বিস্তারিত APK যাচাই অনুপলব্ধ"),style=MaterialTheme.typography.bodySmall)
+                            }
                             MotionTextButton(onClick={page=Page.TRUSTED}){Text(tr("Trusted apps / non-threats","বিশ্বস্ত অ্যাপ / নন-থ্রেট"))}
                             MotionButton(enabled=!loading&&!apps.isNullOrEmpty()&&!scanning,onClick={startScan()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Full scan now","এখন ফুল স্ক্যান করুন"))}
                             if(scanning){LinearProgressIndicator(Modifier.fillMaxWidth());Text(scanPhaseText(scanSession.phase,bn)+" · $progress / $scanTotal");if(!scanSession.scheduled)MotionTextButton(onClick={ForegroundScanState.cancel(c)}){Text(tr("Cancel","বাতিল"))}}
