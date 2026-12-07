@@ -48,10 +48,9 @@ class MainActivity: ComponentActivity() {
         setContent {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
             SecurityTheme(theme) {
-                var opening by rememberSaveable { mutableStateOf(true) }
-                if (opening) Surface(modifier=Modifier.fillMaxSize()) {
-                    OpeningBrand { opening=false }
-                } else Screen(revision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
+                FastOpeningSurface {
+                    Screen(revision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
+                }
             }
         }
     }
@@ -91,8 +90,8 @@ class MainActivity: ComponentActivity() {
         val systemReviewStore=remember { SystemReviewStore(this@MainActivity) }
         var reviewOrigin by remember { mutableStateOf("Background Activity") }
         LaunchedEffect(page,refresh,sampleRequest) {
-            notificationAccess=NotificationEvidence.accessGranted(this@MainActivity)
-            notificationCounts=NotificationEvidence.snapshot()
+            val snapshot=withContext(Dispatchers.IO){NotificationEvidence.accessGranted(this@MainActivity) to NotificationEvidence.snapshot()}
+            notificationAccess=snapshot.first;notificationCounts=snapshot.second
         }
         LaunchedEffect(page,filter,query) { checked=emptySet() }
         LaunchedEffect(selected?.packageName, refresh) {
@@ -106,12 +105,17 @@ class MainActivity: ComponentActivity() {
             }
         }
         LaunchedEffect(refresh) {
+            // Render a usable Home frame before querying the full package inventory.
+            withFrameNanos { }
             val result=withContext(Dispatchers.IO) { runCatching { inventory(this@MainActivity) } }
             result.onSuccess { refreshed->
                 list=refreshed
                 selected?.let{old->selected=refreshed.firstOrNull{it.packageName==old.packageName && it.uid==old.uid && it.signatureSha256==old.signatureSha256}}
             }.onFailure { list=null;selected=null;message="Inventory unavailable" }
-            usage=withContext(Dispatchers.IO) { readUsageEvidence(this@MainActivity) }
+        }
+        val needsUsage=selected!=null||page in setOf("Apps","Background Activity","Power Saver","Monitor","Recovery Center")
+        LaunchedEffect(needsUsage,refresh){
+            if(needsUsage)usage=withContext(Dispatchers.IO){readUsageEvidence(this@MainActivity)}
         }
         val status=remember(refresh) { connection() }
         val setupState=remember(refresh) { ShizukuSetup.state(this@MainActivity) }
