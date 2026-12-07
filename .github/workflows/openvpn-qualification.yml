@@ -1,0 +1,27 @@
+name: OpenVPN native adapter qualification (free public runner)
+on:
+  push:
+    branches: [development/permanent-delete]
+    paths:
+      - 'native/openvpn/**'
+      - 'scripts/qualify-openvpn.sh'
+      - '.github/workflows/openvpn-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: openvpn-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install free distribution build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ca-certificates cmake g++ git ninja-build pkg-config libasio-dev libcap-dev libfmt-dev liblz4-dev libjsoncpp-dev libssl-dev libxxhash-dev
+      - name: Build actual pinned upstream core and run adapter smoke tests
+        run: bash scripts/qualify-openvpn.sh

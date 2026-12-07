@@ -298,3 +298,5 @@ Added VPNBook published endpoint metadata refresh alongside VPN Gate; strict pro
 Fixed exact lint WrongConstant (GuardedEndpointResolver FLAG_EMPTY); VPNBook conservative local age handling and assisted renewal; no unattended provider API. Guarded route stays paused when all profiles expire. Source validation pending. No APK.
 
 VPN Gate bounded OpenVPN profile structural preflight + fixture tests, no raw config retention and no connection claim. Official OpenVPN3 native transport and qualification still outstanding; documented integration boundary. CI pending; no APK.
+
+Added actual upstream OpenVPN3 C++ adapter source, Android JNI callback bridge and separate public/free host build qualification. No live controller activation, no Android ABI binary packaged, no paid resources or APK. Prior CI pending; test results not claimed.
