@@ -109,7 +109,8 @@ internal object PowerHistory {
         val f=file(c)
         val output=f.startWrite()
         try{output.write(bytes);f.finishWrite(output)}catch(e:Exception){f.failWrite(output);throw e}
-        "Battery sample saved"
+        val outcome=runCatching{AdvisoryAutomation.evaluate(c,now)}.getOrDefault("Rule evidence unavailable")
+        "Battery sample saved · advisory: $outcome"
     }
 }
 
