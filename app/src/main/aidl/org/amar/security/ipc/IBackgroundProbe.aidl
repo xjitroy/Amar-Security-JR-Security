@@ -19,5 +19,6 @@ interface IBackgroundProbe {
     String restoreRetained(String packageName, int uid, String signature, long updated, long version) = 16;
     String readSystemTrial(String packageName, int uid, String signature, long updated) = 17;
     String changeSystemTrial(String packageName, int uid, String signature, long updated, boolean restrict) = 18;
+    String removeSystemTrial(String packageName, int uid, String signature, long updated, long version) = 19;
     void destroy() = 16777114;
 }
