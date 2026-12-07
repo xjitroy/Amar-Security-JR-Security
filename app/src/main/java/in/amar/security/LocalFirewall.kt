@@ -92,7 +92,7 @@ class LocalFirewallService:VpnService() {
         }
     }.getOrDefault(false)
     @Volatile private var active=false
-    private var tunnel:ParcelFileDescriptor?=null
+    @Volatile private var tunnel:ParcelFileDescriptor?=null
     private var worker:Thread?=null
     private var registered=false
     private val packageChanges=object:BroadcastReceiver(){
@@ -150,7 +150,7 @@ class LocalFirewallService:VpnService() {
                 var nextSample=0L
                 var nextTransportCheck=0L
                 try {
-                    while(active) {
+                    while(active&&tunnel===fd) {
                         val nowElapsed=android.os.SystemClock.elapsedRealtime()
                         if(transport!="any"&&nowElapsed>=nextTransportCheck){
                             nextTransportCheck=nowElapsed+1000L
