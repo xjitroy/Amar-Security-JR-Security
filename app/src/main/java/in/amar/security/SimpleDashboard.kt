@@ -32,14 +32,15 @@ import rikka.shizuku.Shizuku
 
 private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDULE, VIRUSTOTAL }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun SimpleDashboard(refresh:Int,inventoryRefresh:Int,openRevision:Int){
+@Composable internal fun SimpleDashboard(refresh:Int,inventoryRefresh:Int,openRevision:Int,networkOpenRevision:Int=0){
     val c=LocalContext.current
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(en:String,b:String)=if(bn)b else en
     val scope=rememberCoroutineScope()
     val access=rememberAccessState(refresh)
     val dbStatus by OfflineIocDatabase.status.collectAsState()
-    var page by remember{mutableStateOf(Page.HOME)}
+    var page by remember{mutableStateOf(if(networkOpenRevision>0)Page.NETWORK else Page.HOME)}
+    LaunchedEffect(networkOpenRevision){if(networkOpenRevision>0)page=Page.NETWORK}
     var apps by remember{mutableStateOf<List<AppEntry>?>(null)}
     var status by remember{mutableStateOf(ShizukuState.UNKNOWN)}
     var scan by remember{mutableStateOf<SimpleScanResult?>(null)}
@@ -192,6 +193,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                             if(access?.usage==false)MotionTextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                             else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                             SimpleNetworkReview(apps,refresh,access?.usage==true)
+                            ActiveLocalVpnPanel()
                             NetworkCompanionPanel(refresh)
                         }
                     }

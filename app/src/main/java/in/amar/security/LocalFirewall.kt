@@ -143,9 +143,13 @@ class LocalFirewallService:VpnService() {
             val manager=getSystemService(NotificationManager::class.java) ?: error("Notification manager unavailable")
             manager.createNotificationChannel(NotificationChannel(CHANNEL,"Local firewall",NotificationManager.IMPORTANCE_LOW))
             val stop=PendingIntent.getService(this,0,Intent(this,LocalFirewallService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val bn=ExperiencePreferences.language(this)=="bn"
+            val open=PendingIntent.getActivity(this,4201,Intent(this,MainActivity::class.java).putExtra("open_network_review",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notification=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock)
-                .setContentTitle("Amar Security · Local firewall").setContentText("Selected app: $pkg")
-                .setOngoing(true).addAction(Notification.Action.Builder(null,"Stop",stop).build()).build()
+                .setContentTitle(if(bn)"Amar Security · লোকাল VPN" else "Amar Security · Local VPN")
+                .setContentText(if(bn)"নির্বাচিত নেটওয়ার্ক সেশন" else "Selected network session")
+                .setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setOngoing(true).setOnlyAlertOnce(true).addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Stop",stop).build()).build()
             if(Build.VERSION.SDK_INT>=34) startForeground(NOTIFICATION_ID,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(NOTIFICATION_ID,notification)
             val filter=IntentFilter().apply{

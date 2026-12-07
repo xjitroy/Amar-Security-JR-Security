@@ -66,7 +66,8 @@ private fun captureIntent()=controlIntent("start")
     }
     OutlinedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text(tr("Optional live connection monitor","ঐচ্ছিক লাইভ কানেকশন মনিটর"),style=MaterialTheme.typography.titleMedium)
+            Text(tr("Background live connection monitor","ব্যাকগ্রাউন্ড লাইভ কানেকশন মনিটর"),style=MaterialTheme.typography.titleMedium)
+            Text(tr("After explicit start, the separate VPN app can continue monitoring while Amar Security is not visible. Stop from its ongoing notification or the controls below. No automatic start on opening Amar Security.","অনুমতি দিয়ে চালু করলে Amar Security সামনে না থাকলেও আলাদা VPN অ্যাপ মনিটরিং চালাতে পারে। তার নোটিফিকেশন বা নিচের কন্ট্রোল থেকে বন্ধ করুন। Amar Security খুললেই VPN নিজে থেকে চালু হবে না।"),style=MaterialTheme.typography.bodySmall)
             Text(tr("PCAPdroid is a separate app. It can review app/server connections using a local VPN. Amar Security does not receive packet data or live threat findings from it yet.","PCAPdroid আলাদা অ্যাপ। লোকাল VPN দিয়ে অ্যাপ ও সার্ভার কানেকশন দেখায়। Amar Security এখনও তার প্যাকেট বা লাইভ হুমকির তথ্য পায় না।"),style=MaterialTheme.typography.bodySmall)
             if(!available){
                 MotionButton(onClick={runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://f-droid.org/packages/com.emanuelef.remote_capture/")))}.onFailure{message=tr("Browser unavailable","ব্রাউজার পাওয়া যায়নি")}},modifier=Modifier.fillMaxWidth()){Text(tr("Get official PCAPdroid","অফিসিয়াল PCAPdroid নিন"))}
