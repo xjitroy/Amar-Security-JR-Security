@@ -1,69 +1,14 @@
-name: Build approved Amar Security test APK
+# Superseded: the owner canceled this incomplete development APK.
+name: Retired development APK workflow
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/build-approved-0.1.0.yml'
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: approved-amar-security-0.1.0
-  cancel-in-progress: false
 jobs:
-  apk:
+  retired:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 1572268bf541b035644f94d4a06ac21d0155f1ec
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - uses: android-actions/setup-android@v4.0.3
-        with:
-          packages: platform-tools
-      - name: SDK and NDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
-      - name: Rust toolchain
+      - name: Refuse superseded build
         run: |
-          rustup update stable
-          rustup default stable
-          rustup target add aarch64-linux-android x86_64-linux-android
-          cargo install cargo-ndk --version 3.5.4 --locked
-      - name: Native unit tests and static analysis
-        run: |
-          cargo test --manifest-path rust/Cargo.toml --all-targets
-          cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
-      - name: Lint and assemble installable debug-signed APK
-        run: gradle --no-daemon :app:lintDebug :app:assembleDebug
-      - name: Verify package, signature and native libraries
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK=app/build/outputs/apk/debug/app-debug.apk
-          BT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
-          test -s "$APK"
-          "$BT/apksigner" verify --verbose --print-certs "$APK"
-          "$BT/aapt" dump badging "$APK" | tee /tmp/badging.txt
-          grep -q "package: name='in.amar.security'" /tmp/badging.txt
-          unzip -l "$APK" | grep 'lib/arm64-v8a/libamar_security.so'
-          unzip -l "$APK" | grep 'lib/x86_64/libamar_security.so'
-          mkdir -p dist
-          cp "$APK" dist/Amar-Security-JR-Security-0.1.0-dev.apk
-          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
-          cp /tmp/badging.txt dist/package-info.txt
-          printf '%s\n' 'Development test APK, debug-signed; not a production release. Direct background restriction, firewall, notification control, approved logo image and full 183-feature implementation are not complete. Device runtime has not been verified. Source: 1572268bf541b035644f94d4a06ac21d0155f1ec.' > dist/BUILD-NOTES.txt
-      - name: Upload one APK and verification files
-        uses: actions/upload-artifact@v4
-        with:
-          name: Amar-Security-JR-Security-0.1.0-dev
-          path: dist/
-          if-no-files-found: error
-          retention-days: 30
+          echo "This old development APK was canceled by the owner. Follow docs/EXECUTION-MAP.md and obtain fresh explicit APK approval."
+          exit 1
