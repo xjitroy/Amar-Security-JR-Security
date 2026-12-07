@@ -68,6 +68,8 @@ object NativeCore {
     fun udpPort(raw:ByteArray,length:Int):Int=if(loaded)runCatching{udpRequest(raw,length)}.getOrDefault(0)else 0
     fun udpResponse(remote:Int,sourcePort:Int,destPort:Int,raw:ByteArray,length:Int):ByteArray?=
         if(loaded)runCatching{udpReply(remote,sourcePort,destPort,raw,length)}.getOrNull()else null
+    private external fun systemTrialState(raw:String):String?
+    fun systemTrialEvidence(raw:String):String?=if(loaded)runCatching{systemTrialState(raw)}.getOrNull()else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
