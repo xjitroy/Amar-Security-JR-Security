@@ -167,3 +167,8 @@ pub extern "system" fn Java_in_amar_security_NativeCore_batteryEvidence(mut env:
     let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::battery_evidence::parse(&raw,uid,updated).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_uploadReview(env:JNIEnv,_obj:JObject,previous:jni::sys::jlong,recent:jni::sys::jlong)->jstring{
+    crate::network::upload_review(previous,recent).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
