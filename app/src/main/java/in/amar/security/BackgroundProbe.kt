@@ -113,6 +113,41 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
         }catch(_:Exception){return "UNCERTAIN"}
         finally{Binder.restoreCallingIdentity(token)}
     }
+    @Synchronized override fun readLifecycle(packageName:String,uid:Int,signature:String,updated:Long):String? {
+        if(!callerAllowed()||!validPackage(packageName))return null
+        val token=Binder.clearCallingIdentity()
+        return try{
+            lifecycleState(context,packageName,uid,signature,updated)?.let{"${it.enabledSetting}|${it.stopped}"}
+        }finally{Binder.restoreCallingIdentity(token)}
+    }
+    @Synchronized override fun changeEnabled(packageName:String,uid:Int,signature:String,updated:Long,expected:Int,desired:Int):String {
+        if(!callerAllowed()||!validPackage(packageName))return "REJECTED"
+        val command=NativeCore.lifecycleTransition(expected,desired) ?: return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            val before=lifecycleState(context,packageName,uid,signature,updated) ?: return "REJECTED"
+            if(before.enabledSetting!=expected)return "STALE"
+            runBounded(listOf("/system/bin/cmd","package",command,"--user","0",packageName),8192)
+            return when(lifecycleState(context,packageName,uid,signature,updated)?.enabledSetting){
+                desired->"VERIFIED"
+                expected->"UNCHANGED"
+                else->"UNCERTAIN"
+            }
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
+    @Synchronized override fun forceStop(packageName:String,uid:Int,signature:String,updated:Long):String {
+        if(!callerAllowed()||!validPackage(packageName))return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            val before=lifecycleState(context,packageName,uid,signature,updated) ?: return "REJECTED"
+            if(before.enabledSetting !in setOf(0,1))return "REJECTED"
+            if(before.stopped)return "ALREADY_STOPPED"
+            runBounded(listOf("/system/bin/am","force-stop","--user","0",packageName),8192)
+            return if(lifecycleState(context,packageName,uid,signature,updated)?.stopped==true)"STOPPED_FLAG_VERIFIED" else "UNCERTAIN"
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -124,7 +159,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(3)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(4)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
