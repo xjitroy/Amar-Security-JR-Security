@@ -195,6 +195,7 @@ class MainActivity: ComponentActivity() {
                             ApkExportPanel(a)
                             FirewallPanel(a)
                             AppNetworkPanel(a)
+                            NetworkPolicyPanel(a,setupState==ShizukuState.READY)
                             PermissionAuditPanel(a)
                             ActivityHistoryPanel(a)
                             SystemReviewPanel(a)
