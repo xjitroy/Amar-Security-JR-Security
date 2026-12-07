@@ -72,6 +72,7 @@ internal object LiveNetworkThreats{
             }
             mutable.value=mutable.value.copy(countries=countries,matched=mutable.value.matched+networkHits.size)
         }
+        if(networkHits.isNotEmpty())SimpleSchedule.requestUid(s.c,s.uid)
         for(hit in networkHits){
             if(rules?.generation!=s.generation)return
             val kind=hit.getString("kind")

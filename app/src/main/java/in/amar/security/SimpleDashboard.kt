@@ -49,7 +49,9 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
     var status by remember{mutableStateOf(ShizukuState.UNKNOWN)}
     val scanSession by ForegroundScanState.state.collectAsState()
     val trustRevision by TrustedFindings.revision.collectAsState()
-    val scan=remember(scanSession.result,trustRevision){scanSession.result?.let{r->r.copy(findings=r.findings.filterNot{TrustedFindings.suppresses(c,it)})}}
+    val report by FullScanReport.state.collectAsState()
+    val targeted by TargetedScanQueue.state.collectAsState()
+    val scan=remember(report,scanSession.result,trustRevision,apps){(report?.result(apps.orEmpty())?:scanSession.result)?.let{r->r.copy(findings=r.findings.filterNot{TrustedFindings.suppresses(c,it)})}}
     val scanning=scanSession.running
     val progress=scanSession.done
     val scanTotal=scanSession.total
@@ -72,7 +74,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
             scanPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         else ForegroundScanState.start(c)
     }
-    LaunchedEffect(Unit){withContext(Dispatchers.IO){SimpleSchedule.ensureDefault(c);SmartScanEvents.register(c)}}
+    LaunchedEffect(Unit){withContext(Dispatchers.IO){FullScanReport.load(c);SimpleSchedule.ensureDefault(c);SmartScanEvents.register(c);DownloadScan.register(c)}}
     LaunchedEffect(inventoryRefresh,openRevision){
         if(openRevision<=0)return@LaunchedEffect
         loading=true
@@ -80,24 +82,13 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
             withFrameNanos{}
             val fresh=withContext(Dispatchers.IO){
                 val work=kotlin.coroutines.coroutineContext
-                try{inventory(c){work.ensureActive()}}catch(e:CancellationException){throw e}catch(_:Exception){null}
+                try{FullScanReport.load(c);SimpleSchedule.ensureDefault(c);TargetedScanQueue.reconcile(c);SimpleSchedule.requestPending(c);DownloadScan.checkWatched(c);inventory(c){work.ensureActive()}}catch(e:CancellationException){throw e}catch(_:Exception){null}
             }
             apps=fresh
             // Reopening the app never cancels or restarts an active scan.
-            if(!fresh.isNullOrEmpty()&&scanSession.phase=="idle")startScan(fresh,false)
+            if(!fresh.isNullOrEmpty()&&SimpleSchedule.first(c))startScan(fresh,false)
             else if(fresh.isNullOrEmpty())inventoryMessage=tr("App inventory unavailable","অ্যাপের তালিকা পাওয়া যায়নি")
         }finally{loading=false}
-    }
-    var seenDatabase by remember{mutableStateOf("")}
-    LaunchedEffect(dbStatus.version){
-        val v=dbStatus.version
-        if(v.isNotEmpty()){
-            val changed=seenDatabase.isNotEmpty()&&seenDatabase!=v
-            seenDatabase=v
-            if(changed&&!apps.isNullOrEmpty()){
-                if(!scanning)startScan(apps.orEmpty(),false)
-            }
-        }
     }
     fun shizuku(){
         val ok=when(status){
@@ -148,7 +139,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                 when(page){
                     Page.HOME->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
                         item{
-                            MotionCard(onClick={page=Page.SCAN;if(!scanning&&scan==null&&!loading)startScan()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
+                            MotionCard(onClick={page=Page.SCAN},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
                                 Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
                                     Box(Modifier.size(138.dp),contentAlignment=Alignment.Center){
                                         if((loading||scanning)&&duration>0)CircularProgressIndicator(modifier=Modifier.fillMaxSize(),strokeWidth=10.dp,trackColor=MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -224,8 +215,16 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                             Text(scan?.score?.let{"$it/100"}?:tr("Not scored yet","স্কোর এখনও নেই"),style=MaterialTheme.typography.displaySmall)
                             Text(tr("Evidence-based score includes acknowledged evidence; marking does not certify safety.","প্রমাণ-ভিত্তিক স্কোরে স্বীকৃত তথ্যও থাকে; চিহ্নিত করলে নিরাপত্তা নিশ্চিত হয় না।"),style=MaterialTheme.typography.bodySmall)
                             MotionTextButton(onClick={page=Page.TRUSTED}){Text(tr("Trusted apps / non-threats","বিশ্বস্ত অ্যাপ / নন-থ্রেট"))}
-                            MotionButton(enabled=!loading&&!apps.isNullOrEmpty()&&!scanning,onClick={startScan()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Scan now","এখন স্ক্যান করুন"))}
-                            if(scanning){LinearProgressIndicator(Modifier.fillMaxWidth());Text(scanPhaseText(scanSession.phase,bn)+" · $progress / $scanTotal");MotionTextButton(onClick={ForegroundScanState.cancel(c)}){Text(tr("Cancel","বাতিল"))}}
+                            MotionButton(enabled=!loading&&!apps.isNullOrEmpty()&&!scanning,onClick={startScan()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Full scan now","এখন ফুল স্ক্যান করুন"))}
+                            if(scanning){LinearProgressIndicator(Modifier.fillMaxWidth());Text(scanPhaseText(scanSession.phase,bn)+" · $progress / $scanTotal");if(!scanSession.scheduled)MotionTextButton(onClick={ForegroundScanState.cancel(c)}){Text(tr("Cancel","বাতিল"))}}
+                        }
+                        item{
+                            report?.let{Text(tr("Last full scan: ","শেষ ফুল স্ক্যান: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.time)),style=MaterialTheme.typography.bodySmall)}
+                            val days=SimpleSchedule.mode(c)
+                            Text(if(days=="off")tr("Automatic full scan: off","অটোমেটিক ফুল স্ক্যান বন্ধ")else tr("Automatic full scan: every $days days","অটোমেটিক ফুল স্ক্যান: $days দিন অন্তর"),style=MaterialTheme.typography.bodySmall)
+                            MotionTextButton(onClick={page=Page.SCHEDULE}){Text(tr("Scan schedule","স্ক্যান সময়সূচি"))}
+                            Text(tr("Targeted app scans pending: ","নির্দিষ্ট অ্যাপ স্ক্যান বাকি: ")+targeted.pending,style=MaterialTheme.typography.bodySmall)
+                            if(targeted.lastPackage.isNotBlank())Text(tr("Last targeted: ","শেষ নির্দিষ্ট স্ক্যান: ")+targeted.lastPackage+" · "+targeted.coverage,style=MaterialTheme.typography.bodySmall)
                         }
                         if(scanMessage.isNotBlank())item{Text(scanMessage)}
                         scan?.let{r->
@@ -272,6 +271,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                             }
                         }
                         item{
+                            DownloadScanPanel()
                             SimpleTile("VirusTotal",tr("Review all installed APK reports","সব ইনস্টল করা APK-এর রিপোর্ট যাচাই")){page=Page.VIRUSTOTAL}
                             if(access?.usage==false)MotionTextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                             else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)

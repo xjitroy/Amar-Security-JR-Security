@@ -29,7 +29,7 @@ class NotificationEvidenceService : NotificationListenerService() {
         val pkg = sbn.packageName
         if (pkg != packageName) {
             NotificationEvidence.posted(pkg,sbn.notification.channelId)
-            if(NotificationEvidence.anomalyPulse(pkg))SmartScanEvents.notificationAnomaly(applicationContext)
+            if(NotificationEvidence.anomalyPulse(pkg))SmartScanEvents.notificationAnomaly(applicationContext,pkg)
         }
         else SelfNotificationTest.observe(sbn.id,sbn.tag)
     }

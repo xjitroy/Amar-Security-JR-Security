@@ -8,12 +8,16 @@ import android.provider.Settings
 
 data class AppEntry(val packageName: String, val label: String, val uid: Int, val system: Boolean, val enabled: Boolean, val targetSdk: Int, val version: String, val declared: List<String>, val granted: Set<String>, val installer: String?, val findings: String?, val signatureSha256: String?, val uniqueUid: Boolean, val protectionStatus: String?, val firstInstalled: Long, val lastUpdated: Long, val launcherDeclared:Boolean?=null)
 @Suppress("DEPRECATION")
-fun inventory(context: Context, checkCanceled:()->Unit = {}): List<AppEntry> {
+fun inventory(context: Context, checkCanceled:()->Unit = {}): List<AppEntry> = inventoryInternal(context,null,checkCanceled)
+internal fun inventorySelected(context:Context,packages:Set<String>,checkCanceled:()->Unit={}):List<AppEntry> = inventoryInternal(context,packages,checkCanceled)
+@Suppress("DEPRECATION")
+private fun inventoryInternal(context:Context,selected:Set<String>?,checkCanceled:()->Unit):List<AppEntry>{
     checkCanceled()
     val pm=context.packageManager
     val roles=readProtectedRoles(context)
     val launcherPackages=runCatching{pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_DISABLED_COMPONENTS).map{it.activityInfo.packageName}.toSet()}.getOrNull()
-    val packages=pm.getInstalledPackages(PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES)
+    val flags=PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
+    val packages=if(selected==null)pm.getInstalledPackages(flags) else selected.take(16).mapNotNull{pkg->runCatching{pm.getPackageInfo(pkg,flags)}.getOrNull()}
     val uidPackages=mutableMapOf<Int,Set<String>?>()
     checkCanceled()
     return packages.mapNotNull { p ->

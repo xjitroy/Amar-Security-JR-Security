@@ -24,7 +24,7 @@ internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHas
     val db=OfflineIocDatabase.snapshot(c)
     val hits=mutableListOf<OfflineHit>()
     var left=BUDGET;var complete=0;var attempted=0
-    val deadline=SystemClock.elapsedRealtime()+20000L
+    val deadline=SystemClock.elapsedRealtime()+(if(apps.size==1)90000L else 20000L)
     val sorted=apps.sortedByDescending{it.lastUpdated}
     val start=if(sorted.isEmpty())0 else nextStart.mod(sorted.size)
     var advance=0

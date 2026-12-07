@@ -152,6 +152,7 @@ internal object PublicNetworkIntelligence {
     }
     private fun alert(s:Sample,prefix:String,target:String,title:String,source:String){
         if(!current(s.session))return
+        if(prefix.startsWith("network:indicator:"))SimpleSchedule.requestUid(s.context,s.uid)
         val owner=runCatching{
             val pm=s.context.packageManager
             val pkg=pm.getPackagesForUid(s.uid)?.singleOrNull()?:return@runCatching null

@@ -56,12 +56,12 @@ internal suspend fun dataReview(c:Context,apps:List<AppEntry>,now:Long):Map<Int,
 }
 
 private val scanMutex=kotlinx.coroutines.sync.Mutex()
-internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPhase:suspend (String)->Unit={},onProgress:suspend (Int)->Unit):SimpleScanResult{
+internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,targeted:Boolean=false,onPhase:suspend (String)->Unit={},onProgress:suspend (Int)->Unit):SimpleScanResult{
     scanMutex.lock()
-    try{return scanSimpleUnlocked(c,apps,ready,onPhase,onProgress)}finally{scanMutex.unlock()}
+    try{return scanSimpleUnlocked(c,apps,ready,targeted,onPhase,onProgress)}finally{scanMutex.unlock()}
 }
 @Suppress("DEPRECATION")
-private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boolean,onPhase:suspend (String)->Unit={},onProgress:suspend (Int)->Unit):SimpleScanResult=withContext(Dispatchers.IO){
+private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boolean,targeted:Boolean=false,onPhase:suspend (String)->Unit={},onProgress:suspend (Int)->Unit):SimpleScanResult=withContext(Dispatchers.IO){
     val now=System.currentTimeMillis()
     val findings=mutableListOf<SimpleFinding>()
     val limits=mutableListOf<String>()
@@ -74,6 +74,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
         findings.add(f)
         SecurityAlerts.report(c,f)
     }
+    if(!targeted){
     val lock=runCatching{c.getSystemService(KeyguardManager::class.java)?.isDeviceSecure}.getOrNull()
     checks.add(lock)
     if(lock==false)add("lock","Screen lock missing","No secure PIN, password or pattern reported.")
@@ -82,6 +83,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     checks.add(age?.let{it<=180})
     if(age!=null&&age>180)add("patch","Old security patch","Reported Android patch is $age days old.")
     if(lock==null||age==null)limits.add("Some device security evidence unavailable.")
+    }
     fun components(key:String)=runCatching{
         Settings.Secure.getString(c.contentResolver,key).orEmpty().split(':').filter{it.isNotBlank()}
             .mapNotNull{android.content.ComponentName.unflattenFromString(it)?.packageName}.toSet()
@@ -94,10 +96,10 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     val elapsed=notification.beganAt?.let{now-it}?:0
     if(!notification.active||elapsed<3600000L)limits.add("Notification rate requires permission and at least one hour of observations.")
     val usage=readUsageEvidence(c)
-    val serviceTimes=if(usage.accessGranted)readServiceActivity(c,apps,now)else null
+    val serviceTimes=if(!targeted&&usage.accessGranted)readServiceActivity(c,apps,now)else null
     if(serviceTimes==null)limits.add("Service activity unavailable; grant Usage Access.")
     else limits.add("Activity: completed observed foreground-service sessions in the requested 24 hours; open/missing sessions are not counted. Not total background uptime.")
-    val data=if(usage.accessGranted)dataReview(c,apps,now)else null
+    val data=if(!targeted&&usage.accessGranted)dataReview(c,apps,now)else null
     if(data==null)limits.add("Background data history unavailable or incomplete; grant Usage Access.")
     else limits.add("Data: reported OS default-state UID totals, past 24 hours; not live connections.")
     val pm=c.packageManager
@@ -153,7 +155,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
         add(a.packageName+":yara-ioc",a.label,"Local YARA-X pattern matched Amnesty Security Lab NoviSpy research. Investigate; pattern match alone is not proof of infection.",a,SystemThreatPolicy.malwareCategory(a),900.0)
     }
     limits.add("YARA-X: ${pattern.checked}/${pattern.total} visible apps reviewed with two curated NoviSpy DEX rules. Unreadable, skipped or unsupported APKs remain unknown."+if(pattern.unavailable)" Isolated engine unavailable." else "")
-    if(ready){
+    if(ready&&!targeted){
         onPhase("battery")
         // One service binding. Bound expensive charged-period dumps; never pretend unmeasured apps are clean.
         val candidates=apps.filter{it.uniqueUid&&it.signatureSha256!=null&&it.uid in 10000..99999&&!SystemThreatPolicy.core(c,it)}
@@ -182,7 +184,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     limits.add("Native core system apps are not flagged for expected permission/activity heuristics. Actual APK hash and curated pattern evidence remains reviewable. System status is not a clean verdict.")
     limits.add("No complete live endpoint or comprehensive malware detection yet. Server country alone is not a threat verdict.")
     limits.add("VirusTotal in-app existing-report batch review requires authorized API access and consent; no APK upload or bundled key.")
-    SimpleScanResult(localReviewScore(checks,reviewedRisk),reviewed,findings.sortedWith(compareBy<SimpleFinding>{when(it.category){SystemThreatPolicy.SYSTEM_MATCH->0;"Security"->0;SystemThreatPolicy.ADMIN_REVIEW->1;"Suspicious activity"->1;"Background activity"->2;"Battery drain"->3;"Background data"->4;else->5}}.thenByDescending{it.weight}).take(250),limits)
+    SimpleScanResult(if(targeted)null else localReviewScore(checks,reviewedRisk),reviewed,findings.sortedWith(compareBy<SimpleFinding>{when(it.category){SystemThreatPolicy.SYSTEM_MATCH->0;"Security"->0;SystemThreatPolicy.ADMIN_REVIEW->1;"Suspicious activity"->1;"Background activity"->2;"Battery drain"->3;"Background data"->4;else->5}}.thenByDescending{it.weight}).take(250),limits)
 }
 
 /** The user's explicit report tap sends only the calculated base-APK hash, not a file. */

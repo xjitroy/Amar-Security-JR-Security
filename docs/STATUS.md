@@ -280,3 +280,5 @@ Native system role classification: expected native core permissions/activity exc
 Threat-specific data actions: selected-app metered restriction via authorized Shizuku with recovery/readback and conservative nonessential system data-only eligibility; native app-info fallback. Full per-system-app Wi-Fi/mobile isolation and device verification remain incomplete. No APK.
 
 Threat isolation candidate: selected-app full-route local discard VPN with conservative system data eligibility, explicit consent, periodic revalidation and stop. Cannot coexist with normal/monitoring VPN; not guaranteed full isolation of system-mediated traffic. Validation pending. No APK.
+
+Full scan cadence replaced with default 14 days (custom 1–365); persistent full report and no reopen/database-triggered full scan; targeted package queue, metadata reconciliation, known-network-match and notification-anomaly targeting, opt-in SAF file/folder hash check. Scoped access and bounded coverage; latest CI/device pending. No APK.

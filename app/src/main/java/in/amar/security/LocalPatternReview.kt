@@ -50,7 +50,7 @@ internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):Patt
     try{
         val endpoint=withTimeoutOrNull(6000){connection.ready.await()}?:return PatternReview(emptyList(),0,candidates.size,true)
         val hits=mutableListOf<AppEntry>();var checked=0;var left=PATTERN_BUDGET
-        val deadline=SystemClock.elapsedRealtime()+PATTERN_WINDOW
+        val deadline=SystemClock.elapsedRealtime()+(if(apps.size==1)90000L else PATTERN_WINDOW)
         for((index,a) in candidates.withIndex()){
             kotlin.coroutines.coroutineContext.ensureActive()
             val signer=a.signatureSha256?:continue
@@ -66,7 +66,7 @@ internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):Patt
                 for(path in paths){
                     val remaining=deadline-SystemClock.elapsedRealtime()
                     if(remaining<=0){partial=true;break}
-                    when(requestPattern(endpoint,path,minOf(remaining,12000L))){
+                    when(requestPattern(endpoint,path,minOf(remaining,if(apps.size==1)30000L else 12000L))){
                         1->{match=true;break}
                         0->scanned=true
                         2->Unit // Valid resource-only split: not a code scan or failure.

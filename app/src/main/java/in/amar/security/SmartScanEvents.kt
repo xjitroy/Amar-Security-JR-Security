@@ -17,7 +17,7 @@ internal object SmartScanEvents{
                 val pkg=intent.data?.schemeSpecificPart?:return
                 if(pkg==c.packageName)return
                 val pending=goAsync()
-                scope.launch{try{SimpleSchedule.requestEvent(c,install=true)}finally{pending.finish()}}
+                scope.launch{try{SimpleSchedule.requestPackage(c,pkg,install=true)}finally{pending.finish()}}
             }
         }
         registered=runCatching{
@@ -26,5 +26,5 @@ internal object SmartScanEvents{
             true
         }.getOrDefault(false)
     }
-    fun notificationAnomaly(context:Context){scope.launch{SimpleSchedule.requestEvent(context.applicationContext)}}
+    fun notificationAnomaly(context:Context,pkg:String){scope.launch{SimpleSchedule.requestPackage(context.applicationContext,pkg)}}
 }

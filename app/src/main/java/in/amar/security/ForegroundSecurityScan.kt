@@ -10,15 +10,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal data class ScanSession(val running:Boolean=false,val done:Int=0,val total:Int=0,
-    val phase:String="idle",val result:SimpleScanResult?=null)
+    val phase:String="idle",val result:SimpleScanResult?=null,val scheduled:Boolean=false)
 internal object ForegroundScanState{
     private val mutable=MutableStateFlow(ScanSession())
     val state=mutable.asStateFlow()
     @Synchronized fun start(c:Context):Boolean{
         if(mutable.value.running)return true
-        mutable.value=ScanSession(running=true,phase="preparing")
+        if(!FullScanGate.acquire("manual"))return false
+        mutable.value=ScanSession(running=true,phase="preparing",result=mutable.value.result)
         return runCatching{c.startForegroundService(Intent(c,ForegroundSecurityScan::class.java).setAction("scan.start"));true}
-            .getOrElse{mutable.value=ScanSession(phase="failed");false}
+            .getOrElse{FullScanGate.release("manual");mutable.value=mutable.value.copy(running=false,phase="failed");false}
     }
     internal fun update(s:ScanSession){mutable.value=s}
     fun cancel(c:Context){runCatching{c.startService(Intent(c,ForegroundSecurityScan::class.java).setAction("scan.cancel"))}}
@@ -65,6 +66,7 @@ class ForegroundSecurityScan:Service(){
         try{
             manager.createNotificationChannel(NotificationChannel(CHANNEL,"Smart Security scan progress",NotificationManager.IMPORTANCE_LOW))
             startForeground(ID,notification(ForegroundScanState.state.value))
+            check(SimpleSchedule.markAttempt(this))
             wake=getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"AmarSecurity:smartScan")?.apply{setReferenceCounted(false);acquire(10*60*1000L)}
             job=scope.launch(start=CoroutineStart.LAZY){
                 var final=ScanSession(phase="failed")
@@ -72,7 +74,7 @@ class ForegroundSecurityScan:Service(){
                     val result=withTimeout(10*60*1000L){
                         val apps=withContext(Dispatchers.IO){val work=kotlin.coroutines.coroutineContext;inventory(applicationContext){work.ensureActive()}}
                         check(apps.isNotEmpty())
-                        publish(ScanSession(true,0,apps.size,"apps"))
+                        publish(ForegroundScanState.state.value.copy(running=true,done=0,total=apps.size,phase="apps"))
                         val ready=withContext(Dispatchers.IO){ShizukuSetup.state(applicationContext)==ShizukuState.READY}
                         scanSimple(applicationContext,apps,ready,onPhase={phase->
                             withContext(Dispatchers.Main.immediate){publish(ForegroundScanState.state.value.copy(phase=phase))}
@@ -87,13 +89,15 @@ class ForegroundSecurityScan:Service(){
                 catch(_:Exception){final=ForegroundScanState.state.value.copy(running=false,phase="failed")}
                 finally{
                     ForegroundScanState.update(final)
+                    FullScanGate.release("manual")
                     runCatching{wake?.let{if(it.isHeld)it.release()}};wake=null;job=null
                     stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
                 }
             }
             job?.start()
         }catch(_:Exception){
-            ForegroundScanState.update(ScanSession(phase="failed"))
+            FullScanGate.release("manual")
+            ForegroundScanState.update(ForegroundScanState.state.value.copy(running=false,phase="failed"))
             runCatching{wake?.let{if(it.isHeld)it.release()}};wake=null
             stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
         }
