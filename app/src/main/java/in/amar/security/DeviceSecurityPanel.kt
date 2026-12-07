@@ -57,6 +57,12 @@ private fun scanDeviceSecurity(context:Context):List<DeviceEvidence>{
         val proxy=manager.defaultProxy
         if(proxy==null)"Not reported" else if(proxy.pacFileUrl!=android.net.Uri.EMPTY)"PAC configured" else "Proxy configured"
     }.getOrNull())
+    add("Private DNS on active network",runCatching{
+        val network=manager?.activeNetwork ?: return@runCatching null
+        val link=manager.getLinkProperties(network) ?: return@runCatching null
+        if(!link.isPrivateDnsActive)"Not reported active" else
+            link.privateDnsServerName?.let{"Named private DNS: $it"} ?: "Opportunistic private DNS active"
+    }.getOrNull())
     val certs=runCatching{
         val ks=KeyStore.getInstance("AndroidCAStore");ks.load(null,null)
         val aliases=ks.aliases()
@@ -112,7 +118,7 @@ private fun scanDeviceSecurity(context:Context):List<DeviceEvidence>{
             Text(r.value,style=MaterialTheme.typography.bodySmall)
         }
         Text("Native settings",style=MaterialTheme.typography.titleMedium)
-        for((label,action) in listOf("VPN settings" to Settings.ACTION_VPN_SETTINGS,"Security settings" to Settings.ACTION_SECURITY_SETTINGS,"Privacy settings" to Settings.ACTION_PRIVACY_SETTINGS)){
+        for((label,action) in listOf("VPN settings" to Settings.ACTION_VPN_SETTINGS,"Network / Private DNS settings" to Settings.ACTION_WIRELESS_SETTINGS,"Security settings" to Settings.ACTION_SECURITY_SETTINGS,"Privacy settings" to Settings.ACTION_PRIVACY_SETTINGS)){
             TextButton(onClick={runCatching{context.startActivity(Intent(action))}.onFailure{message="Settings unavailable"}}){Text(label)}
         }
         if(message.isNotBlank())Text(message)
