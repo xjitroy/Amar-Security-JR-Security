@@ -21,3 +21,5 @@ pub mod power_history;
 pub mod notification;
 
 pub mod automation;
+
+pub mod lifecycle;
