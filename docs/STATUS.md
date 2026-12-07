@@ -302,3 +302,5 @@ VPN Gate bounded OpenVPN profile structural preflight + fixture tests, no raw co
 Added actual upstream OpenVPN3 C++ adapter source, Android JNI callback bridge and separate public/free host build qualification. No live controller activation, no Android ABI binary packaged, no paid resources or APK. Prior CI pending; test results not claimed.
 
 VPN Gate fresh selected-country profile intake and top-10 bounded ownership added; explicit TLS role check, no paid service. Still requires qualified native engine, Android packet gate, controller and real connection tests. No APK.
+
+Added bounded same-country multi-protocol fallback admission/ordering policy and regression test fixtures. No live connection, automatic service switching, native Android ABI verification or APK claim. Pending exact CI.
