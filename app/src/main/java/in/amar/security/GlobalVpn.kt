@@ -51,7 +51,7 @@ internal object CountryVpnProfiles {
         } finally {data.fill(0)}
     }
 }
-internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0,val rxBytes:Long?=null,val txBytes:Long?=null,val guarded:Boolean=false) {
+internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0,val rxBytes:Long?=null,val txBytes:Long?=null,val guarded:Boolean=false,val filtering:Boolean=false) {
     val active:Boolean get()=country!=null
 }
 class GlobalVpnControllerService:Service() {
@@ -65,7 +65,7 @@ class GlobalVpnControllerService:Service() {
         internal fun guardedStatus(s:GlobalVpnStatus){mutable.value=s}
         internal fun notificationReady(c:Context):Boolean {
             val nm=c.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL,"Global VPN",NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL,"Amar Secure VPN · Normal",NotificationManager.IMPORTANCE_LOW))
             return nm.areNotificationsEnabled()&&(nm.getNotificationChannel(CHANNEL)?.importance?:NotificationManager.IMPORTANCE_NONE)!=NotificationManager.IMPORTANCE_NONE &&
                 (Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
         }
@@ -80,19 +80,21 @@ class GlobalVpnControllerService:Service() {
         internal fun stop(c:Context){if(status.value.guarded){GuardedVpnService.stop(c);return};c.startService(Intent(c,GlobalVpnControllerService::class.java).setAction(STOP))}
     }
     private val stopping=AtomicBoolean(false)
+    private var filtering=false
     private var worker:Thread?=null
     private val nm get()=getSystemService(NotificationManager::class.java)
     override fun onBind(intent:Intent?)=null
     private fun notification(s:GlobalVpnStatus):Notification {
         val bn=ExperiencePreferences.language(this)=="bn"
-        val title=(if(bn)"গ্লোবাল VPN" else "Global VPN")+" · "+(s.country?.label?:"")
+        val title="Amar Secure VPN"
         val stop=PendingIntent.getService(this,7421,Intent(this,GlobalVpnControllerService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val open=PendingIntent.getActivity(this,7422,Intent(this,MainActivity::class.java).putExtra("open_network_review",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock).setContentTitle(title)
-            .setContentText(globalVpnPhase(s.phase,bn)).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+            .setContentText((s.country?.label.orEmpty())+" · "+globalVpnPhase(s.phase,bn))
+            .setStyle(Notification.BigTextStyle().bigText((s.country?.label.orEmpty())+" · "+globalVpnPhase(s.phase,bn)+"\n"+VpnBrowsingProtection.status(filtering,bn))).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Disconnect",stop).build()).build()
     }
-    private fun publish(s:GlobalVpnStatus){val previous=mutable.value;mutable.value=s;if(previous.phase!=s.phase||previous.country!=s.country)runCatching{nm.notify(NOTIFICATION,notification(s))}}
+    private fun publish(s:GlobalVpnStatus){val previous=mutable.value;mutable.value=s.copy(filtering=filtering);if(previous.phase!=s.phase||previous.country!=s.country)runCatching{nm.notify(NOTIFICATION,notification(s))}}
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action==STOP){stopping.set(true);worker?.interrupt();if(worker==null)stopSelf();return START_NOT_STICKY}
         if(intent?.action!=START){if(worker==null)stopSelf();return START_NOT_STICKY}
@@ -103,7 +105,8 @@ class GlobalVpnControllerService:Service() {
             stopSelf();return START_NOT_STICKY
         }
         stopping.set(false)
-        val first=GlobalVpnStatus(country,"connecting")
+        filtering=VpnBrowsingProtection.enabled(this)
+        val first=GlobalVpnStatus(country,"connecting",filtering=filtering)
         mutable.value=first
         try {
             startForeground(NOTIFICATION,notification(first))
@@ -147,7 +150,7 @@ class GlobalVpnControllerService:Service() {
                 val attemptStart=SystemClock.elapsedRealtime()
                 val began=System.currentTimeMillis()
                 try {
-                    engine.setState(tunnel,Tunnel.State.UP,config)
+                    engine.setState(tunnel,Tunnel.State.UP,VpnBrowsingProtection.configure(config,filtering))
                     val deadline=SystemClock.elapsedRealtime()+25_000
                     var nextCountryCheck=0L
                     while(!stopping.get()){

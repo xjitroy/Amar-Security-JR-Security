@@ -34,6 +34,7 @@ class GuardedVpnService:VpnService(){
         return Shape(i.addresses.map{it.address.hostAddress+"/"+it.mask}.toSet(),i.dnsServers.toSet(),i.mtu.orElse(1420).coerceIn(1280,1420))
     }
     private val stop=AtomicBoolean(false)
+    private var filtering=false
     private var worker:Thread?=null
     private val cm get()=requireNotNull(getSystemService(ConnectivityManager::class.java))
     private fun notification(s:GlobalVpnStatus):Notification{
@@ -41,12 +42,13 @@ class GuardedVpnService:VpnService(){
         val pending=PendingIntent.getService(this,7421,Intent(this,GuardedVpnService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val open=PendingIntent.getActivity(this,7422,Intent(this,MainActivity::class.java).putExtra("open_network_review",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock)
-            .setContentTitle("Normal VPN · "+s.country?.label.orEmpty()).setContentText(globalVpnPhase(s.phase,bn)).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
+            .setContentTitle("Amar Secure VPN").setContentText(s.country?.label.orEmpty()+" · "+globalVpnPhase(s.phase,bn))
+            .setStyle(Notification.BigTextStyle().bigText(s.country?.label.orEmpty()+" · "+globalVpnPhase(s.phase,bn)+"\n"+VpnBrowsingProtection.status(filtering,bn))).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Disconnect",pending).build()).build()
     }
     private fun publish(country:VpnCountry,phase:String,attempt:Int,rx:Long?=null,tx:Long?=null){
         val before=GlobalVpnControllerService.status.value
-        val s=GlobalVpnStatus(country,phase,attempt,rx,tx,guarded=true)
+        val s=GlobalVpnStatus(country,phase,attempt,rx,tx,guarded=true,filtering=filtering)
         GlobalVpnControllerService.guardedStatus(s)
         if(before.phase!=phase||before.country!=country)runCatching{getSystemService(NotificationManager::class.java)?.notify(ID,notification(s))}
     }
@@ -62,6 +64,7 @@ class GuardedVpnService:VpnService(){
             check(!GlobalVpnControllerService.status.value.active&&!LocalMonitorService.status.value.active)
             val configs=CountryVpnProfiles.profiles.value[country].orEmpty()
             check(configs.isNotEmpty())
+            filtering=VpnBrowsingProtection.enabled(this)
             stop.set(false);publish(country,"connecting",0)
             worker=Thread({runSession(country,configs)},"guarded-wireguard").apply{start()}
         }catch(_:Exception){
@@ -107,10 +110,11 @@ class GuardedVpnService:VpnService(){
             val retry=CountryVpnRetry(pool)
             val net=physical()?:error("No validated physical network")
             check(allowed()&&!readVpnPolicy(this).startupBlocked)
-            val builder=Builder().setSession("Amar Normal VPN (guarded)").setMtu(initial.mtu).setBlocking(false)
+            val builder=Builder().setSession("Amar Secure VPN · Normal").setMtu(initial.mtu).setBlocking(false)
                 .addRoute("0.0.0.0",0).addRoute("::",0).setUnderlyingNetworks(arrayOf(net))
             addresses.forEach{builder.addAddress(it.address,it.mask)}
-            initial.dns.forEach{builder.addDnsServer(it)}
+            val dns=if(filtering)VpnBrowsingProtection.resolvers(locals.any{it is java.net.Inet6Address}) else initial.dns.toList()
+            dns.forEach{builder.addDnsServer(it)}
             val established=builder.establish()?:error("Cannot establish VPN")
             fd=established
             val io=AndroidTunIo(established.fileDescriptor)

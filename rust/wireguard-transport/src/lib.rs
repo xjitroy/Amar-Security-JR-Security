@@ -1,7 +1,7 @@
 //! Single-owner WireGuard packet transport foundation.
 //! No Android TUN, sockets, DNS, or provider credentials are opened by this crate.
 //! A caller must maintain a single TUN, protected UDP socket and distinct probe path.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 use boringtun::noise::{Tunn, TunnResult};
 use boringtun::x25519::{PublicKey, StaticSecret};
@@ -223,6 +223,7 @@ mod tests {
 }
 
 #[cfg(target_os="android")]
+#[allow(unsafe_code)] // JNI symbol exports only; no raw pointer dereferences.
 mod android {
     use super::*;
     use std::cell::RefCell;

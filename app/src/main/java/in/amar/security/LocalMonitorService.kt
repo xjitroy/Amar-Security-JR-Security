@@ -27,7 +27,7 @@ class LocalMonitorService:VpnService(){
         internal val status=mutable.asStateFlow()
         internal fun ready(c:Context):Boolean{
             val n=c.getSystemService(NotificationManager::class.java)?:return false
-            n.createNotificationChannel(NotificationChannel(CHANNEL,"Local Network Monitoring",NotificationManager.IMPORTANCE_LOW))
+            n.createNotificationChannel(NotificationChannel(CHANNEL,"Amar Secure VPN · Local",NotificationManager.IMPORTANCE_LOW))
             return n.areNotificationsEnabled()&&(n.getNotificationChannel(CHANNEL)?.importance?:NotificationManager.IMPORTANCE_NONE)!=NotificationManager.IMPORTANCE_NONE&&
                 (Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
         }
@@ -39,6 +39,7 @@ class LocalMonitorService:VpnService(){
         internal fun stop(c:Context){c.startService(Intent(c,LocalMonitorService::class.java).setAction(STOP))}
     }
     private val running=AtomicBoolean(false)
+    private var filtering=false
     @Volatile private var upstream:Network?=null
     @Volatile private var tun:ParcelFileDescriptor?=null
     private var worker:Thread?=null
@@ -48,8 +49,9 @@ class LocalMonitorService:VpnService(){
         val open=PendingIntent.getActivity(this,7423,Intent(this,MainActivity::class.java).putExtra("open_network_review",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop=PendingIntent.getService(this,7424,Intent(this,LocalMonitorService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock)
-            .setContentTitle(if(bn)"লোকাল নেটওয়ার্ক মনিটরিং" else "Local Network Monitoring")
-            .setContentText(if(phase=="running"){if(bn)"ফোনেই TCP/UDP পর্যবেক্ষণ চলছে" else "Local TCP/UDP observation active"}else{if(bn)"শুরু হচ্ছে" else "Starting"})
+            .setContentTitle("Amar Secure VPN")
+            .setContentText(if(phase=="running"){if(bn)"লোকাল মনিটরিং · সক্রিয়" else "Local Network Monitoring · Active"}else{if(bn)"লোকাল VPN শুরু হচ্ছে" else "Local VPN · Starting"})
+            .setStyle(Notification.BigTextStyle().bigText(if(phase=="running")((if(bn)"লোকাল নেটওয়ার্ক মনিটরিং সক্রিয়" else "Local Network Monitoring active")+"\n"+VpnBrowsingProtection.status(filtering,bn))else(if(bn)"শুরু হচ্ছে" else "Starting")))
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
             .addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Stop",stop).build()).build()
     }
@@ -65,10 +67,11 @@ class LocalMonitorService:VpnService(){
             val net=cm.activeNetwork?:error("No underlying network")
             val caps=cm.getNetworkCapabilities(net)?:error("No network capabilities")
             check(!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
-            val dns=cm.getLinkProperties(net)?.dnsServers.orEmpty()
+            filtering=VpnBrowsingProtection.enabled(this)
+            val dns=if(filtering)VpnBrowsingProtection.resolvers(true) else cm.getLinkProperties(net)?.dnsServers.orEmpty()
             check(dns.isNotEmpty())
             upstream=net
-            val builder=Builder().setSession("Amar Local Network Monitoring").setMtu(1500).setBlocking(false)
+            val builder=Builder().setSession("Amar Secure VPN · Local").setMtu(1500).setBlocking(false)
                 .addAddress("10.223.0.2",32).addAddress("fd71:616d:6172::2",128)
                 .addRoute("0.0.0.0",0).addRoute("::",0).setUnderlyingNetworks(arrayOf(net))
             dns.forEach{builder.addDnsServer(it)}
