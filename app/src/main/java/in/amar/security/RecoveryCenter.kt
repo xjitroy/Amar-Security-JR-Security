@@ -16,6 +16,8 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
     val store=remember(context){BackgroundChangeStore(context)}
     val freezeStore=remember(context){FreezeStore(context)}
     val notificationStore=remember(context){NotificationChangeStore(context)}
+    val standbyStore=remember(context){StandbyStore(context)}
+    var standbyRecords by remember{mutableStateOf<StandbyStore.Listing?>(null)}
     var notificationRecords by remember{mutableStateOf<NotificationChangeStore.Listing?>(null)}
     val scope=rememberCoroutineScope()
     var freezes by remember{mutableStateOf<FreezeStore.Listing?>(null)}
@@ -32,6 +34,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
             listing=store.listRecovery()
             freezes=freezeStore.listRecovery()
             notificationRecords=notificationStore.listRecovery()
+            standbyRecords=standbyStore.listRecovery()
             usage=withContext(Dispatchers.IO){readUsageEvidence(context)}
             apps=withContext(Dispatchers.IO){inventory(context).associateBy{it.packageName}}
         }catch(e:kotlinx.coroutines.CancellationException){throw e}
@@ -90,6 +93,16 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                 Text(app?.label ?: r.pkg)
                 Text("${r.before.substringBefore('|')} → ${r.after.substringBefore('|')} · ${r.phase}"+if(r.expiresElapsed!=null)" · timed" else "")
                 OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open notification recovery")}
+            }
+        }
+        standbyRecords?.let{data->
+            Text("Standby recovery",style=MaterialTheme.typography.titleMedium)
+            Text("${data.records.size} saved · ${data.unreadable} unreadable")
+            for(r in data.records){
+                val app=apps[r.pkg]
+                Text(app?.label ?: r.pkg)
+                Text("Previous numeric bucket ${r.before} · ${r.phase}")
+                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open standby recovery")}
             }
         }
         listing?.let{data->
