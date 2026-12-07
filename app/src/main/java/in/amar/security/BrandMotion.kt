@@ -60,3 +60,20 @@ internal fun OpeningBrand(onFinished: () -> Unit) {
         }
     }
 }
+
+/** Draw the real interactive home immediately; animation never gates loading
+ * or consumes input. Layer-only updates avoid recomposing the page each frame. */
+@Composable internal fun QuickEntrance(content:@Composable ()->Unit){
+    val motion=remember{ValueAnimator.areAnimatorsEnabled()}
+    val progress=remember{Animatable(if(motion)0f else 1f)}
+    LaunchedEffect(motion){
+        if(motion)progress.animateTo(1f,tween(220,easing=FastOutSlowInEasing))
+    }
+    Box(Modifier.fillMaxSize().graphicsLayer{
+        val p=progress.value
+        alpha=0.94f+0.06f*p
+        scaleX=0.985f+0.015f*p
+        scaleY=scaleX
+        translationY=(1f-p)*6.dp.toPx()
+    }){content()}
+}
