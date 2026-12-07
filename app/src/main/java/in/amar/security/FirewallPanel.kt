@@ -20,10 +20,10 @@ internal fun FirewallStatusPanel() {
     Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Text("Local firewall: "+state.phase,style=MaterialTheme.typography.bodyMedium)
         state.target?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+        if(state.expiresElapsed!=null)Text("Time-limited block · ends automatically while service runs",style=MaterialTheme.typography.bodySmall)
         if(state.target!=null || state.phase=="Starting") {
             OutlinedButton(onClick={
                 context.stopService(Intent(context,LocalFirewallService::class.java))
-                FirewallState.update("Stopped")
             }){Text("Stop firewall")}
         }
     }
@@ -39,6 +39,7 @@ internal fun FirewallPanel(app:AppEntry) {
     var pending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var observe by remember { mutableStateOf(false) }
+    var minutes by remember { mutableIntStateOf(0) }
     var endpoints by remember { mutableStateOf<List<ObservedEndpoint>>(emptyList()) }
     LaunchedEffect(state.target){endpoints=emptyList()}
     LaunchedEffect(app.packageName,app.lastUpdated) {
@@ -51,7 +52,7 @@ internal fun FirewallPanel(app:AppEntry) {
         }
         runCatching {
             FirewallState.update("Starting")
-            LocalFirewallService.start(context,app,observe)
+            LocalFirewallService.start(context,app,observe,minutes)
         }.onFailure {
             FirewallState.update("Not started")
             message="Android refused firewall startup"
@@ -69,6 +70,10 @@ internal fun FirewallPanel(app:AppEntry) {
         OutlinedButton(enabled=eligible && !pending && state.target==null && state.phase!="Starting",onClick={confirm=true}){
             Text("Block selected app internet")
         }
+        Text("Block duration",style=MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            for(n in listOf(0,15,30,60))FilterChip(selected=minutes==n,enabled=state.target==null&&!pending&&state.phase!="Starting",onClick={minutes=n},label={Text(if(n==0)"Manual" else "$n min")})
+        }
         Row { Checkbox(checked=observe,onCheckedChange={observe=it},enabled=state.target==null&&!pending&&state.phase!="Starting"); Text("Inspect sampled destination IPs during block (optional)") }
         FirewallStatusPanel()
         if(state.target==app.packageName&&DiscardEvidence.isEnabled()){
@@ -79,7 +84,7 @@ internal fun FirewallPanel(app:AppEntry) {
         if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Block internet for "+app.label+"?")},
-        text={Text("This stops the selected app's routed IPv4 and IPv6 traffic while the local VPN is active. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled destination IPs are kept only in memory until stop.")},
+        text={Text("This stops the selected app's routed IPv4 and IPv6 traffic while the local VPN is active. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled destination IPs are kept only in memory until stop.")},
         confirmButton={TextButton(onClick={
             confirm=false
             runCatching {
