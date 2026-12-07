@@ -11,6 +11,8 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.VpnService
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
@@ -71,12 +73,24 @@ class LocalFirewallService:VpnService() {
         internal const val STOP="in.amar.security.firewall.STOP"
         private const val CHANNEL="local_firewall"
         private const val NOTIFICATION_ID=4201
-        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null) {
+        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any") {
             context.startForegroundService(Intent(context,LocalFirewallService::class.java)
                 .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
-                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination))
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport))
         }
     }
+    private fun transportMatches(required:String):Boolean=runCatching{
+        if(required=="any")return@runCatching true
+        val manager=getSystemService(ConnectivityManager::class.java) ?: return@runCatching false
+        val network=manager.activeNetwork ?: return@runCatching false
+        val caps=manager.getNetworkCapabilities(network) ?: return@runCatching false
+        if(caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return@runCatching false
+        when(required){
+            "wifi"->caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+            "mobile"->caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            else->false
+        }
+    }.getOrDefault(false)
     @Volatile private var active=false
     private var tunnel:ParcelFileDescriptor?=null
     private var worker:Thread?=null
@@ -112,6 +126,8 @@ class LocalFirewallService:VpnService() {
             check(prepare(this)==null){"VPN consent missing"}
             check(!isAlwaysOn && !isLockdownEnabled){"Always-on/lockdown not supported"}
             // Do not establish with an empty app allowlist: Android would route all apps.
+            val transport=intent.getStringExtra("transport") ?: "any"
+            check(transport in setOf("any","wifi","mobile")&&transportMatches(transport)){"Selected transport unavailable"}
             val destination=intent.getStringExtra("destination")
             val route=destination?.let{NativeCore.numericHostRoute(it) ?: error("Invalid numeric destination")}
             val builder=Builder().setSession("Amar Security local block")
@@ -132,8 +148,17 @@ class LocalFirewallService:VpnService() {
                 val poll=StructPollfd().apply{this.fd=fd.fileDescriptor;events=OsConstants.POLLIN.toShort()}
                 val buffer=ByteArray(65575)
                 var nextSample=0L
+                var nextTransportCheck=0L
                 try {
                     while(active) {
+                        val nowElapsed=android.os.SystemClock.elapsedRealtime()
+                        if(transport!="any"&&nowElapsed>=nextTransportCheck){
+                            nextTransportCheck=nowElapsed+1000L
+                            if(!transportMatches(transport)){
+                                android.os.Handler(mainLooper).post{if(active&&tunnel===fd)finish("Stopped: selected transport changed or unavailable")}
+                                break
+                            }
+                        }
                         if(deadline!=null&&android.os.SystemClock.elapsedRealtime()>=deadline){
                             android.os.Handler(mainLooper).post{if(active&&tunnel===fd)finish("Stopped: selected time limit ended")}
                             break
