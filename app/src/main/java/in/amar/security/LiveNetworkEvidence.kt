@@ -21,9 +21,9 @@ internal object LiveNetworkEvidence{
     private var omitted=0L
     private var lastPublish=0L
     @Synchronized fun begin(modeName:String){
-        entries.clear();unsupportedCount=0;omitted=0;lastPublish=0;mode=modeName;active=true;publish()
+        entries.clear();unsupportedCount=0;omitted=0;lastPublish=0;mode=modeName;active=true;PublicNetworkIntelligence.begin();publish()
     }
-    @Synchronized fun end(){active=false;publish()}
+    @Synchronized fun end(){active=false;PublicNetworkIntelligence.end();publish()}
     @Synchronized fun clear(){entries.clear();unsupportedCount=0;omitted=0;publish()}
     @Synchronized fun unsupported(){
         if(!active)return
@@ -38,7 +38,9 @@ internal object LiveNetworkEvidence{
         }.getOrDefault(-1).coerceAtLeast(-1)
         val name=domain.takeIf{it.length in 1..253&&it.matches(Regex("[a-z0-9.-]+"))}
         record(uid,dst,proto,dp,bytes,name)
-        LiveNetworkThreats.offer(c,uid,dst,name,state.value.mode)
+        val modeName=state.value.mode
+        LiveNetworkThreats.offer(c,uid,dst,name,modeName)
+        PublicNetworkIntelligence.offer(c,uid,dst,name,modeName)
     }
     @Synchronized private fun record(uid:Int,dst:String,proto:Int,dp:Int,bytes:Int,domain:String?){
         if(!active)return

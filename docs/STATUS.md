@@ -262,3 +262,5 @@ Normal VPN: experimental Android BoringTun single-owned TUN path, JNI, protected
 Free provider acquisition: in-app restricted VPNBook generator, explicit download import and paste fallback, strict country/endpoint checks and direct Connect, five listed provider countries, no external browser. Unattended API provisioning still unavailable; no third-party account or payments. Validation pending.
 
 Shared browsing protection: default free malware/phishing DNS configuration in local, standard and guarded VPN; visible disclosure and reconnect-only toggle; no banking TLS or VPN-detection bypass. Unified Amar Secure VPN ongoing notifications. Fixed guarded Android JNI unsafe attribute lint blocker from run 47882729033. Exact CI pending, banking compatibility not verified; automatic provisioning still assisted. No APK.
+
+Public network intelligence added for local and guarded normal samples: DB-IP Country Lite, Feodo recommended IPs, HaGeZi TIF Mini exact domains, distinct China review vs known indicator alerts, UID owner where available. Source CI pending, feeds not verified on device. No Vivo iManager equivalence claim. No APK.
