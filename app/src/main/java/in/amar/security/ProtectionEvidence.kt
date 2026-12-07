@@ -63,6 +63,23 @@ internal fun readProtectedRoles(context: Context): RoleEvidence {
                 result.add(info.serviceInfo.packageName)
         }
     }
+    read {
+        val pm=context.packageManager
+        val intents=listOf(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            Intent(Intent.ACTION_DIAL,android.net.Uri.parse("tel:112")),
+            Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://in.amar.security/review.apk"),"application/vnd.android.package-archive"),
+            Intent("android.intent.action.MANAGE_PERMISSIONS"),
+            Intent("android.intent.action.MANAGE_APP_PERMISSIONS")
+        )
+        for(intent in intents)pm.queryIntentActivities(intent,PackageManager.MATCH_DISABLED_COMPONENTS)
+            .forEach{result.add(it.activityInfo.packageName)}
+        for(action in listOf("android.view.InputMethod","android.service.voice.VoiceInteractionService",
+            "android.service.notification.NotificationListenerService")){
+            pm.queryIntentServices(Intent(action),PackageManager.MATCH_DISABLED_COMPONENTS)
+                .forEach{result.add(it.serviceInfo.packageName)}
+        }
+    }
     return RoleEvidence(result,complete)
 }
 
