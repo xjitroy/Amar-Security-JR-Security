@@ -67,6 +67,7 @@ internal fun FirewallPanel(app:AppEntry) {
         checked=true
     }
     fun start() {
+        if(readVpnPolicy(context).startupBlocked){message="Existing VPN or policy evidence prevents startup. Review Android VPN settings first.";return}
         if(FirewallState.state.value.target!=null || FirewallState.state.value.phase=="Starting"){
             message="Stop the active firewall first";return
         }
@@ -116,6 +117,7 @@ internal fun FirewallPanel(app:AppEntry) {
             Text("Also inspect sampled plain DNS query names (optional; private)")
         }
         FirewallStatusPanel()
+        VpnPolicyPanel()
         udpReport?.takeIf{it.target==app.packageName}?.let{r->
             Text("Live UDP socket evidence",style=MaterialTheme.typography.titleSmall)
             Text(r.destination+" · "+r.flows+" open local flows")
@@ -143,6 +145,7 @@ internal fun FirewallPanel(app:AppEntry) {
         confirmButton={TextButton(onClick={
             confirm=false
             runCatching {
+                if(readVpnPolicy(context).startupBlocked){message="Existing VPN or policy evidence prevents startup. Review Android VPN settings.";return@runCatching}
                 val request=VpnService.prepare(context)
                 if(request==null)start() else {pending=true;consent.launch(request)}
             }.onFailure{pending=false;message="VPN setup unavailable"}
