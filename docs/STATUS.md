@@ -294,3 +294,5 @@ Guarded VPN interface-shape handover added: full-route replacement established b
 Normal VPN: automatic VPN Gate directory metadata refresh (not OpenVPN connection), authenticated handshake latency ranking of up to ten authorized endpoints, independent persistent live-monitoring switch defaults on; encryption, firewall rules and fresh public feed blocking remain independent. VPNBook provisioning external. CI/device pending; no APK.
 
 Added VPNBook published endpoint metadata refresh alongside VPN Gate; strict provider hostname/country parsing, no automatic credential generation. Latest CI pending. No APK.
+
+Fixed exact lint WrongConstant (GuardedEndpointResolver FLAG_EMPTY); VPNBook conservative local age handling and assisted renewal; no unattended provider API. Guarded route stays paused when all profiles expire. Source validation pending. No APK.

@@ -21,7 +21,7 @@ internal object GuardedEndpointResolver{
         val result=CompletableFuture<List<InetAddress>>()
         val deadline=SystemClock.elapsedRealtime()+8000L
         return try{
-            DnsResolver.getInstance().query(net,host,0,Executor{it.run()},signal,object:DnsResolver.Callback<List<InetAddress>>{
+            DnsResolver.getInstance().query(net,host,DnsResolver.FLAG_EMPTY,Executor{it.run()},signal,object:DnsResolver.Callback<List<InetAddress>>{
                 override fun onAnswer(answer:List<InetAddress>,rcode:Int){result.complete(if(rcode==0)answer else emptyList())}
                 override fun onError(error:DnsResolver.DnsException){result.complete(emptyList())}
             })

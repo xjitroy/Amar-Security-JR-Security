@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
     var count by remember{mutableIntStateOf(0)}
     var accepted by remember{mutableStateOf(false)}
     val commit: (com.wireguard.config.Config)->Unit={cfg->
-        CountryVpnProfiles.put(country,listOf(cfg))
+        CountryVpnProfiles.putVpnBook(country,cfg)
         count++
         message=tr("Compatible free profile added. Add another server or connect.","সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল যোগ হয়েছে। অন্য সার্ভার যোগ করুন অথবা সংযোগ করুন।")
     }
@@ -50,7 +50,7 @@ import kotlinx.coroutines.withContext
             Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(tr("Free VPN setup","ফ্রি VPN সেটআপ"),style=MaterialTheme.typography.titleLarge)
                 Text(country.flag+" "+country.label+" · VPNBook",style=MaterialTheme.typography.titleMedium)
-                Text(tr("The official provider requires you to choose its server, accept its terms and complete its check. It may log connection metadata and issue expiring keys. No fee, no external browser. Only compatible dual-stack profiles for the selected country are accepted.","অফিসিয়াল প্রোভাইডারের সার্ভার বাছাই, শর্ত গ্রহণ ও যাচাই করতে হবে। কানেকশন তথ্য লগ হতে পারে এবং কী-এর মেয়াদ সীমিত। ফি বা বাইরের ব্রাউজার নেই। শুধু নির্বাচিত দেশের সামঞ্জস্যপূর্ণ dual-stack প্রোফাইল গ্রহণ করা হবে।"),style=MaterialTheme.typography.bodySmall)
+                Text(tr("The official provider requires you to choose its server, accept its terms and complete its check. It may log connection metadata. Generate a fresh configuration; imported age is not verified. No fee, no external browser. Only compatible dual-stack profiles for the selected country are accepted.","অফিসিয়াল প্রোভাইডারের সার্ভার বাছাই, শর্ত গ্রহণ ও যাচাই করতে হবে। কানেকশন তথ্য লগ হতে পারে। নতুন configuration তৈরি করুন; আমদানির প্রকৃত বয়স যাচাই হয় না। ফি বা বাইরের ব্রাউজার নেই। শুধু নির্বাচিত দেশের সামঞ্জস্যপূর্ণ dual-stack প্রোফাইল গ্রহণ করা হবে।"),style=MaterialTheme.typography.bodySmall)
                 if(!accepted){
                     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                         MotionCheckbox(checked=accepted,onCheckedChange={accepted=it})

@@ -18,6 +18,32 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal object CountryVpnProfiles {
     private val mutable=MutableStateFlow<Map<VpnCountry,List<Config>>>(emptyMap())
     val profiles=mutable.asStateFlow()
+    private val vpnBookReceived=java.util.WeakHashMap<Config,Long>()
+    @Synchronized fun putVpnBook(country:VpnCountry,config:Config){
+        val old=mutable.value[country].orEmpty()
+        // A freshly generated profile replaces an old provider profile for the same endpoint.
+        val endpoint=config.peers.single().endpoint.orElseThrow()
+        val replaced=old.filter{it in vpnBookReceived&&it.peers.single().endpoint.orElseThrow()==endpoint}
+        val merged=(old.filterNot{it in replaced}+config).distinct()
+        require(merged.size<=20)
+        val received=vpnBookReceived[config]?:android.os.SystemClock.elapsedRealtime()
+        vpnBookReceived[config]=received
+        mutable.value=mutable.value+(country to merged)
+    }
+    @Synchronized fun usable(country:VpnCountry):List<Config> = mutable.value[country].orEmpty().filter{isUsable(it)}
+    @Synchronized fun isUsable(config:Config):Boolean{
+        val received=vpnBookReceived[config]?:return true
+        return VpnBookLifetime.remaining(received,android.os.SystemClock.elapsedRealtime())>0
+    }
+    @Synchronized fun renewalDue(country:VpnCountry):Boolean=mutable.value[country].orEmpty().any{config->
+        vpnBookReceived[config]?.let{VpnBookLifetime.renewalDue(it,android.os.SystemClock.elapsedRealtime())}==true
+    }
+    @Synchronized fun pruneExpired(country:VpnCountry){
+        // Keep age records for active worker snapshots even if profile removed.
+        val old=mutable.value[country].orEmpty()
+        val fresh=old.filter{isUsable(it)}
+        if(fresh!=old)mutable.value=mutable.value+(country to fresh)
+    }
     @Synchronized fun put(country:VpnCountry,configs:List<Config>){
         require(configs.isNotEmpty()&&configs.size<=20)
         val merged=(mutable.value[country].orEmpty()+configs).distinct()
@@ -73,7 +99,7 @@ class GlobalVpnControllerService:Service() {
             if(guarded){GuardedVpnService.start(c,country);return}
             check(NetworkRuleStore.read(c).empty&&!VpnBrowsingProtection.feedBlocking(c)){"Endpoint firewall requires monitored Normal VPN"}
             check(VpnService.prepare(c)==null)
-            check(CountryVpnProfiles.profiles.value[country]?.isNotEmpty()==true)
+            check(CountryVpnProfiles.usable(country).isNotEmpty())
             check(!status.value.active&&!LocalMonitorService.status.value.active&&FirewallState.state.value.target==null&&FirewallState.state.value.phase!="Starting"&&!readVpnPolicy(c).startupBlocked)
             check(notificationReady(c))
             c.startForegroundService(Intent(c,GlobalVpnControllerService::class.java).setAction(START).putExtra("country",country.name))
@@ -101,7 +127,7 @@ class GlobalVpnControllerService:Service() {
         if(intent?.action!=START){if(worker==null)stopSelf();return START_NOT_STICKY}
         if(worker!=null)return START_NOT_STICKY
         val country=runCatching{VpnCountry.valueOf(intent.getStringExtra("country").orEmpty())}.getOrNull()
-        val configs=country?.let{CountryVpnProfiles.profiles.value[it]}.orEmpty()
+        val configs=country?.let{CountryVpnProfiles.usable(it)}.orEmpty()
         if(country==null||configs.isEmpty()||status.value.active||FirewallState.state.value.target!=null||FirewallState.state.value.phase=="Starting"||!notificationReady(this)||VpnService.prepare(this)!=null||readVpnPolicy(this).startupBlocked||!NetworkRuleStore.read(this).empty||VpnBrowsingProtection.feedBlocking(this)){
             stopSelf();return START_NOT_STICKY
         }
@@ -209,6 +235,7 @@ class GlobalVpnControllerService:Service() {
     override fun onDestroy(){stopping.set(true);worker?.interrupt();super.onDestroy()}
 }
 internal fun globalVpnPhase(s:String,bn:Boolean):String=when(s){
+    "renewal_required"->if(bn)"VPN প্রোফাইল নবীকরণ প্রয়োজন" else "VPN profile renewal required"
     "qualifying"->if(bn)"সার্ভারের latency পরীক্ষা চলছে" else "Checking server latency"
     "connecting"->if(bn)"সুরক্ষিত সংযোগের চেষ্টা চলছে" else "Establishing authenticated tunnel"
     "connected"->if(bn)"সংযোগ ও IP দেশের মিল যাচাই হয়েছে" else "Handshake and exit-country match observed"

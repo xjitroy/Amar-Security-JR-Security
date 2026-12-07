@@ -72,7 +72,7 @@ import kotlinx.coroutines.withContext
                     notice=""
                     FreeServerRefresh.request()
                     if(!guarded){notice=tr("Secure VPN engine is unavailable.","সিকিউর VPN ইঞ্জিন অনুপলব্ধ।");return}
-                    if(CountryVpnProfiles.profiles.value[country].isNullOrEmpty()){
+                    if(CountryVpnProfiles.usable(country).isEmpty()){
                         if(FreeWireProvider.listed(country))providerSetup=country
                         else notice=tr("No compatible free profile is provisioned for this country.","এই দেশের সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল নেই।")
                         return
@@ -107,6 +107,8 @@ import kotlinx.coroutines.withContext
             Text(tr("Off stops ordinary endpoint history and country review, not VPN encryption or known-threat blocking. Known-threat alerts remain; optional imported-list monitoring pauses.","বন্ধ করলে সাধারণ এন্ডপয়েন্ট ইতিহাস ও দেশভিত্তিক পর্যালোচনা বন্ধ হয়, VPN এনক্রিপশন বা পরিচিত থ্রেট ব্লক নয়। পরিচিত থ্রেট সতর্কতা থাকবে; ঐচ্ছিক imported-list মনিটরিং বিরত থাকবে।"),style=MaterialTheme.typography.bodySmall)
             state.latencyMs?.let{Text(tr("Measured handshake latency: ","মাপা handshake latency: ")+"$it ms",style=MaterialTheme.typography.labelMedium)}
             if(state.phase=="qualifying")Text(tr("Checking candidate ","সার্ভার পরীক্ষা: ")+state.attempt+" / "+minOf(10,profiles[country]?.size?:0))
+            if(state.phase=="renewal_required")Text(tr("All available profiles have reached their local age limit. Disconnect, then renew through the official provider. Internet remains paused until disconnect.","সব প্রোফাইলের স্থানীয় মেয়াদ শেষ। Disconnect করে অফিসিয়াল প্রোভাইডারে নবীকরণ করুন। Disconnect না করা পর্যন্ত ইন্টারনেট বিরত থাকবে।"),color=MaterialTheme.colorScheme.error)
+            if(CountryVpnProfiles.renewalDue(country))Text(tr("VPNBook profile may expire within 24 hours. Generate a new profile before expiry.","VPNBook প্রোফাইল ২৪ ঘণ্টার মধ্যে মেয়াদোত্তীর্ণ হতে পারে। তার আগে নতুন প্রোফাইল তৈরি করুন।"),style=MaterialTheme.typography.bodySmall)
             if(state.active){Text(state.country?.label.orEmpty());Text(tr("Country locked · Automatic retry until connected","দেশ লক করা আছে · সংযোগ না হওয়া পর্যন্ত পুনঃচেষ্টা"),style=MaterialTheme.typography.bodySmall);MotionOutlinedButton(onClick={GlobalVpnControllerService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Disconnect","সংযোগ বন্ধ"))}}
             else {
                 Text(tr("Secure engine checks up to 10 authorized profiles and tries the lowest measured handshake latency first. Exit country verification remains mandatory.","সিকিউর ইঞ্জিন সর্বোচ্চ ১০টি অনুমোদিত প্রোফাইল পরীক্ষা করে কম handshake latency-রটি আগে চেষ্টা করে। দেশ যাচাই বাধ্যতামূলক।"),style=MaterialTheme.typography.bodySmall)
@@ -115,7 +117,7 @@ import kotlinx.coroutines.withContext
                     Text(country.flag+"  "+country.label,modifier=Modifier.weight(1f))
                     Text(tr("Change","বদলান"))
                 }
-                Text(tr("Loaded compatible free profiles: ","লোড করা সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল: ")+(profiles[country]?.size?:0),style=MaterialTheme.typography.bodySmall)
+                Text(tr("Usable free profiles: ","ব্যবহারযোগ্য ফ্রি প্রোফাইল: ")+CountryVpnProfiles.usable(country).size,style=MaterialTheme.typography.bodySmall)
                 MotionOutlinedButton(enabled=!serverSnapshot.loading&&!importing,onClick={FreeServerRefresh.request(true)},modifier=Modifier.fillMaxWidth()){Text(if(serverSnapshot.loading)tr("Refreshing free server list…","ফ্রি সার্ভার তালিকা আপডেট হচ্ছে…")else tr("Refresh server list","সার্ভার তালিকা আপডেট"))}
                 if(serverSnapshot.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(serverSnapshot.failed)Text(tr("Directory refresh failed. Last known list is not live availability.","তালিকা আপডেট ব্যর্থ। আগের তালিকা বর্তমান availability নয়।"),style=MaterialTheme.typography.bodySmall)
@@ -136,7 +138,7 @@ import kotlinx.coroutines.withContext
                 if(setup){
                     Text(tr("Use only authorized free full-tunnel WireGuard profiles. Multiple providers may be imported into the same country pool. The app never purchases service or signs into a provider. Profiles remain in memory for this session.","শুধু অনুমোদিত ফ্রি ফুল-টানেল WireGuard প্রোফাইল ব্যবহার করুন। একই দেশে একাধিক প্রোভাইডার যোগ করা যায়। অ্যাপ কোনো পরিষেবা কেনে না বা প্রোভাইডারে লগইন করে না। প্রোফাইল শুধু এই সেশনের মেমোরিতে থাকে।"),style=MaterialTheme.typography.bodySmall)
                     if(country.protonFreeListed)Text(tr("Proton Free requires its own account and authorized configuration; automatic setup is unavailable.","Proton Free-এর নিজস্ব account ও অনুমোদিত configuration প্রয়োজন; অটোমেটিক সেটআপ নেই।"),style=MaterialTheme.typography.bodySmall)
-                    if(FreeWireProvider.listed(country))MotionTextButton(onClick={providerSetup=country}){Text(tr("VPNBook — in-app free setup","VPNBook — অ্যাপের মধ্যে ফ্রি সেটআপ"))}
+                    if(FreeWireProvider.listed(country))MotionTextButton(onClick={providerSetup=country}){Text(tr("VPNBook — generate / renew free profile","VPNBook — ফ্রি প্রোফাইল তৈরি / নবীকরণ"))}
                     Text(tr("VPNBook may log connection information and free profiles may expire. Check country and provider terms before import. Availability is not guaranteed.","VPNBook কানেকশন তথ্য লগ করতে পারে এবং ফ্রি প্রোফাইলের মেয়াদ শেষ হতে পারে। আমদানির আগে দেশ ও প্রোভাইডারের শর্ত যাচাই করুন।"),style=MaterialTheme.typography.bodySmall)
                     Row(verticalAlignment=Alignment.CenterVertically){
                         MotionCheckbox(checked=freeConfirmed,onCheckedChange={freeConfirmed=it})

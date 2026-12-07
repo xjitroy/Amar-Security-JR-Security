@@ -63,8 +63,8 @@ class GuardedVpnService:VpnService(){
             check(country!=null&&GlobalVpnControllerService.notificationReady(this))
             startForeground(ID,notification(GlobalVpnStatus(country,"connecting",guarded=true)))
             check(GuardedWireNative.available&&VpnService.prepare(this)==null&&!readVpnPolicy(this).startupBlocked)
-            check(!GlobalVpnControllerService.status.value.active&&!LocalMonitorService.status.value.active)
-            val configs=CountryVpnProfiles.profiles.value[country].orEmpty()
+            check(!GlobalVpnControllerService.status.value.active&&!LocalMonitorService.status.value.active&&FirewallState.state.value.target==null&&FirewallState.state.value.phase!="Starting")
+            val configs=CountryVpnProfiles.usable(country)
             check(configs.isNotEmpty())
             filtering=VpnBrowsingProtection.enabled(this)
             NormalVpnPreferences.load(this)
@@ -149,14 +149,19 @@ class GuardedVpnService:VpnService(){
                 val upstream=physical()
                 if(upstream==null){setUnderlyingNetworks(emptyArray<Network>());publish(country,"offline",attempt);discardUntil(SystemClock.elapsedRealtime()+1000);continue}
                 setUnderlyingNetworks(arrayOf(upstream))
+                if(pool.none{CountryVpnProfiles.isUsable(it)}){
+                    native.pause();publish(country,"renewal_required",attempt)
+                    discardUntil(SystemClock.elapsedRealtime()+1000L);continue
+                }
                 if(qualifiedNetwork!=upstream||lastQualification==0L||SystemClock.elapsedRealtime()-lastQualification>=5*60000L){
                     publish(country,"qualifying",0)
-                    latencies=WireLatencyQualification.measure(country,pool,upstream,{protect(it.socket())},{allowed()}){done,total->publish(country,"qualifying",done)}
+                    latencies=WireLatencyQualification.measure(country,pool.filter{CountryVpnProfiles.isUsable(it)},upstream,{protect(it.socket())},{allowed()}){done,total->publish(country,"qualifying",done)}
                     if(!allowed())break
                     qualifiedNetwork=upstream;lastQualification=SystemClock.elapsedRealtime()
                     retry.prioritize(latencies)
                 }
                 val config=retry.next()?:error("No compatible profile")
+                if(!CountryVpnProfiles.isUsable(config))continue
                 measuredLatency=latencies[config]
                 attempt=(attempt+1).coerceAtMost(Int.MAX_VALUE-1)
                 publish(country,"connecting",attempt)
@@ -246,6 +251,7 @@ class GuardedVpnService:VpnService(){
                         output(native.operate(0,g,empty,0,""))
                         while(allowed()){
                             val now=SystemClock.elapsedRealtime()
+                            if(!CountryVpnProfiles.isUsable(config))break
                             val wanted=NormalVpnPreferences.monitoring.value
                             if(wanted!=monitoring){
                                 LiveNetworkEvidence.end();LiveNetworkEvidence.clear()
@@ -338,7 +344,7 @@ class GuardedVpnService:VpnService(){
                 publish(country,"retrying",attempt)
                 retryAt=SystemClock.elapsedRealtime()+retry.failureDelayMs()
             }
-            if(!stop.get())final="revoked"
+            if(!stop.get()&&final!="renewal_required")final="revoked"
         }catch(_:Exception){final="failed"}
         finally{
             runCatching{native.close()}
