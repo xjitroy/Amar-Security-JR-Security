@@ -247,3 +247,9 @@ pub extern "system" fn Java_in_amar_security_NativeCore_udpReply(env:JNIEnv,_obj
     crate::udp_forward::reply(remote.to_be_bytes(),[198,18,0,1],source_port as u16,dest_port as u16,&data)
         .and_then(|p|env.byte_array_from_slice(&p).ok()).map(|v|v.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_systemTrialState(mut env:JNIEnv,_obj:JObject,raw:JString)->jstring{
+    let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::appops::system_trial_state(&raw).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
