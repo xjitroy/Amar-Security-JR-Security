@@ -268,3 +268,59 @@ pub extern "system" fn Java_in_amar_security_NativeCore_systemTrialState(mut env
     let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::appops::system_trial_state(&raw).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+
+ // One metadata-only TCP admission registry. No native pointer crosses JNI.
+ static TCP_ADMISSION: std::sync::LazyLock<std::sync::Mutex<crate::tcp_bridge::Registry>> =
+     std::sync::LazyLock::new(|| std::sync::Mutex::new(crate::tcp_bridge::Registry::default()));
+
+ #[no_mangle]
+ pub extern "system" fn Java_in_amar_security_NativeCore_tcpAdmissionOpen(
+     mut env: JNIEnv, _obj: JObject, hosts: JString, now: jni::sys::jlong
+ ) -> jni::sys::jlong {
+     let Ok(now)=u64::try_from(now) else {return 0;};
+     let raw:String=match env.get_string(&hosts){Ok(s)=>s.into(),Err(_)=>return 0};
+     TCP_ADMISSION.lock().ok().and_then(|mut r|r.open(&raw,now)).unwrap_or(0)
+ }
+ fn tcp_ints(env:&JNIEnv, values:&[i32])->jni::sys::jintArray{
+     let Ok(a)=env.new_int_array(values.len() as i32)else{return std::ptr::null_mut();};
+     if env.set_int_array_region(&a,0,values).is_err(){return std::ptr::null_mut();}
+     a.into_raw()
+ }
+ #[no_mangle]
+ pub extern "system" fn Java_in_amar_security_NativeCore_tcpAdmissionPacket(
+     env:JNIEnv,_obj:JObject,token:jni::sys::jlong,raw:jni::objects::JByteArray,length:jint,now:jni::sys::jlong
+ )->jni::sys::jintArray{
+     let Ok(now)=u64::try_from(now)else{return std::ptr::null_mut();};
+     let Ok(size)=env.get_array_length(&raw)else{return std::ptr::null_mut();};
+     if !(40..=1500).contains(&length)||length>size{return std::ptr::null_mut();}
+     let n=length as usize;
+     let mut signed=[0i8;1500];
+     let mut bytes=[0u8;1500];
+     if env.get_byte_array_region(&raw,0,&mut signed[..n]).is_err(){signed.fill(0);return std::ptr::null_mut();}
+     for (dst,src) in bytes[..n].iter_mut().zip(&signed[..n]){*dst=*src as u8;}
+     let result=TCP_ADMISSION.lock().ok().and_then(|mut r|r.get(token).map(|s|s.admit(&bytes[..n],now)));
+     signed.fill(0);bytes.fill(0);
+     result.map(|v|tcp_ints(&env,&v)).unwrap_or(std::ptr::null_mut())
+ }
+ #[no_mangle]
+ pub extern "system" fn Java_in_amar_security_NativeCore_tcpAdmissionExpire(
+     env:JNIEnv,_obj:JObject,token:jni::sys::jlong,now:jni::sys::jlong
+ )->jni::sys::jintArray{
+     let Ok(now)=u64::try_from(now)else{return std::ptr::null_mut();};
+     let result=TCP_ADMISSION.lock().ok().and_then(|mut r|r.get(token)?.expire(now));
+     result.map(|v|tcp_ints(&env,&v)).unwrap_or(std::ptr::null_mut())
+ }
+ #[no_mangle]
+ pub extern "system" fn Java_in_amar_security_NativeCore_tcpAdmissionUpdate(
+     _env:JNIEnv,_obj:JObject,token:jni::sys::jlong,host:jint,local:jint,remote:jint,now:jni::sys::jlong,remove:jboolean
+ )->jboolean{
+     let Ok(now)=u64::try_from(now)else{return 0;};
+     TCP_ADMISSION.lock().ok().and_then(|mut r|r.get(token).map(|s|s.update(host,local,remote,now,remove!=0))).unwrap_or(false) as jboolean
+ }
+ #[no_mangle]
+ pub extern "system" fn Java_in_amar_security_NativeCore_tcpAdmissionClose(
+     _env:JNIEnv,_obj:JObject,token:jni::sys::jlong
+ )->jboolean{
+     TCP_ADMISSION.lock().ok().map(|mut r|r.close(token)).unwrap_or(false) as jboolean
+ }

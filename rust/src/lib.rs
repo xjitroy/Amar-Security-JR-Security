@@ -47,3 +47,5 @@ pub mod tcp_wire;
 pub mod tcp_flow;
 
 pub mod tcp_relay;
+
+pub mod tcp_bridge;

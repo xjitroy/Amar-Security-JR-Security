@@ -79,4 +79,20 @@ object NativeCore {
         if (loaded) runCatching { classify(system, protectedRole, coreUid, currentUser, singleUid, signingKnown, rolesComplete) }.getOrNull() else null
     fun recommendation(packageName: String): String? =
         if (loaded) runCatching { suggestion(packageName) }.getOrNull() else null
+
+    private external fun tcpAdmissionOpen(hosts:String,now:Long):Long
+    private external fun tcpAdmissionPacket(token:Long,raw:ByteArray,length:Int,now:Long):IntArray?
+    private external fun tcpAdmissionExpire(token:Long,now:Long):IntArray?
+    private external fun tcpAdmissionUpdate(token:Long,host:Int,local:Int,remote:Int,now:Long,remove:Boolean):Boolean
+    private external fun tcpAdmissionClose(token:Long):Boolean
+    internal fun openTcpAdmission(hosts:String,now:Long):Long =
+        if(loaded)runCatching{tcpAdmissionOpen(hosts,now)}.getOrDefault(0L)else 0L
+    internal fun admitTcp(token:Long,raw:ByteArray,length:Int,now:Long):IntArray? =
+        if(loaded)runCatching{tcpAdmissionPacket(token,raw,length,now)}.getOrNull()else null
+    internal fun expireTcp(token:Long,now:Long):IntArray? =
+        if(loaded)runCatching{tcpAdmissionExpire(token,now)}.getOrNull()else null
+    internal fun updateTcp(token:Long,key:ProtectedTcpSockets.Key,now:Long,remove:Boolean):Boolean =
+        loaded && runCatching{tcpAdmissionUpdate(token,key.hostIndex,key.localPort,key.remotePort,now,remove)}.getOrDefault(false)
+    internal fun closeTcpAdmission(token:Long):Boolean =
+        loaded && runCatching{tcpAdmissionClose(token)}.getOrDefault(false)
 }
