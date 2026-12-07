@@ -9,6 +9,8 @@ import java.net.InetAddress
  * No certificate changes, TLS inspection, payment-data capture or bypass. */
 internal object VpnBrowsingProtection {
     private const val PREF="vpn_browsing_security"
+    fun feedBlocking(c:Context)=c.getSharedPreferences(PREF,Context.MODE_PRIVATE).getBoolean("feed_blocking",true)
+    fun setFeedBlocking(c:Context,value:Boolean){c.getSharedPreferences(PREF,Context.MODE_PRIVATE).edit().putBoolean("feed_blocking",value).apply()}
     fun enabled(c:Context):Boolean=c.getSharedPreferences(PREF,Context.MODE_PRIVATE).getBoolean("malware_dns",true)
     fun setEnabled(c:Context,value:Boolean){c.getSharedPreferences(PREF,Context.MODE_PRIVATE).edit().putBoolean("malware_dns",value).apply()}
     fun resolvers(ipv6:Boolean):List<InetAddress> =

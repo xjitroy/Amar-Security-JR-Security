@@ -74,6 +74,7 @@ trait Callbacks {
     fn protect(&self,fd:i32)->bool;
     fn observe(&self,f:Flow,bytes:usize,domain:Option<&str>);
     fn unsupported(&self);
+    fn threat_block(&self,_f:Flow,_domain:Option<&str>)->bool{false}
 }
 async fn read_tun(fd:&AsyncFd<OwnedFd>,buf:&mut [u8])->io::Result<usize>{
     loop {
@@ -109,7 +110,16 @@ async fn protected_udp(c:&dyn Callbacks,addr:SocketAddr)->io::Result<UdpSocket>{
     Ok(s)
 }
 async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>,rules:BlockRules)->io::Result<()>{
-    let fd=Rc::new(AsyncFd::new(fd)?);
+    let fd=AsyncFd::new(fd)?;
+    // Keep the service-owned TUN while recycling the bounded userspace stack.
+    // A drained TCP epoch may still have residual stack sockets, so discard the
+    // entire epoch rather than letting lifetime admission permanently stop TCP.
+    while cb.running(){
+        if !run_epoch(&fd,cb.clone(),&rules).await?{break}
+    }
+    Ok(())
+}
+async fn run_epoch(fd:&AsyncFd<OwnedFd>,cb:Rc<dyn Callbacks>,rules:&BlockRules)->io::Result<bool>{
     let (stack,runner,udp,tcp)=netstack_smoltcp::StackBuilder::default()
         .stack_buffer_size(LIMIT).tcp_buffer_size(LIMIT).udp_buffer_size(LIMIT)
         .tcp_recv_buffer_size(32768).tcp_send_buffer_size(32768)
@@ -127,6 +137,7 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>,rules:BlockRules)->io::Result<()>{
     let (done_tx,mut done_rx)=mpsc::channel::<Key>(TCP_LIMIT);
     let mut active_tcp:HashMap<Key,Instant>=HashMap::new();
     let mut syns=0usize;
+    let mut verdicts:HashMap<(u8,Key),(Instant,bool)>=HashMap::new();
     let mut udp_flows:HashMap<Key,mpsc::Sender<Vec<u8>>>=HashMap::new();
     let mut seen:HashMap<(u8,Key),Instant>=HashMap::new();
     let mut tick=tokio::time::interval(Duration::from_millis(250));
@@ -136,13 +147,19 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>,rules:BlockRules)->io::Result<()>{
         tokio::select!{
             _=tick.tick()=>{
                 if !cb.running(){break}
+                if syns>=SYN_BUDGET&&active_tcp.is_empty(){
+                    // Drop any old stack/UDP tasks, then accept new connections
+                    // on a new epoch without removing the Android TUN route.
+                    return Ok(true)
+                }
                 if last_gc.elapsed()>=Duration::from_secs(5){
                     udp_flows.retain(|_,s|!s.is_closed());
+                    verdicts.retain(|_,(at,_)|at.elapsed()<Duration::from_secs(5));
                     seen.retain(|_,t|t.elapsed()<Duration::from_secs(60));
                     last_gc=Instant::now();
                 }
             }
-            r=read_tun(&fd,&mut packet)=>{
+            r=read_tun(fd,&mut packet)=>{
                 let n=r?;
                 if n==0{break}
                 if let Some(f)=flow(&packet[..n]){
@@ -153,6 +170,16 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>,rules:BlockRules)->io::Result<()>{
                         if seen.len()<1024||seen.contains_key(&k){seen.insert(k,Instant::now());cb.observe(f,n,domain.as_deref());}
                     }
                     if rules.blocks(f.key.1.ip(),domain.as_deref()){packet[..n].fill(0);continue}
+                    // Plain DNS questions need a per-question verdict. Other
+                    // packets cache a bounded per-tuple decision for 5 seconds.
+                    let blocked=if domain.is_some(){cb.threat_block(f,domain.as_deref())}
+                    else if let Some((_,blocked))=verdicts.get(&k).filter(|(t,_)|t.elapsed()<Duration::from_secs(5)){*blocked}
+                    else{
+                        let blocked=cb.threat_block(f,None);
+                        if verdicts.len()<2048||verdicts.contains_key(&k){verdicts.insert(k,(Instant::now(),blocked));}
+                        blocked
+                    };
+                    if blocked{packet[..n].fill(0);continue}
                     if f.proto==6&&f.syn{
                         // Upstream stack creates a new socket on every SYN. Suppress duplicate SYN
                         // until the existing relay finishes and bound lifetime admissions.
@@ -166,7 +193,7 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>,rules:BlockRules)->io::Result<()>{
             item=stream.next()=>{
                 let Some(item)=item else {return Err(stopped())};
                 let mut p=item?;
-                if (20..=MTU).contains(&p.len()){tokio::time::timeout(Duration::from_secs(2),write_tun(&fd,&p)).await.map_err(|_|io::Error::other("TUN egress timeout"))??;}
+                if (20..=MTU).contains(&p.len()){tokio::time::timeout(Duration::from_secs(2),write_tun(fd,&p)).await.map_err(|_|io::Error::other("TUN egress timeout"))??;}
                 p.fill(0);
             }
             item=tcp.next()=>{
@@ -219,7 +246,7 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>,rules:BlockRules)->io::Result<()>{
             _=udp_jobs.join_next(),if !udp_jobs.is_empty()=>{}
         }
     }
-    Ok(())
+    Ok(false)
 }
 #[cfg(target_os="android")]
 mod android {
@@ -245,6 +272,16 @@ mod android {
                 });
                 if env.exception_check().unwrap_or(false){let _=env.exception_clear();}
             }
+        }
+        fn threat_block(&self,f:Flow,domain:Option<&str>)->bool{
+            let Ok(mut env)=self.vm.attach_current_thread() else{return false};
+            let result=env.with_local_frame(4,|e|{
+                let ip=JObject::from(e.new_string(f.key.1.ip().to_string())?);
+                let dom=JObject::from(e.new_string(domain.unwrap_or(""))?);
+                e.call_method(self.service.as_obj(),"nativeThreatBlock","(Ljava/lang/String;Ljava/lang/String;)Z",&[JValue::Object(&ip),JValue::Object(&dom)])?.z()
+            });
+            if env.exception_check().unwrap_or(false){let _=env.exception_clear();}
+            result.unwrap_or(false)
         }
         fn unsupported(&self){
             if let Ok(mut e)=self.vm.attach_current_thread(){

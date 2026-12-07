@@ -101,6 +101,7 @@ class GuardedVpnService:VpnService(){
         val encrypted=ByteBuffer.allocate(2049)
         try{
             val rules=NetworkRuleStore.read(this)
+            val feedBlocking=VpnBrowsingProtection.feedBlocking(this)
             val first=configs.first()
             val initial=shape(first)
             val addresses=first.getInterface().addresses
@@ -253,12 +254,14 @@ class GuardedVpnService:VpnService(){
                                                     LiveNetworkEvidence.observe(this,t.protocol,t.local.address.hostAddress.orEmpty(),t.local.port,t.remote.address.hostAddress.orEmpty(),t.remote.port,n,dnsQuestion.orEmpty())
                                                 }
                                             }else LiveNetworkEvidence.unsupported()
-                                            if(!rules.blocks(addr(packet,n,false),dnsQuestion))output(native.operate(1,g,packet,n,""))
+                                            val destination=addr(packet,n,false)
+                                            val feedBlocked=feedBlocking&&destination!=null&&PublicNetworkIntelligence.blocks(destination.hostAddress.orEmpty(),dnsQuestion)
+                                            if(!feedBlocked&&!rules.blocks(destination,dnsQuestion))output(native.operate(1,g,packet,n,""))
                                         }
                                     }finally{packet.fill(0,0,n)}
                                 }
                             }
-                            if(verified&&now>=nextStatus){publish(country,"connected",attempt,rx,tx);nextStatus=now+1000}
+                            if(verified&&now>=nextStatus){LiveNetworkEvidence.flush();publish(country,"connected",attempt,rx,tx);nextStatus=now+1000}
                         }
                     }
                 }catch(_:Exception){/* bounded attempt, no key or endpoint logs */}

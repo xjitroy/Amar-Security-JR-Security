@@ -69,7 +69,7 @@ import kotlinx.coroutines.withContext
     }
     fun connect(){
                     notice=""
-                    if(!NetworkRuleStore.read(c).empty&&!guarded){notice=tr("Firewall rules require guarded monitoring. Enable it before connecting.","ফায়ারওয়াল নিয়মের জন্য Guarded monitoring চালু করে সংযোগ করুন।");return}
+                    if((!NetworkRuleStore.read(c).empty||VpnBrowsingProtection.feedBlocking(c))&&!guarded){notice=tr("Firewall rules require guarded monitoring. Enable it before connecting.","ফায়ারওয়াল নিয়মের জন্য Guarded monitoring চালু করে সংযোগ করুন।");return}
                     if(guarded&&!GuardedWireNative.available){notice=tr("Monitored VPN engine is unavailable.","মনিটরিং VPN ইঞ্জিন অনুপলব্ধ।");return}
                     if(CountryVpnProfiles.profiles.value[country].isNullOrEmpty()){
                         if(FreeWireProvider.listed(country))providerSetup=country

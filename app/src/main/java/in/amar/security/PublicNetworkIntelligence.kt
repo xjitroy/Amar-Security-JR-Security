@@ -36,6 +36,9 @@ internal object PublicNetworkIntelligence {
     // Reader and feed snapshots owned exclusively by the single analysis coroutine.
     private var geo:Reader?=null
     private var geoVersion:YearMonth?=null
+    private data class BlockSnapshot(val values:Set<String>,val at:Long)
+    @Volatile private var ipSnapshot:BlockSnapshot?=null
+    @Volatile private var domainSnapshot:BlockSnapshot?=null
     private var ips:Set<String>?=null
     private var domains:Set<String>?=null
     private var ipAt=0L
@@ -102,7 +105,7 @@ internal object PublicNetworkIntelligence {
                 runCatching{
                     val data=fetch(IP_URL,1024*1024).toString(Charsets.UTF_8)
                     val checked=parseIpFeed(data)
-                    ips=checked;ipAt=SystemClock.elapsedRealtime()
+                    ips=checked;ipAt=SystemClock.elapsedRealtime();ipSnapshot=BlockSnapshot(checked,ipAt)
                     update{it.copy(ipCount=ips?.size,ipUpdated=System.currentTimeMillis())}
                 }
             }
@@ -110,7 +113,8 @@ internal object PublicNetworkIntelligence {
                 nextDomain=now+DAY
                 runCatching{
                     val data=fetch(DOMAIN_URL,8*1024*1024).toString(Charsets.UTF_8)
-                    domains=parseDomainFeed(data);domainAt=SystemClock.elapsedRealtime()
+                    val checked=parseDomainFeed(data)
+                    domains=checked;domainAt=SystemClock.elapsedRealtime();domainSnapshot=BlockSnapshot(checked,domainAt)
                     update{it.copy(domainCount=domains?.size,domainUpdated=System.currentTimeMillis())}
                 }.onFailure{nextDomain=now+60*60000L}
             }
@@ -164,6 +168,15 @@ internal object PublicNetworkIntelligence {
             "Observed outgoing sample · "+owner+" · "+s.mode+" · IP "+s.ip+
                 (s.domain?.let{" · DNS question "+it}?:"")+" · "+source+
                 ". Not proof of infection or successful connection.",category="Security"))
+    }
+    /** Pure lookup against atomically published, validated immutable feeds.
+     * No disk, DNS, network requests or lock contention on the packet path. */
+    fun blocks(ip:String,domain:String?):Boolean{
+        val now=SystemClock.elapsedRealtime()
+        val a=ipSnapshot
+        if(a!=null&&now-a.at in 0..IP_TTL&&ip in a.values)return true
+        val b=domainSnapshot
+        return b!=null&&now-b.at in 0..DOMAIN_TTL&&domain!=null&&domain.lowercase(Locale.ROOT).trimEnd('.') in b.values
     }
     internal fun parseIpFeed(text:String):Set<String>{
         check(text.length<=1024*1024&&text.contains("Feodo Tracker Botnet C2 IP Blocklist")&&text.contains("(recommended)"))

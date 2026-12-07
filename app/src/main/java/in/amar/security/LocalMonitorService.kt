@@ -40,6 +40,7 @@ class LocalMonitorService:VpnService(){
     }
     private val running=AtomicBoolean(false)
     private var filtering=false
+    @Volatile private var feedBlocking=false
     @Volatile private var upstream:Network?=null
     @Volatile private var tun:ParcelFileDescriptor?=null
     private var worker:Thread?=null
@@ -68,6 +69,7 @@ class LocalMonitorService:VpnService(){
             val caps=cm.getNetworkCapabilities(net)?:error("No network capabilities")
             check(!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
             filtering=VpnBrowsingProtection.enabled(this)
+            feedBlocking=VpnBrowsingProtection.feedBlocking(this)
             val dns=if(filtering)VpnBrowsingProtection.resolvers(true) else cm.getLinkProperties(net)?.dnsServers.orEmpty()
             check(dns.isNotEmpty())
             upstream=net
@@ -102,6 +104,7 @@ class LocalMonitorService:VpnService(){
     // the selected physical network before connect; never expose raw sockets.
     @Suppress("unused") fun nativeRunning():Boolean{
         val net=upstream?:return false
+        LiveNetworkEvidence.flush()
         return running.get()&&runCatching{
             VpnService.prepare(this)==null&&ready(this)&&cm.getNetworkCapabilities(net)?.let{!it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)}==true
         }.getOrDefault(false)
@@ -116,6 +119,7 @@ class LocalMonitorService:VpnService(){
     @Suppress("unused") fun nativeObservation(proto:Int,src:String,sp:Int,dst:String,dp:Int,bytes:Int,domain:String){
         if(running.get())LiveNetworkEvidence.observe(this,proto,src,sp,dst,dp,bytes,domain)
     }
+    @Suppress("unused") fun nativeThreatBlock(ip:String,domain:String):Boolean = running.get()&&feedBlocking&&PublicNetworkIntelligence.blocks(ip,domain.takeIf{it.isNotBlank()})
     @Suppress("unused") fun nativeUnsupported(){LiveNetworkEvidence.unsupported()}
     private fun requestStop(){running.set(false);if(worker==null){runCatching{tun?.close()};stopSelf()}}
     override fun onRevoke(){requestStop();super.onRevoke()}

@@ -282,3 +282,5 @@ Threat-specific data actions: selected-app metered restriction via authorized Sh
 Threat isolation candidate: selected-app full-route local discard VPN with conservative system data eligibility, explicit consent, periodic revalidation and stop. Cannot coexist with normal/monitoring VPN; not guaranteed full isolation of system-mediated traffic. Validation pending. No APK.
 
 Full scan cadence replaced with default 14 days (custom 1–365); persistent full report and no reopen/database-triggered full scan; targeted package queue, metadata reconciliation, known-network-match and notification-anomaly targeting, opt-in SAF file/folder hash check. Scoped access and bounded coverage; latest CI/device pending. No APK.
+
+Continuation: 7-workstream plan; local bounded TCP admission epoch recycle when drained, fresh validated public feed blocking in monitored modes (default on with independent settings switch), disallow silently unmonitored mode while feed blocking active, periodic live ledger flush. Tests/device verification pending; pending TCP lifecycle and all packet coverage not certified. No APK.

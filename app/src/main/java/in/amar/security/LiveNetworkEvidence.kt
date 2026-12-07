@@ -24,6 +24,7 @@ internal object LiveNetworkEvidence{
         entries.clear();unsupportedCount=0;omitted=0;lastPublish=0;mode=modeName;active=true;PublicNetworkIntelligence.begin();publish()
     }
     @Synchronized fun end(){active=false;PublicNetworkIntelligence.end();publish()}
+    @Synchronized fun flush(){if(active&&SystemClock.elapsedRealtime()-lastPublish>=1000)publish()}
     @Synchronized fun clear(){entries.clear();unsupportedCount=0;omitted=0;publish()}
     @Synchronized fun unsupported(){
         if(!active)return

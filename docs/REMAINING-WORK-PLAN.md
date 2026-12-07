@@ -1,0 +1,9 @@
+# Seven remaining workstreams (owner continuation)
+1. Validate exact current scan scheduling and all prior Android/Rust changes. Fix real compiler/test failures, retain strict acceptance.
+2. Authorized free server provisioning: official public provider integration; no bypass or invented API; VPN Gate OpenVPN needs separately audited transport. Free country coverage and credentials unavailable remain blocked.
+3. Guarded switching: preserve TUN, strict country/probe gating, same-shape pool, bounded retries, fail closed; device test and incompatible profile handover remain open.
+4. Local TCP/UDP: recycle drained stack epochs at bounded admissions while keeping TUN; pending SYN lifecycle and UDP behavior, extension/fragment/ICMP coverage and actual device testing remain open.
+5. Website protection: fresh validated exact public threat endpoint feed drop in both monitored data planes, independent switch (default on), no country block or TLS interception. Not full URL or encrypted DNS coverage.
+6. Scoped download checks: file hash, next implement APK-pattern scan through isolated descriptor with resource limits, watch only explicitly authorized storage.
+7. System-app network restriction: verify selected-app isolation and recovery; keep core/shared UID exclusions. Android one-VPN slot and privileged system bypass limits remain. No destructive automatic actions.
+No final APK or release certification before validation.
