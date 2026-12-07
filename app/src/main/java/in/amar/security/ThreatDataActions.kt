@@ -54,6 +54,7 @@ internal fun openThreatDataSettings(c:Context,a:AppEntry):Boolean {
     },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Restrict background data","ব্যাকগ্রাউন্ড ডেটা বন্ধ করুন"))}
     if(saved!=null)MotionTextButton(enabled=!busy,onClick={restore=saved}){Text(tr("Restore previous data policy","আগের ডেটা পলিসি ফেরান"))}
     MotionTextButton(enabled=!busy,onClick={settings()}){Text(tr("App info / data & permissions","অ্যাপ তথ্য / ডেটা ও অনুমতি"))}
+    ThreatIsolationPanel(a,bn,direct)
     if(onNetwork!=null)MotionTextButton(onClick=onNetwork){Text(tr("Review network firewall","নেটওয়ার্ক ফায়ারওয়াল দেখুন"))}
     Text(tr("Direct control requires authorized Shizuku and verified eligibility. It restricts metered background data, not all Wi-Fi or foreground traffic. If unsupported, Android app info opens. Only the selected app is changed.","সরাসরি নিয়ন্ত্রণে অনুমোদিত Shizuku ও যাচাইকৃত যোগ্যতা প্রয়োজন। এটি মিটারড ব্যাকগ্রাউন্ড ডেটা সীমিত করে, সব Wi-Fi বা foreground ট্রাফিক নয়। অসমর্থিত হলে Android app info খুলবে। শুধু নির্বাচিত অ্যাপ বদলাবে।"),style=MaterialTheme.typography.bodySmall)
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())

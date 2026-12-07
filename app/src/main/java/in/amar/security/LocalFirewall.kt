@@ -119,10 +119,10 @@ class LocalFirewallService:VpnService() {
         internal const val STOP="in.amar.security.firewall.STOP"
         private const val CHANNEL="local_firewall"
         private const val NOTIFICATION_ID=4201
-        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any",inspectDns:Boolean=false,forwardUdp:Boolean=false,foregroundOnly:Boolean=false,reviewUdpEndpoints:Boolean=false) {
+        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any",inspectDns:Boolean=false,forwardUdp:Boolean=false,foregroundOnly:Boolean=false,reviewUdpEndpoints:Boolean=false,threatIsolation:Boolean=false) {
             context.startForegroundService(Intent(context,LocalFirewallService::class.java)
                 .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
-                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport).putExtra("inspect_dns",inspectDns).putExtra("forward_udp",forwardUdp).putExtra("foreground_only",foregroundOnly).putExtra("review_udp_endpoints",reviewUdpEndpoints))
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport).putExtra("inspect_dns",inspectDns).putExtra("forward_udp",forwardUdp).putExtra("foreground_only",foregroundOnly).putExtra("review_udp_endpoints",reviewUdpEndpoints).putExtra("threat_isolation",threatIsolation))
         }
     }
     private fun transportMatches(required:String):Boolean=runCatching{
@@ -158,8 +158,8 @@ class LocalFirewallService:VpnService() {
             val bn=ExperiencePreferences.language(this)=="bn"
             val open=PendingIntent.getActivity(this,4201,Intent(this,MainActivity::class.java).putExtra("open_network_review",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notification=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock)
-                .setContentTitle(if(bn)"Amar Security · লোকাল VPN" else "Amar Security · Local VPN")
-                .setContentText(if(bn)"নির্বাচিত নেটওয়ার্ক সেশন" else "Selected network session")
+                .setContentTitle("Amar Secure VPN")
+                .setContentText(if(intent.getBooleanExtra("threat_isolation",false)){if(bn)"নির্বাচিত অ্যাপের নেটওয়ার্ক বিচ্ছিন্নকরণ" else "Selected-app network isolation"}else if(bn)"নির্বাচিত নেটওয়ার্ক সেশন" else "Selected network session")
                 .setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setOngoing(true).setOnlyAlertOnce(true).addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Stop",stop).build()).build()
             if(Build.VERSION.SDK_INT>=34) startForeground(NOTIFICATION_ID,notification,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -172,7 +172,9 @@ class LocalFirewallService:VpnService() {
             if(Build.VERSION.SDK_INT>=33) registerReceiver(packageChanges,filter,Context.RECEIVER_NOT_EXPORTED)
             else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(packageChanges,filter)
             registered=true
-            check(firewallEligible(this,pkg,uid,signature,updated)){"Target identity or eligibility changed"}
+            val isolation=intent.getBooleanExtra("threat_isolation",false)
+            fun targetEligible()=if(isolation)ThreatDataEligibility.allowed(this,pkg,uid,signature,updated) else firewallEligible(this,pkg,uid,signature,updated)
+            check(targetEligible()){"Target identity or eligibility changed"}
             check(!GlobalVpnControllerService.status.value.active&&!LocalMonitorService.status.value.active&&!readVpnPolicy(this).startupBlocked){"Existing VPN or policy evidence prevents startup"}
             check(prepare(this)==null){"VPN consent missing"}
             check(!isAlwaysOn && !isLockdownEnabled){"Always-on/lockdown not supported"}
@@ -181,6 +183,7 @@ class LocalFirewallService:VpnService() {
             check(transport in setOf("any","wifi","mobile")&&transportMatches(transport)){"Selected transport unavailable"}
             val destination=intent.getStringExtra("destination")
             val forwardUdp=intent.getBooleanExtra("forward_udp",false)
+            if(isolation)check(!forwardUdp&&destination==null&&transport=="any"&&!intent.getBooleanExtra("observe",false)&&!intent.getBooleanExtra("inspect_dns",false)){"Threat isolation must be a full-route discard session"}
             val routes=if(forwardUdp)selectedUdpRoutes(destination ?: error("Numeric hosts required")) ?: error("Invalid numeric hosts") else listOfNotNull(destination?.let{NativeCore.numericHostRoute(it) ?: error("Invalid numeric destination")})
             val foregroundOnly=forwardUdp&&intent.getBooleanExtra("foreground_only",false)
             val reviewUdpEndpoints=forwardUdp&&intent.getBooleanExtra("review_udp_endpoints",false)
@@ -201,6 +204,7 @@ class LocalFirewallService:VpnService() {
             val minutes=intent.getIntExtra("minutes",0)
             check(minutes in setOf(0,15,30,60)&&(!(forwardUdp||intent.getBooleanExtra("observe",false))||minutes!=0)){"Invalid time limit"}
             check(!readVpnPolicy(this).startupBlocked){"VPN conflict or policy changed"}
+            check(targetEligible()){"Target identity or eligibility changed"}
             val fd=builder.establish() ?: error("VPN not established")
             tunnel=fd
             val observe=!forwardUdp&&intent.getBooleanExtra("observe",false)
@@ -216,11 +220,19 @@ class LocalFirewallService:VpnService() {
                 val pollSet=arrayOf(poll)
                 var nextSample=0L
                 var nextTransportCheck=0L
+                var nextEligibilityCheck=0L
                 var forwarder:UdpForwarder?=null
                 try {
                     if(forwardUdp)forwarder=UdpForwarder(this,pkg,udpHosts,requireNotNull(network),fd.fileDescriptor,udpToken,foregroundOnly,reviewUdpEndpoints)
                     while(active&&tunnel===fd) {
                         val nowElapsed=android.os.SystemClock.elapsedRealtime()
+                        if(isolation&&nowElapsed>=nextEligibilityCheck){
+                            nextEligibilityCheck=nowElapsed+15000L
+                            if(!targetEligible()){
+                                android.os.Handler(mainLooper).post{if(active&&tunnel===fd)finish("Stopped: target eligibility changed")}
+                                break
+                            }
+                        }
                         if(transport!="any"&&nowElapsed>=nextTransportCheck){
                             nextTransportCheck=nowElapsed+1000L
                             if(!transportMatches(transport)){

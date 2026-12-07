@@ -278,3 +278,5 @@ User-requested false-positive acknowledgement: app identity/detection-bound loca
 Native system role classification: expected native core permissions/activity excluded from routine heuristic findings, verified expected Google admin roles exempt from admin heuristic, unknown user admins separate review; system APK hash/pattern evidence separate urgent category, no fake removal or silent suppression, system settings and endpoint firewall guidance. Source/device validation pending. No APK.
 
 Threat-specific data actions: selected-app metered restriction via authorized Shizuku with recovery/readback and conservative nonessential system data-only eligibility; native app-info fallback. Full per-system-app Wi-Fi/mobile isolation and device verification remain incomplete. No APK.
+
+Threat isolation candidate: selected-app full-route local discard VPN with conservative system data eligibility, explicit consent, periodic revalidation and stop. Cannot coexist with normal/monitoring VPN; not guaranteed full isolation of system-mediated traffic. Validation pending. No APK.
