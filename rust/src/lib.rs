@@ -25,3 +25,5 @@ pub mod automation;
 pub mod lifecycle;
 
 pub mod netpolicy;
+
+pub mod special_access;
