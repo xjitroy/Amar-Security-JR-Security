@@ -60,6 +60,9 @@ object NativeCore {
     private external fun standbyTransition(before:Int,after:Int):String?
     fun reportedStandby(raw:String):Int?=if(loaded)runCatching{standbyBucket(raw).takeIf{it>=0}}.getOrNull()else null
     fun standbyCommand(before:Int,after:Int):String?=if(loaded)runCatching{standbyTransition(before,after)}.getOrNull()else null
+    private external fun sensorPermissionState(raw:String,pkg:String,permission:String):String?
+    fun sensorGrantEvidence(raw:String,pkg:String,permission:String):String?=
+        if(loaded)runCatching{sensorPermissionState(raw,pkg,permission)}.getOrNull()else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
