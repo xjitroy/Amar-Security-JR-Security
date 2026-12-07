@@ -100,3 +100,17 @@ pub extern "system" fn Java_in_amar_security_NativeCore_powerAnalysis(mut env:JN
     let previous:Option<String>=if previous.is_null(){None}else{match env.get_string(&previous){Ok(v)=>Some(v.into()),Err(_)=>return std::ptr::null_mut()}};
     crate::power_history::analyze_json(&current,previous.as_deref()).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_profileTarget(
+    mut env:JNIEnv,_obj:JObject,profile:JString,package:JString,
+    protected:jboolean,system:jboolean,use_ms:jni::sys::jlong
+)->jstring{
+    let profile:String=match env.get_string(&profile){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let package:String=match env.get_string(&package){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let Some(profile)=crate::profiles::Profile::parse(&profile)else{return std::ptr::null_mut()};
+    let d=crate::profiles::advise(profile,&package,crate::profiles::Evidence{
+        protected:protected!=0,system:system!=0,reviewed_system:false,foreground_ms:u64::try_from(use_ms).ok()
+    });
+    crate::profiles::aosp_target(d).and_then(|v|env.new_string(v).ok()).map(|v|v.into_raw()).unwrap_or(std::ptr::null_mut())
+}
