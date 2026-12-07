@@ -154,6 +154,7 @@ class MainActivity: ComponentActivity() {
                         Text(a.label,style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()}); Text(a.packageName)
                         Text("Version ${a.version} · SDK ${a.targetSdk} · UID ${a.uid}")
                         Text(if(a.system) "System app · review required" else "User app")
+                        Text(when(a.launcherDeclared){true->"Visible launcher declaration";false->"No visible launcher declaration";null->"Launcher evidence unavailable"})
                         Text(a.protectionStatus ?: "Protection evidence unavailable")
                         Text("UID scope: ${if(a.uniqueUid) "One visible package" else "Shared or unverified"}")
                         Text("Signing SHA-256: ${a.signatureSha256 ?: "Unavailable"}",style=MaterialTheme.typography.bodySmall)
@@ -197,6 +198,7 @@ class MainActivity: ComponentActivity() {
                             PermissionAuditPanel(a)
                             ActivityHistoryPanel(a)
                             SystemReviewPanel(a)
+                            AppLifecyclePanel(a)
                         }
                         if(notificationAccess && notificationCounts.active) {
                             val count=notificationCounts.counts[a.packageName] ?: 0
@@ -269,11 +271,12 @@ class MainActivity: ComponentActivity() {
                             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected=filter=="Disabled",onClick={filter="Disabled"},label={Text("Disabled")})
                                 FilterChip(selected=filter=="Reviewed",onClick={filter="Reviewed"},label={Text("Reviewed system")})
+                                FilterChip(selected=filter=="No launcher",onClick={filter="No launcher"},label={Text("No launcher")})
                                 TextButton(onClick={sort=if(sort=="Name") "Recent" else "Name"}) { Text("Sort: $sort") }
                             }
                         }
                         val matches=list.orEmpty().filter {
-                            (when(filter) {"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;"Reviewed"->it.system&&systemReviewStore.approved(it);else->true}) &&
+                            (when(filter) {"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;"Reviewed"->it.system&&systemReviewStore.approved(it);"No launcher"->it.launcherDeclared==false;else->true}) &&
                             (it.label.contains(query,true)||it.packageName.contains(query,true))
                         }
                         val filtered=if(sort=="Recent") matches.sortedByDescending { it.lastUpdated } else matches
@@ -343,6 +346,7 @@ class MainActivity: ComponentActivity() {
                         }
                     }
                     "Security" -> {
+                        item { DeviceSecurityPanel() }
                         item { Text("Static app audit",style=MaterialTheme.typography.titleLarge);Text("Indicators are not proof of malware. No remote lookup or score."); Text("Android security patch: ${diagnostics?.securityPatch?.ifBlank { "Unavailable" } ?: "Unavailable"}") }
                         val findings=list.orEmpty().filter{!it.findings.isNullOrBlank()}
                         items(findings,key={it.packageName}) { a -> Tile(a.label,a.findings!!){selected=a} }
