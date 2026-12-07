@@ -19,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private data class PermissionRow(val name:String,val group:String,val protection:String,val granted:Boolean)
-private data class AccessEvidence(val rows:List<PermissionRow>,val accessibility:Boolean?,val admin:Boolean?,val listener:Boolean?,val declaredSpecial:List<String>)
+private data class AccessEvidence(val rows:List<PermissionRow>,val accessibility:Boolean?,val admin:Boolean?,val listener:Boolean?,val declaredSpecial:List<String>,val indicators:String?)
 @Suppress("DEPRECATION")
 private fun scanPermissions(context:Context,app:AppEntry):AccessEvidence?=runCatching{
     val pm=context.packageManager
@@ -53,7 +53,10 @@ private fun scanPermissions(context:Context,app:AppEntry):AccessEvidence?=runCat
         "android.permission.REQUEST_INSTALL_PACKAGES","android.permission.SCHEDULE_EXACT_ALARM","android.permission.USE_EXACT_ALARM",
         "android.permission.MANAGE_EXTERNAL_STORAGE","android.permission.WRITE_SETTINGS")}
         .map{it.name}
-    AccessEvidence(rows,accessibility,admin,listener,special)
+    val fresh=pm.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
+    if(fresh.applicationInfo?.uid!=app.uid||fresh.lastUpdateTime!=app.lastUpdated||signingDigest(fresh)!=app.signatureSha256)return@runCatching null
+    val indicators=NativeCore.reviewPrivacy(rows.filter{it.granted&&it.protection=="Dangerous / runtime"}.map{it.name},accessibility==true,admin==true,listener==true)
+    AccessEvidence(rows,accessibility,admin,listener,special,indicators)
 }.getOrNull()
 
 @Composable
@@ -88,6 +91,9 @@ internal fun PermissionAuditPanel(app:AppEntry){
             Text("Active device admin: "+status(r.admin))
             Text("Enabled notification listener: "+status(r.listener))
             Text("Granted dangerous permissions: "+r.rows.count{it.granted&&it.protection=="Dangerous / runtime"})
+            Text("Privacy review indicators",style=MaterialTheme.typography.titleSmall)
+            Text(r.indicators?.takeIf{it.isNotBlank()} ?: if(r.indicators==null)"Native review unavailable" else "No configured combination detected in visible evidence",style=MaterialTheme.typography.bodySmall)
+            Text("Indicators are not spyware detection; unknown roles and unavailable evidence are not proof of safety.",style=MaterialTheme.typography.bodySmall)
             FilterChip(selected=dangerousOnly,onClick={dangerousOnly=!dangerousOnly},label={Text(if(dangerousOnly)"Runtime only" else "All declared permissions")})
             val visible=r.rows.filter{!dangerousOnly||it.protection=="Dangerous / runtime"}
             for(row in visible.take(100)){
