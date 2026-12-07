@@ -80,3 +80,21 @@ mod reversible_tests {
                     "RUN_ANY_IN_BACKGROUND: deny"] {assert_eq!(reversible_mode(raw),None);}
     }
 }
+
+/// For system qualification, only a reported default-allow state or an
+/// explicit ignore state is recognized. An explicit allow row is ambiguous:
+/// AOSP can retain an operation row even when its mode equals the default.
+pub fn system_trial_state(raw:&str)->Option<&'static str>{
+    let e=parse(raw)?;
+    if e.uid.is_some(){return None;}
+    match(e.package,e.default){
+        (None,Some(Mode::Allow))=>Some("default_allow"),
+        (Some(Mode::Ignore),None)=>Some("ignore"),
+        _=>None,
+    }
+}
+#[cfg(test)]mod system_trial_tests{
+    use super::*;
+    #[test]fn known(){assert_eq!(system_trial_state("No operations.\nDefault mode: allow"),Some("default_allow"));assert_eq!(system_trial_state("RUN_ANY_IN_BACKGROUND: ignore"),Some("ignore"));}
+    #[test]fn refuses_ambiguous(){for s in ["RUN_ANY_IN_BACKGROUND: allow","RUN_ANY_IN_BACKGROUND: default","Uid mode: RUN_ANY_IN_BACKGROUND: ignore","No operations.\nDefault mode: ignore"]{assert!(system_trial_state(s).is_none());}}
+}
