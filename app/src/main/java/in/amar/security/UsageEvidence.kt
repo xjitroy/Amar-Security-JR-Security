@@ -14,13 +14,13 @@ internal data class UsageEvidence(
 )
 
 /** Uses local Android usage history only. An empty or unavailable result is not zero background use. */
+internal fun usageAccessGranted(context:Context):Boolean = runCatching {
+    context.getSystemService(AppOpsManager::class.java)?.unsafeCheckOpNoThrow(
+        AppOpsManager.OPSTR_GET_USAGE_STATS,Process.myUid(),context.packageName)==AppOpsManager.MODE_ALLOWED
+}.getOrDefault(false)
+
 internal fun readUsageEvidence(context: Context): UsageEvidence {
-    val ops = context.getSystemService(AppOpsManager::class.java)
-    val granted = runCatching {
-        ops?.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) ==
-            AppOpsManager.MODE_ALLOWED
-    }.getOrDefault(false)
-    if (!granted) return UsageEvidence(false, null, null)
+    if (!usageAccessGranted(context)) return UsageEvidence(false, null, null)
     return runCatching {
         val end = System.currentTimeMillis()
         val start = Calendar.getInstance().apply {

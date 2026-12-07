@@ -36,6 +36,7 @@ private fun nativeIdentity(c:Context,a:AppEntry):Boolean=runCatching{
 @Composable internal fun NativeControlList(notification:Boolean,kind:Int,apps:List<AppEntry>?,refresh:Int,ready:Boolean,onDirect:()->Unit){
     val c=LocalContext.current
     val scope=rememberCoroutineScope()
+    val access=rememberAccessState(refresh)
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(en:String,b:String)=if(bn)b else en
     var query by remember{mutableStateOf("")}
@@ -81,12 +82,14 @@ private fun nativeIdentity(c:Context,a:AppEntry):Boolean=runCatching{
         Text(tr("Android settings mode","Android সেটিংস মোড"),style=MaterialTheme.typography.titleMedium)
         Text(tr("No Shizuku required. Read available evidence and change settings in Android. Bulk direct changes require an authorized supported adapter.","Shizuku লাগবে না। উপলব্ধ তথ্য দেখুন ও Android সেটিংসে পরিবর্তন করুন। সরাসরি একসঙ্গে পরিবর্তনের জন্য অনুমোদিত সমর্থিত অ্যাডাপ্টার প্রয়োজন।"),style=MaterialTheme.typography.bodySmall)
         if(notification){
-            TextButton(onClick={settings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Notification count access","নোটিফিকেশন গণনার অনুমতি"))}
+            if(access?.listener==false)TextButton(onClick={settings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Grant notification access","নোটিফিকেশন গণনার অনুমতি"))}
+            else if(access?.listener==true)Text(tr("✓ Notification access granted","✓ নোটিফিকেশন অনুমতি আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
         }else if(kind==0){
             TextButton(onClick={settings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Battery optimization settings","ব্যাটারি অপ্টিমাইজেশন সেটিংস"))}
         }else{
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                TextButton(onClick={settings(Settings.ACTION_USAGE_ACCESS_SETTINGS)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(tr("Usage access","Usage Access"))}
+                if(access?.usage==false)TextButton(onClick={settings(Settings.ACTION_USAGE_ACCESS_SETTINGS)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(tr("Grant usage access","Usage Access দিন"))}
+                else if(access?.usage==true)Text(tr("✓ Usage access granted","✓ Usage Access আছে"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                 TextButton(onClick={settings(Settings.ACTION_DATA_USAGE_SETTINGS)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(tr("Data settings","ডেটা সেটিংস"))}
             }
         }

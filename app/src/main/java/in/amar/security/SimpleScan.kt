@@ -55,8 +55,13 @@ internal suspend fun dataReview(c:Context,apps:List<AppEntry>,now:Long):Map<Int,
     }catch(e:CancellationException){throw e}catch(_:Exception){null}
 }
 
+private val scanMutex=kotlinx.coroutines.sync.Mutex()
+internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onProgress:suspend (Int)->Unit):SimpleScanResult{
+    scanMutex.lock()
+    try{return scanSimpleUnlocked(c,apps,ready,onProgress)}finally{scanMutex.unlock()}
+}
 @Suppress("DEPRECATION")
-internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onProgress:suspend (Int)->Unit):SimpleScanResult=withContext(Dispatchers.IO){
+private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boolean,onProgress:suspend (Int)->Unit):SimpleScanResult=withContext(Dispatchers.IO){
     val now=System.currentTimeMillis()
     val findings=mutableListOf<SimpleFinding>()
     val limits=mutableListOf<String>()

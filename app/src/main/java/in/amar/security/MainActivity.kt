@@ -41,6 +41,7 @@ class MainActivity: ComponentActivity() {
     override fun attachBaseContext(newBase:Context) { super.attachBaseContext(ExperiencePreferences.localizedContext(newBase)) }
     private var revision by mutableIntStateOf(0)
     private var inventoryRevision by mutableIntStateOf(0)
+    private var openRevision by mutableIntStateOf(0)
     private val binderReceived=Shizuku.OnBinderReceivedListener { runOnUiThread { revision++ } }
     private val binderDead=Shizuku.OnBinderDeadListener { runOnUiThread { revision++ } }
     private val permissionResult=Shizuku.OnRequestPermissionResultListener { _,_ -> runOnUiThread { revision++ } }
@@ -53,11 +54,12 @@ class MainActivity: ComponentActivity() {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
             SecurityTheme(if(theme=="system")"dynamic" else theme) {
                 QuickEntrance {
-                    SimpleDashboard(revision,inventoryRevision)
+                    SimpleDashboard(revision,inventoryRevision,openRevision)
                 }
             }
         }
     }
+    override fun onStart(){super.onStart();openRevision++}
     override fun onResume() { super.onResume(); revision++; inventoryRevision++ }
     override fun onDestroy() {
         Shizuku.removeBinderReceivedListener(binderReceived)

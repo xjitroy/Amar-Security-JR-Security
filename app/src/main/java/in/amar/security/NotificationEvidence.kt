@@ -27,7 +27,10 @@ class NotificationEvidenceService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.user != android.os.Process.myUserHandle()) return
         val pkg = sbn.packageName
-        if (pkg != packageName) NotificationEvidence.posted(pkg,sbn.notification.channelId)
+        if (pkg != packageName) {
+            NotificationEvidence.posted(pkg,sbn.notification.channelId)
+            if(NotificationEvidence.anomalyPulse(pkg))SmartScanEvents.notificationAnomaly(applicationContext)
+        }
         else SelfNotificationTest.observe(sbn.id,sbn.tag)
     }
 }
@@ -64,6 +67,12 @@ internal object NotificationEvidence {
                 if(set.size<16&&set.add(channelId))channelCount++
             }
         }
+    }
+    fun anomalyPulse(pkg:String):Boolean=synchronized(lock){
+        resetIfNeeded()
+        val count=counts[pkg]?:0L
+        val elapsed=beganAt?.let{System.currentTimeMillis()-it}?:0L
+        active&&count>=20&&count%20==0L&&excessiveNotifications(count,elapsed)
     }
     fun channelsFor(pkg:String):List<String> = synchronized(lock){
         resetIfNeeded()

@@ -198,3 +198,6 @@ Foreground batch REST v3 GET /files/{sha256}, explicit authorized-use consent, s
 
 ## Smart behavior review
 Rust thresholds for long observed service activity, high OS background-state bytes, notification rate and correlated service/data indicators; Kotlin one-pass bounded UsageEvents reader merges completed overlapping foreground-service intervals, never infers missing events. Grouped findings and rate-normalized charged-period battery estimates (min 2h, selected 20, not background-only). Scheduled local scan uses same evidence without Shizuku. No malware classification from usage. Network partner candidates reviewed in docs/NETWORK-TRACKING-QUALIFICATION.md; no third-party code or VPN activation yet. Source/device validation pending, no APK.
+
+## Automatic scanning and access-state UI correction
+Every foreground entry starts a local review after fresh inventory; no blocking splash or duplicate concurrent scans. Default Smart Run auto (6h), user Off preserved, schedule/event jobs separated, process-visible install/update and notification rate triggers coalesced with 15min cooldown; Android may defer or miss events while process dead. No automatic VPN or remote VirusTotal requests. Central usage/listener/posting readback refreshed on resume; granted buttons replaced with status. No device confirmation yet. CI pending; no APK.

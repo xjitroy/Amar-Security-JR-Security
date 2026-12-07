@@ -26,38 +26,57 @@ import rikka.shizuku.Shizuku
 
 private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDULE, VIRUSTOTAL }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun SimpleDashboard(refresh:Int,inventoryRefresh:Int){
+@Composable internal fun SimpleDashboard(refresh:Int,inventoryRefresh:Int,openRevision:Int){
     val c=LocalContext.current
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(en:String,b:String)=if(bn)b else en
     val scope=rememberCoroutineScope()
+    val access=rememberAccessState(refresh)
     var page by remember{mutableStateOf(Page.HOME)}
     var apps by remember{mutableStateOf<List<AppEntry>?>(null)}
     var status by remember{mutableStateOf(ShizukuState.UNKNOWN)}
     var scan by remember{mutableStateOf<SimpleScanResult?>(null)}
     var scanJob by remember{mutableStateOf<Job?>(null)}
     var progress by remember{mutableIntStateOf(0)}
+    var handledOpen by remember{mutableIntStateOf(0)}
+    var scanTotal by remember{mutableIntStateOf(0)}
+    var loading by remember{mutableStateOf(true)}
+    var scanMessage by remember{mutableStateOf("")}
     var setupError by remember{mutableStateOf(false)}
     var menu by remember{mutableStateOf(false)}
     val ready=status==ShizukuState.READY
     LaunchedEffect(refresh){status=withContext(Dispatchers.IO){ShizukuSetup.state(c)}}
-    LaunchedEffect(inventoryRefresh){
-        withFrameNanos{}
-        apps=withContext(Dispatchers.IO){
-            val work=kotlin.coroutines.coroutineContext
-            try{inventory(c){work.ensureActive()}}catch(e:CancellationException){throw e}catch(_:Exception){null}
-        }
-    }
-    fun startScan(){
-        val list=apps ?: return
-        if(scanJob!=null)return
-        page=Page.SCAN;scan=null;progress=0
-        scanJob=scope.launch{
-            try{scan=scanSimple(c,list,ready){done->withContext(Dispatchers.Main.immediate){progress=done}}}
-            catch(e:CancellationException){throw e}
-            catch(_:Exception){scan=SimpleScanResult(null,list.size,emptyList(),listOf("Scan unavailable"))}
+    fun startScan(list:List<AppEntry> = apps.orEmpty(),openResults:Boolean=true){
+        if(openResults)page=Page.SCAN
+        if(scanJob!=null||list.isEmpty())return
+        scan=null;progress=0;scanTotal=list.size;scanMessage=""
+        val job=scope.launch(start=kotlinx.coroutines.CoroutineStart.LAZY){
+            try{
+                val authorized=withContext(Dispatchers.IO){ShizukuSetup.state(c)==ShizukuState.READY}
+                scan=scanSimple(c,list,authorized){done->withContext(Dispatchers.Main.immediate){progress=done}}
+            }catch(e:CancellationException){scanMessage=tr("Scan canceled","স্ক্যান বাতিল");throw e}
+            catch(_:Exception){scanMessage=tr("Scan unavailable; retry","স্ক্যান করা যায়নি; আবার চেষ্টা করুন")}
             finally{scanJob=null}
         }
+        scanJob=job;job.start()
+    }
+    LaunchedEffect(Unit){withContext(Dispatchers.IO){SimpleSchedule.ensureDefault(c);SmartScanEvents.register(c)}}
+    LaunchedEffect(inventoryRefresh,openRevision){
+        if(openRevision<=0)return@LaunchedEffect
+        loading=true
+        try{
+            withFrameNanos{}
+            val fresh=withContext(Dispatchers.IO){
+                val work=kotlin.coroutines.coroutineContext
+                try{inventory(c){work.ensureActive()}}catch(e:CancellationException){throw e}catch(_:Exception){null}
+            }
+            apps=fresh
+            if(handledOpen!=openRevision){
+                handledOpen=openRevision
+                if(!fresh.isNullOrEmpty())startScan(fresh,false)
+                else if(scanJob==null){scan=null;scanMessage=tr("App inventory unavailable","অ্যাপের তালিকা পাওয়া যায়নি")}
+            }
+        }finally{loading=false}
     }
     fun shizuku(){
         val ok=when(status){
@@ -95,15 +114,21 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                 when(page){
                     Page.HOME->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
                         item{
-                            ElevatedCard(onClick={page=Page.SCAN;if(scanJob==null&&scan==null)startScan()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
+                            ElevatedCard(onClick={page=Page.SCAN;if(scanJob==null&&scan==null&&!loading)startScan()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
                                 Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
                                     Box(Modifier.size(138.dp),contentAlignment=Alignment.Center){
                                         CircularProgressIndicator(progress={(scan?.score?:0)/100f},modifier=Modifier.fillMaxSize(),strokeWidth=10.dp,trackColor=MaterialTheme.colorScheme.surfaceContainerHighest)
                                         Text(scan?.score?.let{"$it/100"}?:"—/100",style=MaterialTheme.typography.headlineMedium)
                                     }
                                     Text(title(Page.SCAN),style=MaterialTheme.typography.titleLarge)
-                                    Text(tr("Tap to scan · observed risks only","স্ক্যান করতে ট্যাপ করুন · পর্যবেক্ষিত ঝুঁকি"),style=MaterialTheme.typography.bodySmall)
-                                    if(apps==null||scanJob!=null)LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    Text(when{
+                                        loading->tr("Preparing automatic scan…","অটোমেটিক স্ক্যান প্রস্তুত হচ্ছে…")
+                                        scanJob!=null->tr("Scanning: $progress / $scanTotal apps","স্ক্যান চলছে: $progress / $scanTotal অ্যাপ")
+                                        scanMessage.isNotBlank()->scanMessage
+                                        scan!=null->tr("Review scan results","স্ক্যানের ফলাফল দেখুন")
+                                        else->tr("Tap to scan","স্ক্যান করতে ট্যাপ করুন")
+                                    },style=MaterialTheme.typography.bodySmall)
+                                    if(loading||scanJob!=null)LinearProgressIndicator(Modifier.fillMaxWidth())
                                 }
                             }
                         }
@@ -137,11 +162,12 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                         item{
                             Text(tr("Network usage review","নেটওয়ার্ক ব্যবহার যাচাই"),style=MaterialTheme.typography.titleLarge)
                             Text(tr("Live app-to-server tracking is not yet available. No VPN is activated and no traffic is interrupted.","লাইভ অ্যাপ-সার্ভার ট্র্যাকিং এখনও নেই। VPN চালু হবে না বা ইন্টারনেট বন্ধ হবে না।"),style=MaterialTheme.typography.bodySmall)
-                            TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
+                            if(access?.usage==false)TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
+                            else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                             SimpleNetworkReview(apps)
                         }
                     }
-                    Page.SCHEDULE->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleScanSchedule()}}
+                    Page.SCHEDULE->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleScanSchedule(refresh)}}
                     Page.VIRUSTOTAL->VirusTotalReview(apps)
                     Page.NOTIFY,Page.POWER,Page.DATA->SimpleControlList(page==Page.NOTIFY,if(page==Page.DATA)1 else 0,apps,ready,refresh){shizuku()}
                     Page.DNS->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleDnsWheel(ready,refresh)}}
@@ -149,9 +175,10 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                         item{
                             Text(scan?.score?.let{"$it/100"}?:tr("Not scored yet","স্কোর এখনও নেই"),style=MaterialTheme.typography.displaySmall)
                             Text(tr("Evidence-based review score, not antivirus certification.","প্রমাণ-ভিত্তিক রিভিউ স্কোর, অ্যান্টিভাইরাস সার্টিফিকেশন নয়।"),style=MaterialTheme.typography.bodySmall)
-                            Button(enabled=apps!=null&&scanJob==null,onClick={startScan()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Scan now","এখন স্ক্যান করুন"))}
-                            if(scanJob!=null){LinearProgressIndicator(Modifier.fillMaxWidth());Text("$progress / ${apps?.size?:0}");TextButton(onClick={scanJob?.cancel()}){Text(tr("Cancel","বাতিল"))}}
+                            Button(enabled=!loading&&!apps.isNullOrEmpty()&&scanJob==null,onClick={startScan()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Scan now","এখন স্ক্যান করুন"))}
+                            if(scanJob!=null){LinearProgressIndicator(Modifier.fillMaxWidth());Text("$progress / $scanTotal");TextButton(onClick={scanJob?.cancel()}){Text(tr("Cancel","বাতিল"))}}
                         }
+                        if(scanMessage.isNotBlank())item{Text(scanMessage)}
                         scan?.let{r->
                             item{Text(tr("Reviewed ${r.checked} visible apps","দেখা গেছে এমন ${r.checked}টি অ্যাপ যাচাই"),style=MaterialTheme.typography.titleMedium)
                                 if(r.findings.isEmpty())Text(tr("No flagged findings in available checks; unobserved risks remain unknown.","উপলব্ধ পরীক্ষায় সতর্কতা নেই; অদেখা ঝুঁকি অজানা।"))}
@@ -181,8 +208,10 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                         }
                         item{
                             SimpleTile("VirusTotal",tr("Review all installed APK reports","সব ইনস্টল করা APK-এর রিপোর্ট যাচাই")){page=Page.VIRUSTOTAL}
-                            TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
-                            TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}}){Text(tr("Grant notification count access","নোটিফিকেশন গণনার অনুমতি দিন"))}
+                            if(access?.usage==false)TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
+                            else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+                            if(access?.listener==false)TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}}){Text(tr("Grant notification count access","নোটিফিকেশন গণনার অনুমতি দিন"))}
+                            else if(access?.listener==true)Text(tr("✓ Notification access granted","✓ নোটিফিকেশন অ্যাক্সেস দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
