@@ -160,6 +160,23 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
             return NativeCore.networkPolicyEvidence(global,allow,deny,uid)
         }finally{Binder.restoreCallingIdentity(token)}
     }
+    @Suppress("DEPRECATION")
+    @Synchronized override fun readSpecialAccess(packageName:String,uid:Int,signature:String,updated:Long,operation:Int):String?{
+        if(!callerAllowed()||!validPackage(packageName))return null
+        val op=when(operation){0->"CAMERA";1->"RECORD_AUDIO";2->"PICTURE_IN_PICTURE";else->return null}
+        val token=Binder.clearCallingIdentity()
+        try{
+            fun matches():Boolean=runCatching{
+                val p=context.packageManager.getPackageInfo(packageName,PackageManager.GET_SIGNING_CERTIFICATES)
+                p.applicationInfo?.uid==uid&&uid in 10000..99999&&p.lastUpdateTime==updated&&signingDigest(p)==signature&&
+                    singlePackageUid(context.packageManager,uid,packageName)
+            }.getOrDefault(false)
+            if(!matches())return null
+            val raw=runBounded(listOf("/system/bin/cmd","appops","get","--user","0",packageName,op),8192) ?: return null
+            if(!matches())return null
+            return NativeCore.specialAccessEvidence(raw,op)
+        }finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -171,7 +188,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(5)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(6)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
