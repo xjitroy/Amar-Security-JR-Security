@@ -179,7 +179,7 @@ class LocalFirewallService:VpnService() {
             val inspectDns=observe&&intent.getBooleanExtra("inspect_dns",false)
             val evidenceToken=DiscardEvidence.reset(if(observe)pkg else null,inspectDns)
             active=true
-            if(udpHost!=null)UdpEvidence.begin(pkg,udpHost)
+            val udpToken=if(udpHost!=null)UdpEvidence.begin(pkg,udpHost)else 0L
             FirewallState.update(if(forwardUdp)"Selected-host IPv4 UDP forwarding established" else if(route==null)"VPN established; selected app routed to discard" else "VPN established; selected host route: $route",pkg,deadline)
             worker=Thread({
                 val poll=StructPollfd().apply{this.fd=fd.fileDescriptor;events=OsConstants.POLLIN.toShort()}
@@ -188,7 +188,7 @@ class LocalFirewallService:VpnService() {
                 var nextTransportCheck=0L
                 var forwarder:UdpForwarder?=null
                 try {
-                    if(udpHost!=null)forwarder=UdpForwarder(this,pkg,udpHost,requireNotNull(network),fd.fileDescriptor)
+                    if(udpHost!=null)forwarder=UdpForwarder(this,pkg,udpHost,requireNotNull(network),fd.fileDescriptor,udpToken)
                     while(active&&tunnel===fd) {
                         forwarder?.tick()
                         val nowElapsed=android.os.SystemClock.elapsedRealtime()
