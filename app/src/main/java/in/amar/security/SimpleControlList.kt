@@ -20,6 +20,13 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
     val c=LocalContext.current
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(en:String,b:String)=if(bn)b else en
+    var nativeOnly by remember{mutableStateOf(false)}
+    if(!ready||nativeOnly){
+        NativeControlList(notification,kind,apps,refresh,ready,{
+            if(ready)nativeOnly=false else connect()
+        })
+        return
+    }
     val scope=rememberCoroutineScope()
     val policy=remember(c){SimplePolicyStore(c)}
     val notifications=remember(c){NotificationChangeStore(c)}
@@ -73,7 +80,7 @@ private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolea
     }
     val modes=if(kind==0)listOf("restricted","smart","always")else listOf("blocked","default","exempt")
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(!ready){Button(onClick=connect,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Connect Shizuku","Shizuku কানেক্ট করুন"))};return@Column}
+        TextButton(onClick={nativeOnly=true},enabled=!busy,modifier=Modifier.heightIn(min=48.dp)){Text(tr("Android settings mode · no Shizuku needed","Android সেটিংস মোড · Shizuku লাগবে না"))}
         Text(if(notification)tr("Select apps and confirm ON or OFF.","অ্যাপ বেছে ON বা OFF নিশ্চিত করুন।")
             else if(kind==0)tr("Android policy: Restrict / Smart optimized / Doze exemption. OEM behavior may differ.","Android পলিসি: বন্ধ / স্মার্ট অপ্টিমাইজ / Doze exemption। OEM ভিন্ন হতে পারে।")
             else tr("Metered background data only; foreground mobile access is not blocked.","শুধু মিটারড ব্যাকগ্রাউন্ড ডেটা; সামনে চলা মোবাইল ডেটা বন্ধ হয় না।"),style=MaterialTheme.typography.bodySmall)
