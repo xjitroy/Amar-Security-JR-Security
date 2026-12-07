@@ -32,6 +32,8 @@ jobs:
       - run: rustup update stable && rustup default stable
       - run: cargo test --manifest-path rust/Cargo.toml --all-targets
       - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+      - name: Isolated dual-stack TCP qualification (host only)
+        run: cargo test --manifest-path rust/tcp-lab/Cargo.toml --all-targets
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
