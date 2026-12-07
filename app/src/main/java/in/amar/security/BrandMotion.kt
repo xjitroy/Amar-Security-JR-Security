@@ -60,3 +60,24 @@ internal fun OpeningBrand(onFinished: () -> Unit) {
         }
     }
 }
+
+/** Compose Home on the first frame; animate its layer, never gate navigation.
+ * No fixed splash delay, no repeat on recomposition, respect system reduced motion. */
+@Composable internal fun FastOpeningSurface(content:@Composable ()->Unit){
+    val motion=remember{ValueAnimator.areAnimatorsEnabled()}
+    var played by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(false)}
+    val progress=remember{Animatable(if(motion&&!played)0f else 1f)}
+    LaunchedEffect(Unit){
+        if(!played){
+            played=true
+            if(motion)progress.animateTo(1f,tween(220,easing=FastOutSlowInEasing))
+            else progress.snapTo(1f)
+        }
+    }
+    Box(Modifier.fillMaxSize().graphicsLayer{
+        val p=progress.value
+        alpha=0.88f+0.12f*p
+        scaleX=0.975f+0.025f*p
+        scaleY=scaleX
+    }){content()}
+}
