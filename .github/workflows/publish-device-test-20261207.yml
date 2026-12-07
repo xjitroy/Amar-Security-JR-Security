@@ -1,0 +1,59 @@
+name: Publish approved device-test pre-release
+on:
+  push:
+    branches: [testing/publish-device-apk-20261207]
+    paths:
+      - '.github/workflows/publish-device-test-20261207.yml'
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-device-test-20261207
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch only the approved, successful build artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = "xjitroy/Amar-Security-JR-Security"
+          run=47814836841
+          artifact=16056758201
+          gh api "repos/$GH_REPO/actions/runs/$run" | jq -e '.status == "completed" and .conclusion == "success" and .head_sha == "ac5990fbbf40bf50f9de6d18a05fe756a8e5743a"'
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact" | jq -e '.expired == false and .name == "Amar-Security-Device-Test-20261207" and .workflow_run.id == 47814836841 and .workflow_run.head_sha == "ac5990fbbf40bf50f9de6d18a05fe756a8e5743a" and .digest == "sha256:c66cb5be6d61f96e97eb7fa6f36c35a966fc2ae0d7808bc51e7ccba37c2fa65e"'
+          gh run download "$run" --repo "$GH_REPO" --name Amar-Security-Device-Test-20261207 --dir device-test
+          cd device-test
+          test -s Amar-Security-0.1.0-Device-Test.apk
+          test -s SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          grep -Fx 'Application source: 67d071e70651934d809780566c84c61df230b999' BUILD-INFO.txt
+          grep -Fx 'Build commit: ac5990fbbf40bf50f9de6d18a05fe756a8e5743a' BUILD-INFO.txt
+          grep -F "package: name='in.amar.security'" package-info.txt
+          if grep -q application-debuggable package-info.txt; then exit 1; fi
+      - name: Publish existing APK as non-final pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.1.0-device-test-20261207
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing overwrite."
+            exit 1
+          fi
+          gh release create "$tag" \
+            device-test/Amar-Security-0.1.0-Device-Test.apk \
+            device-test/SHA256SUMS.txt \
+            device-test/BUILD-INFO.txt \
+            device-test/signature-verification.txt \
+            device-test/READ-ME.txt \
+            --repo "$GH_REPO" \
+            --target ac5990fbbf40bf50f9de6d18a05fe756a8e5743a \
+            --title "Amar Security 0.1.0 — Device Testing (2026-12-07)" \
+            --prerelease --latest=false \
+            --notes-file device-test/READ-ME.txt
+          gh release view "$tag" --repo "$GH_REPO" --json url,isPrerelease,isDraft,assets
