@@ -14,18 +14,20 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private data class GrantEvidence(val label:String,val identityVerified:Boolean)
+
 @Suppress("DEPRECATION")
-private fun notificationGrant(context:Context, app:AppEntry):String=runCatching{
+private fun notificationGrant(context:Context, app:AppEntry):GrantEvidence=runCatching{
     val pm=context.packageManager
     val info=pm.getPackageInfo(app.packageName,PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES)
     if(info.applicationInfo?.uid!=app.uid || info.lastUpdateTime!=app.lastUpdated ||
-        app.signatureSha256==null || signingDigest(info)!=app.signatureSha256)return@runCatching "App identity changed or unavailable"
+        app.signatureSha256==null || signingDigest(info)!=app.signatureSha256)return@runCatching GrantEvidence("App identity changed or unavailable",false)
     val permission="android.permission.POST_NOTIFICATIONS"
     if(Build.VERSION.SDK_INT<33 || permission !in info.requestedPermissions.orEmpty())
-        return@runCatching "Runtime grant not applicable"
-    if(pm.checkPermission(permission,app.packageName)==PackageManager.PERMISSION_GRANTED)
-        "Runtime permission granted" else "Runtime permission not granted"
-}.getOrDefault("Unavailable")
+        return@runCatching GrantEvidence("Runtime grant not applicable",true)
+    GrantEvidence(if(pm.checkPermission(permission,app.packageName)==PackageManager.PERMISSION_GRANTED)
+        "Runtime permission granted" else "Runtime permission not granted",true)
+}.getOrDefault(GrantEvidence("Unavailable",false))
 
 @Composable
 internal fun NotificationReviewPanel(targets:List<AppEntry>,onBack:()->Unit){
@@ -34,6 +36,7 @@ internal fun NotificationReviewPanel(targets:List<AppEntry>,onBack:()->Unit){
     var revision by remember {mutableIntStateOf(0)}
     var before by remember {mutableStateOf<Map<String,String>>(emptyMap())}
     var after by remember {mutableStateOf<Map<String,String>>(emptyMap())}
+    var identityVerified by remember {mutableStateOf(false)}
     var busy by remember {mutableStateOf(true)}
     var message by remember {mutableStateOf("")}
     val app=targets.getOrNull(index)
@@ -41,12 +44,13 @@ internal fun NotificationReviewPanel(targets:List<AppEntry>,onBack:()->Unit){
         revision++
     }
     LaunchedEffect(index,revision){
-        busy=true
+        busy=true;identityVerified=false
         try {
             if(app!=null){
                 val actual=withContext(Dispatchers.IO){notificationGrant(context,app)}
-                if(app.packageName !in before)before=before+(app.packageName to actual)
-                after=after+(app.packageName to actual)
+                if(app.packageName !in before)before=before+(app.packageName to actual.label)
+                after=after+(app.packageName to actual.label)
+                identityVerified=actual.identityVerified
             }
         }finally{busy=false}
     }
@@ -60,7 +64,7 @@ internal fun NotificationReviewPanel(targets:List<AppEntry>,onBack:()->Unit){
         Text(app.packageName,style=MaterialTheme.typography.bodySmall)
         Text("First read: ${before[app.packageName] ?: "Checking"}")
         Text("Latest read: ${after[app.packageName] ?: "Checking"}")
-        Button(enabled=!busy,onClick={
+        Button(enabled=!busy&&identityVerified,onClick={
             runCatching{
                 launch.launch(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,app.packageName))
