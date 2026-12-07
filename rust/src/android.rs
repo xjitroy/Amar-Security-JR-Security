@@ -228,13 +228,15 @@ pub extern "system" fn Java_in_amar_security_NativeCore_udpRequest(env:JNIEnv,_o
     if !(28..=1500).contains(&length){return 0;}
     let Ok(size)=env.get_array_length(&raw)else{return 0;};
     if length>size{return 0;}
-    let mut b=vec![0i8;length as usize];
-    if env.get_byte_array_region(&raw,0,&mut b).is_err(){return 0;}
-    let mut data:Vec<u8>=b.iter().map(|x|*x as u8).collect();
-    let port=if data[0]>>4==6{
-        crate::udp_forward::request6(&data).filter(|r|r.source==crate::udp_forward::LOCAL_V6).map_or(0,|r|r.destination_port as jint)
+    let mut b=[0i8;1500];
+    let n=length as usize;
+    if env.get_byte_array_region(&raw,0,&mut b[..n]).is_err(){return 0;}
+    let mut data=b.map(|x|x as u8);
+    let packet=&data[..n];
+    let port=if crate::tcp_wire::local_tcp(packet).is_some(){-1}else if packet[0]>>4==6{
+        crate::udp_forward::request6(packet).filter(|r|r.source==crate::udp_forward::LOCAL_V6).map_or(0,|r|r.destination_port as jint)
     }else{
-        crate::udp_forward::request(&data).filter(|r|r.source==[198,18,0,1]).map_or(0,|r|r.destination_port as jint)
+        crate::udp_forward::request(packet).filter(|r|r.source==[198,18,0,1]).map_or(0,|r|r.destination_port as jint)
     };
     b.fill(0);data.fill(0);port
 }
