@@ -42,6 +42,7 @@ internal fun FirewallPanel(app:AppEntry) {
     var minutes by remember { mutableIntStateOf(0) }
     var singleHost by remember { mutableStateOf(false) }
     var host by remember { mutableStateOf("") }
+    var transport by remember { mutableStateOf("any") }
     var endpoints by remember { mutableStateOf<List<ObservedEndpoint>>(emptyList()) }
     LaunchedEffect(state.target){endpoints=emptyList()}
     LaunchedEffect(app.packageName,app.lastUpdated) {
@@ -54,7 +55,7 @@ internal fun FirewallPanel(app:AppEntry) {
         }
         runCatching {
             FirewallState.update("Starting")
-            LocalFirewallService.start(context,app,observe,minutes,if(singleHost)host.trim()else null)
+            LocalFirewallService.start(context,app,observe,minutes,if(singleHost)host.trim()else null,transport)
         }.onFailure {
             FirewallState.update("Not started")
             message="Android refused firewall startup"
@@ -77,6 +78,11 @@ internal fun FirewallPanel(app:AppEntry) {
         OutlinedButton(enabled=eligible && (!singleHost||NativeCore.numericHostRoute(host.trim())!=null) && !pending && state.target==null && state.phase!="Starting",onClick={confirm=true}){
             Text(if(singleHost)"Block selected destination" else "Block selected app internet")
         }
+        Text("Transport",style=MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            for((id,label) in listOf("any" to "Any","wifi" to "Wi-Fi","mobile" to "Mobile"))FilterChip(selected=transport==id,enabled=state.target==null&&!pending&&state.phase!="Starting",onClick={transport=id},label={Text(label)})
+        }
+        Text("Selected-transport sessions stop when the visible default network changes or becomes unavailable. This is best-effort, not a persistent network rule.",style=MaterialTheme.typography.bodySmall)
         Text("Block duration",style=MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
             for(n in listOf(0,15,30,60))FilterChip(selected=minutes==n,enabled=state.target==null&&!pending&&state.phase!="Starting",onClick={minutes=n},label={Text(if(n==0)"Manual" else "$n min")})
@@ -91,7 +97,7 @@ internal fun FirewallPanel(app:AppEntry) {
         if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Block internet for "+app.label+"?")},
-        text={Text("This stops the selected app's routed IPv4 and IPv6 traffic while the local VPN is active. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled destination IPs are kept only in memory until stop.")},
+        text={Text("This stops the selected app's routed IPv4 and IPv6 traffic while the local VPN is active. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. Transport: $transport; on change or ambiguous evidence the selected-transport session stops. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled destination IPs are kept only in memory until stop.")},
         confirmButton={TextButton(onClick={
             confirm=false
             runCatching {
