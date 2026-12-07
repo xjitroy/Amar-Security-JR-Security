@@ -172,3 +172,10 @@ pub extern "system" fn Java_in_amar_security_NativeCore_batteryEvidence(mut env:
 pub extern "system" fn Java_in_amar_security_NativeCore_uploadReview(env:JNIEnv,_obj:JObject,previous:jni::sys::jlong,recent:jni::sys::jlong)->jstring{
     crate::network::upload_review(previous,recent).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_privacyReview(mut env:JNIEnv,_obj:JObject,raw:JString,accessibility:jboolean,admin:jboolean,listener:jboolean)->jstring{
+    let grants:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let result=crate::audit::privacy_review(&grants,accessibility!=0,admin!=0,listener!=0).join("\n");
+    env.new_string(result).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
