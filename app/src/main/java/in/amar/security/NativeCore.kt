@@ -54,6 +54,8 @@ object NativeCore {
         if(loaded)runCatching{indicatorReview(raw,evidence,now)}.getOrNull()else null
     private external fun hostRoute(raw:String):String?
     fun numericHostRoute(raw:String):String?=if(loaded)runCatching{hostRoute(raw)}.getOrNull()else null
+    private external fun dnsQuestion(raw:ByteArray,length:Int):String?
+    fun observedDnsQuestion(raw:ByteArray,length:Int):String?=if(loaded)runCatching{dnsQuestion(raw,length)}.getOrNull()else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
