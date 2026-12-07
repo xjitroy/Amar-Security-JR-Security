@@ -20,6 +20,19 @@ internal data class BackgroundRecord(
         .put("after",after).put("phase",phase).put("created",created)
 }
 
+internal enum class BackgroundOutcome(val message:String){
+    VERIFIED("AOSP AppOps mode changed and read back; undo record saved"),
+    INVALID("No eligible mode change"),
+    PROTECTED("Target is protected or not eligible"),
+    RECOVERY_REQUIRED("Resolve the previous undo record first"),
+    STALE("Mode changed since preview; read it again"),
+    REJECTED("Rejected by target safety checks"),
+    UNCHANGED("Original mode still reported"),
+    UNCERTAIN("Outcome uncertain; original mode retained for recovery")
+}
+
+internal data class RecoveryListing(val records:List<BackgroundRecord>,val unreadable:Int)
+
 private val transactionMutex=Mutex()
 internal class BackgroundChangeStore(context:Context) {
     private val appContext=context.applicationContext
@@ -65,16 +78,40 @@ internal class BackgroundChangeStore(context:Context) {
     suspend fun read(app:AppEntry):BackgroundRecord? = transactionMutex.withLock {
         withContext(Dispatchers.IO){load(app.packageName)}
     }
-    suspend fun currentMode(app:AppEntry):String? = withBackgroundService(appContext){service->
-        service.readBackground(app.packageName)?.let(NativeCore::writableBackgroundMode)
+    suspend fun listRecovery():RecoveryListing=transactionMutex.withLock {
+        withContext(Dispatchers.IO){
+            val names=dir.listFiles()?.map{it.name.substringBefore(".json") to it.name}?.filter{(_,name)->
+                name.endsWith(".json") || name.endsWith(".json.bak") || name.endsWith(".json.new")
+            }?.map{it.first}?.distinct()?.sorted().orEmpty()
+            check(names.size<=8192)
+            val records=mutableListOf<BackgroundRecord>()
+            var unreadable=0
+            for(pkg in names){
+                try{val r=load(pkg);if(r==null)unreadable++ else records.add(r)}
+                catch(_:Exception){unreadable++}
+            }
+            RecoveryListing(records.sortedByDescending{it.created},unreadable)
+        }
     }
-    suspend fun change(app:AppEntry,expected:String,desired:String):String = transactionMutex.withLock {
+    @Suppress("DEPRECATION")
+    private fun identityMatches(app:AppEntry):Boolean=runCatching{
+        val p=appContext.packageManager.getPackageInfo(app.packageName,android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+        currentUser(app.uid)&&app.signatureSha256!=null&&p.applicationInfo?.uid==app.uid&&
+            p.lastUpdateTime==app.lastUpdated&&signingDigest(p)==app.signatureSha256
+    }.getOrDefault(false)
+    suspend fun currentMode(app:AppEntry):String? {
+        if(!withContext(Dispatchers.IO){identityMatches(app)})return null
+        return withBackgroundService(appContext){service->
+            service.readBackground(app.packageName)?.let(NativeCore::writableBackgroundMode)
+        }
+    }
+    suspend fun change(app:AppEntry,expected:String,desired:String):BackgroundOutcome = transactionMutex.withLock {
         if(expected !in setOf("allow","ignore") || desired !in setOf("allow","ignore") || expected==desired)
-            return@withLock "No eligible mode change"
+            return@withLock BackgroundOutcome.INVALID
         val eligible=withContext(Dispatchers.IO){firewallEligible(appContext,app)}
-        if(!eligible || app.signatureSha256==null)return@withLock "Target is protected or not eligible"
-        if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock "Resolve the previous undo record first"
-        if(currentMode(app)!=expected)return@withLock "Mode changed since preview; read it again"
+        if(!eligible || app.signatureSha256==null)return@withLock BackgroundOutcome.PROTECTED
+        if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock BackgroundOutcome.RECOVERY_REQUIRED
+        if(currentMode(app)!=expected)return@withLock BackgroundOutcome.STALE
         val record=BackgroundRecord(app.packageName,app.uid,app.signatureSha256,app.lastUpdated,expected,desired,"PENDING",System.currentTimeMillis())
         withContext(Dispatchers.IO){save(record)}
         val result=withBackgroundService(appContext){service->
@@ -86,11 +123,11 @@ internal class BackgroundChangeStore(context:Context) {
             else save(record.copy(phase="UNCERTAIN"))
         }
         when(result){
-            "VERIFIED"->"AOSP AppOps mode changed and read back; undo record saved"
-            "REJECTED"->"Rejected by target safety checks"
-            "STALE"->"Mode changed before write; read it again"
-            "UNCHANGED"->"Original mode still reported"
-            else->"Outcome uncertain; original mode retained for recovery"
+            "VERIFIED"->BackgroundOutcome.VERIFIED
+            "REJECTED"->BackgroundOutcome.REJECTED
+            "STALE"->BackgroundOutcome.STALE
+            "UNCHANGED"->BackgroundOutcome.UNCHANGED
+            else->BackgroundOutcome.UNCERTAIN
         }
     }
     suspend fun undo(app:AppEntry):String = transactionMutex.withLock {
