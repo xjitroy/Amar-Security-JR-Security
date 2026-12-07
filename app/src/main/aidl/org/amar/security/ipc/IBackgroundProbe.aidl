@@ -8,5 +8,6 @@ interface IBackgroundProbe {
     String changeEnabled(String packageName, int uid, String signature, long updated, int expected, int desired) = 5;
     String forceStop(String packageName, int uid, String signature, long updated) = 6;
     String readNetworkPolicy(String packageName, int uid, String signature, long updated) = 7;
+    String readSpecialAccess(String packageName, int uid, String signature, long updated, int operation) = 8;
     void destroy() = 16777114;
 }
