@@ -71,6 +71,7 @@ class GlobalVpnControllerService:Service() {
         }
         internal fun start(c:Context,country:VpnCountry,guarded:Boolean=false) {
             if(guarded){GuardedVpnService.start(c,country);return}
+            check(NetworkRuleStore.read(c).empty){"Endpoint firewall requires monitored Normal VPN"}
             check(VpnService.prepare(c)==null)
             check(CountryVpnProfiles.profiles.value[country]?.isNotEmpty()==true)
             check(!status.value.active&&!LocalMonitorService.status.value.active&&!readVpnPolicy(c).startupBlocked)
@@ -101,7 +102,7 @@ class GlobalVpnControllerService:Service() {
         if(worker!=null)return START_NOT_STICKY
         val country=runCatching{VpnCountry.valueOf(intent.getStringExtra("country").orEmpty())}.getOrNull()
         val configs=country?.let{CountryVpnProfiles.profiles.value[it]}.orEmpty()
-        if(country==null||configs.isEmpty()||status.value.active||!notificationReady(this)||VpnService.prepare(this)!=null||readVpnPolicy(this).startupBlocked){
+        if(country==null||configs.isEmpty()||status.value.active||!notificationReady(this)||VpnService.prepare(this)!=null||readVpnPolicy(this).startupBlocked||!NetworkRuleStore.read(this).empty){
             stopSelf();return START_NOT_STICKY
         }
         stopping.set(false)

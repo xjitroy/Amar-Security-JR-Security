@@ -72,6 +72,15 @@ impl Session {
         self.phase = Phase::Verified;
         true
     }
+    /// Temporarily close the application gate while verifying the same peer.
+    pub fn reverify(&mut self, generation:u64)->bool {
+        if generation != self.generation || self.phase != Phase::Verified {return false}
+        if self.tunnel.as_ref().and_then(|t|t.stats().0).is_none_or(|age|age.as_secs()>180){
+            self.pause();return false
+        }
+        self.phase=Phase::Probe;
+        true
+    }
     pub fn begin_handshake(&mut self, generation: u64) -> Output {
         if generation != self.generation || self.phase != Phase::Handshake { return Output::Drop; }
         let Some(tun) = self.tunnel.as_mut() else { return Output::Drop };
@@ -205,6 +214,18 @@ mod tests {
         }
     }
     #[test]
+    fn periodic_verification_closes_application_gate() {
+        let mut s=Session::new(*b"CA").unwrap();
+        let (g,_)=ready(&mut s,7);
+        assert!(s.confirm_country(g,*b"CA"));
+        assert!(!s.reverify(g+1));
+        assert!(s.reverify(g));
+        assert_eq!(s.phase(),Phase::Probe);
+        assert_eq!(s.send_application(g,&packet()),Output::Drop);
+        assert!(s.confirm_country(g,*b"CA"));
+        assert_eq!(s.phase(),Phase::Verified);
+    }
+    #[test]
     fn switch_rejects_old_generation_wrong_country_and_stopped() {
         let mut s = Session::new(*b"CA").unwrap();
         let (old, _) = ready(&mut s, 7);
@@ -273,6 +294,11 @@ mod android {
         let Some(c)=country(&mut env,&raw) else{return 0};
         let Ok(g)=u64::try_from(g) else{return 0};
         SESSION.with(|s|u8::from(s.borrow_mut().as_mut().is_some_and(|s|s.confirm_country(g,c))))
+    }
+    #[no_mangle]
+    pub extern "system" fn Java_in_amar_security_GuardedWireNative_reverify(_env:JNIEnv,_:JObject,g:jlong)->jboolean{
+        let Ok(g)=u64::try_from(g) else{return 0};
+        SESSION.with(|s|u8::from(s.borrow_mut().as_mut().is_some_and(|s|s.reverify(g))))
     }
     #[no_mangle]
     pub extern "system" fn Java_in_amar_security_GuardedWireNative_pause(_env:JNIEnv,_:JObject){

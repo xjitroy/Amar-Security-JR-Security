@@ -7,6 +7,7 @@ internal object GuardedWireNative {
     external fun switchPeer(country:String,secret:ByteArray,peer:ByteArray,psk:ByteArray,index:Int):Long
     external fun phase():Int
     external fun confirm(generation:Long,country:String):Boolean
+    external fun reverify(generation:Long):Boolean
     external fun pause()
     external fun close()
     external fun operate(op:Int,generation:Long,data:ByteArray,length:Int,source:String):ByteArray?

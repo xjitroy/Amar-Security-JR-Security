@@ -268,3 +268,5 @@ Public network intelligence added for local and guarded normal samples: DB-IP Co
 Foreground manual/visible app scan service, per-attempt progress notification, phase labels, task-swipe continuity and optional critical ten-second alert spotlight with durable details. OEM Island presentation not guaranteed. CI pending; no APK.
 
 Audit: 181 RELATED_SOURCE, 2 UNMAPPED, all 26 device tests UNTESTED; cbbfbdf9 Android/Rust/registry passed, strict gate failed. Added explicit persistent exact IP/plain UDP DNS question block rules to both monitored VPN data paths; no default block or comprehensive domain blocking. Fixed alert ledger retention and redundant GeoIP publication. Source validation pending. No APK.
+
+Owner scope: F082 direct OEM autostart and F123 always-on excluded; 181 active original requirements, not 181 completed. Strict release gate unchanged. Guarded VPN default when available, firewall rules cannot silently fall back to standard VPN, periodic same-session exit verification gates traffic. Validation pending; no APK.

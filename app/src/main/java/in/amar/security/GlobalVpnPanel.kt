@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
     var country by rememberSaveable{mutableStateOf(state.country?:VpnCountry.CANADA)}
     LaunchedEffect(state.country){state.country?.let{country=it}}
     var requested by remember{mutableStateOf<VpnCountry?>(null)}
-    var guarded by rememberSaveable{mutableStateOf(false)}
+    var guarded by rememberSaveable{mutableStateOf(GuardedWireNative.available)}
     var requestedGuarded by remember{mutableStateOf(false)}
     var providerSetup by remember{mutableStateOf<VpnCountry?>(null)}
     var importCountry by remember{mutableStateOf<VpnCountry?>(null)}
@@ -69,6 +69,8 @@ import kotlinx.coroutines.withContext
     }
     fun connect(){
                     notice=""
+                    if(!NetworkRuleStore.read(c).empty&&!guarded){notice=tr("Firewall rules require guarded monitoring. Enable it before connecting.","ফায়ারওয়াল নিয়মের জন্য Guarded monitoring চালু করে সংযোগ করুন।");return}
+                    if(guarded&&!GuardedWireNative.available){notice=tr("Monitored VPN engine is unavailable.","মনিটরিং VPN ইঞ্জিন অনুপলব্ধ।");return}
                     if(CountryVpnProfiles.profiles.value[country].isNullOrEmpty()){
                         if(FreeWireProvider.listed(country))providerSetup=country
                         else notice=tr("No compatible free profile is provisioned for this country.","এই দেশের সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল নেই।")
@@ -145,7 +147,7 @@ import kotlinx.coroutines.withContext
                     if(!profiles[country].isNullOrEmpty())MotionTextButton(enabled=!importing,onClick={CountryVpnProfiles.clear(country)}){Text(tr("Clear selected country profiles","নির্বাচিত দেশের প্রোফাইল সরান"))}
                 }
             }
-            Text(tr("Unlimited retries in the selected country while the session is running. No automatic country switching. No always-on. During reconnect, ordinary internet traffic may resume; leak-proof switching is not certified. Local VPN cannot run simultaneously.","সেশন চলাকালীন নির্বাচিত দেশেই সীমাহীন পুনঃচেষ্টা। নিজে থেকে দেশ পরিবর্তন হবে না। Always-on নয়। পুনঃসংযোগে সাধারণ ইন্টারনেট চলতে পারে; লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
+            Text(tr("Unlimited retries in the selected country while the session is running. No automatic country switching. No always-on. Standard mode may expose ordinary internet during reconnect; guarded mode retains its TUN during compatible retries. Leak-proof switching is not certified. Local VPN cannot run simultaneously.","সেশন চলাকালীন নির্বাচিত দেশেই সীমাহীন পুনঃচেষ্টা। নিজে থেকে দেশ পরিবর্তন হবে না। Always-on নয়। Standard mode-এ পুনঃসংযোগে সাধারণ ইন্টারনেট চলতে পারে; Guarded mode সামঞ্জস্যপূর্ণ retry-তে TUN ধরে রাখে। লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
             if(notice.isNotBlank())Text(notice,style=MaterialTheme.typography.bodySmall)
         }
     }

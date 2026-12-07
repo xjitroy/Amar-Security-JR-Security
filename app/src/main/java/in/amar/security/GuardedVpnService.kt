@@ -159,7 +159,8 @@ class GuardedVpnService:VpnService(){
                 var probe:GuardedVpnProbe?=null
                 var nextTick=0L
                 val started=SystemClock.elapsedRealtime()
-                val deadline=started+35000L
+                var deadline=started+35000L
+                var nextCountryCheck=Long.MAX_VALUE
                 try{
                     DatagramChannel.open().use{socket->
                         check(protect(socket.socket()))
@@ -191,6 +192,14 @@ class GuardedVpnService:VpnService(){
                         output(native.operate(0,g,empty,0,""))
                         while(allowed()){
                             val now=SystemClock.elapsedRealtime()
+                            if(verified&&now>=nextCountryCheck){
+                                // Gate application traffic before starting a fresh isolated probe.
+                                if(!native.reverify(g))break
+                                verified=false
+                                probe?.stop();probe=null
+                                deadline=now+35000L
+                                publish(country,"checking_country",attempt)
+                            }
                             if(!verified&&now>=deadline)break
                             if(cm.getNetworkCapabilities(upstream)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)!=true)break
                             if(native.phase()==0||native.phase()==4)break
@@ -204,7 +213,7 @@ class GuardedVpnService:VpnService(){
                                     if(observed!=null)SecurityAlerts.report(this,SimpleFinding("vpn:country-mismatch","VPN exit country mismatch","Selected "+country.label+"; observed "+observed+". Candidate rejected.",category="Security"))
                                     publish(country,if(observed==null)"country_unknown" else "country_mismatch",attempt);break
                                 }
-                                verified=true;retry.recordSuccess(config,now-started);publish(country,"connected",attempt,rx,tx)
+                                verified=true;nextCountryCheck=now+5*60*1000L;retry.recordSuccess(config,now-started);publish(country,"connected",attempt,rx,tx)
                             }
                             if(now>=nextTick){output(native.operate(5,g,empty,0,""));nextTick=now+250;if(native.phase()==0)break}
                             for(i in 0 until 32){
