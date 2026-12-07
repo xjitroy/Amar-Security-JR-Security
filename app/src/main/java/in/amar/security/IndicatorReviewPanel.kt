@@ -22,7 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private fun digest(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it.toInt() and 255)}
-private suspend fun readIndicatorFile(c:Context,uri:Uri,expected:String):String{
+internal suspend fun readIndicatorFile(c:Context,uri:Uri,expected:String):String{
     require(uri.scheme=="content"&&expected.matches(Regex("[0-9a-fA-F]{64}")))
     val out=ByteArrayOutputStream()
     (c.contentResolver.openInputStream(uri) ?: error("File unavailable")).use{input->

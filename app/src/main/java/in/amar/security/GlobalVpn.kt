@@ -46,7 +46,7 @@ internal object CountryVpnProfiles {
         } finally {data.fill(0)}
     }
 }
-internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0) {
+internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0,val rxBytes:Long?=null,val txBytes:Long?=null) {
     val active:Boolean get()=country!=null
 }
 class GlobalVpnControllerService:Service() {
@@ -66,7 +66,7 @@ class GlobalVpnControllerService:Service() {
         internal fun start(c:Context,country:VpnCountry) {
             check(VpnService.prepare(c)==null)
             check(CountryVpnProfiles.profiles.value[country]?.isNotEmpty()==true)
-            check(!readVpnPolicy(c).startupBlocked)
+            check(!LocalMonitorService.status.value.active&&!readVpnPolicy(c).startupBlocked)
             check(notificationReady(c))
             c.startForegroundService(Intent(c,GlobalVpnControllerService::class.java).setAction(START).putExtra("country",country.name))
         }
@@ -85,7 +85,7 @@ class GlobalVpnControllerService:Service() {
             .setContentText(globalVpnPhase(s.phase,bn)).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Disconnect",stop).build()).build()
     }
-    private fun publish(s:GlobalVpnStatus){mutable.value=s;runCatching{nm.notify(NOTIFICATION,notification(s))}}
+    private fun publish(s:GlobalVpnStatus){val previous=mutable.value;mutable.value=s;if(previous.phase!=s.phase||previous.country!=s.country)runCatching{nm.notify(NOTIFICATION,notification(s))}}
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action==STOP){stopping.set(true);worker?.interrupt();if(worker==null)stopSelf();return START_NOT_STICKY}
         if(intent?.action!=START){if(worker==null)stopSelf();return START_NOT_STICKY}
@@ -120,7 +120,7 @@ class GlobalVpnControllerService:Service() {
             while(!stopping.get()){
                 if(VpnService.prepare(this)!=null||!notificationReady(this)){result="revoked";break}
                 // Do not replace a different active VPN (including our separate local monitor).
-                if(readVpnPolicy(this).startupBlocked){
+                if(LocalMonitorService.status.value.active||readVpnPolicy(this).startupBlocked){
                     publish(GlobalVpnStatus(country,"waiting",attempt))
                     Thread.sleep(5000)
                     continue
@@ -165,8 +165,9 @@ class GlobalVpnControllerService:Service() {
                                 retry.recordSuccess(config,verifiedAt-attemptStart)
                             }
                             nextCountryCheck=SystemClock.elapsedRealtime()+300_000
-                            publish(GlobalVpnStatus(country,"connected",attempt))
+                            publish(GlobalVpnStatus(country,"connected",attempt,stats.totalRx().takeIf{it>=0},stats.totalTx().takeIf{it>=0}))
                         }
+                        if(verified&&mutable.value.phase=="connected")publish(GlobalVpnStatus(country,"connected",attempt,stats.totalRx().takeIf{it>=0},stats.totalTx().takeIf{it>=0}))
                         if(!verified&&SystemClock.elapsedRealtime()>=deadline)break
                         if(verified&&!fresh)break
                         Thread.sleep(if(verified)5000 else 1000)

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
     fun tr(e:String,b:String)=if(bn)b else e
     val status by LocalMonitorService.status.collectAsState()
     val evidence by LiveNetworkEvidence.state.collectAsState()
+    val threats by LiveNetworkThreats.state.collectAsState()
     var message by remember{mutableStateOf("")}
     var expanded by remember{mutableStateOf(false)}
     var search by remember{mutableStateOf("")}
@@ -55,10 +56,13 @@ import androidx.compose.ui.unit.dp
                     val app=byUid[row.uid]?.singleOrNull()?.takeIf{it.uniqueUid}
                     Text(app?.label?:if(row.uid>=0)tr("UID ","UID ")+row.uid+tr(" · unattributed"," · অ্যাপ অজানা")else tr("Unknown owner","অজানা অ্যাপ"),style=MaterialTheme.typography.titleSmall)
                     Text(row.ip+" · "+row.protocol+" "+row.port+" · "+row.samples+tr(" samples"," স্যাম্পল"),style=MaterialTheme.typography.bodySmall)
+                    val country=threats.countries[row.ip]?.takeIf{threats.expires>System.currentTimeMillis()}
+                    Text(tr("IP country: ","IP দেশ: ")+(country?:tr("Unknown","অজানা")),style=MaterialTheme.typography.bodySmall)
                     row.domain?.let{Text(tr("DNS question: ","DNS প্রশ্ন: ")+it,style=MaterialTheme.typography.bodySmall)}
                     HorizontalDivider()
                 }
             }
+            LiveThreatPanel()
             MotionTextButton(onClick={LiveNetworkEvidence.clear()}){Text(tr("Clear session evidence","সেশনের তথ্য মুছুন"))}
         }
     }

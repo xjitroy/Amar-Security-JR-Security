@@ -135,14 +135,14 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>)->io::Result<()>{
                         if active_tcp.contains_key(&f.key)||active_tcp.len()>=TCP_LIMIT||syns>=SYN_BUDGET{packet[..n].fill(0);continue}
                         active_tcp.insert(f.key,Instant::now());syns+=1;
                     }
-                    if let Err(e)=sink.send(packet[..n].to_vec()).await{packet[..n].fill(0);return Err(e)}
+                    if let Err(e)=tokio::time::timeout(Duration::from_secs(2),sink.send(packet[..n].to_vec())).await.map_err(|_|io::Error::other("stack ingress timeout"))?{packet[..n].fill(0);return Err(e)}
                 }else{cb.unsupported()}
                 packet[..n].fill(0);
             }
             item=stream.next()=>{
                 let Some(item)=item else {return Err(stopped())};
                 let mut p=item?;
-                if (20..=MTU).contains(&p.len()){write_tun(&fd,&p).await?;}
+                if (20..=MTU).contains(&p.len()){tokio::time::timeout(Duration::from_secs(2),write_tun(&fd,&p)).await.map_err(|_|io::Error::other("TUN egress timeout"))??;}
                 p.fill(0);
             }
             item=tcp.next()=>{
@@ -189,7 +189,7 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>)->io::Result<()>{
                 }
                 if let Some(tx)=udp_flows.get(&key){let _=tx.try_send(data);}
             }
-            Some(r)=replies_rx.recv()=>{udp_write.send(r).await?;}
+            Some(r)=replies_rx.recv()=>{tokio::time::timeout(Duration::from_secs(2),udp_write.send(r)).await.map_err(|_|io::Error::other("UDP egress timeout"))??;}
             _=jobs.join_next(),if !jobs.is_empty()=>{return Err(stopped())}
             _=tcp_jobs.join_next(),if !tcp_jobs.is_empty()=>{}
             _=udp_jobs.join_next(),if !udp_jobs.is_empty()=>{}

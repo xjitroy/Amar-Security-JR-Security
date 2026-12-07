@@ -31,7 +31,7 @@ internal object SecurityAlerts {
         val raw=listOf(f.key,a?.packageName,a?.uid,a?.signatureSha256,a?.lastUpdated).joinToString("|")
         return MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it.toInt() and 255)}
     }
-    fun danger(key:String)=key.endsWith(":offline-ioc")||key.endsWith(":yara-ioc")||key=="vpn:country-mismatch"
+    fun danger(key:String)=key.endsWith(":offline-ioc")||key.endsWith(":yara-ioc")||key=="vpn:country-mismatch"||key.startsWith("network:indicator:")
     private fun decode(raw:String):SecurityAlert?=runCatching{
         val j=JSONObject(raw)
         SecurityAlert(j.getString("id"),j.getString("key"),j.getString("label"),j.getString("detail"),j.getString("category"),

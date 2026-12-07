@@ -38,6 +38,7 @@ internal object LiveNetworkEvidence{
         }.getOrDefault(-1).coerceAtLeast(-1)
         val name=domain.takeIf{it.length in 1..253&&it.matches(Regex("[a-z0-9.-]+"))}
         record(uid,dst,proto,dp,bytes,name)
+        LiveNetworkThreats.offer(c,uid,dst,name,state.value.mode)
     }
     @Synchronized private fun record(uid:Int,dst:String,proto:Int,dp:Int,bytes:Int,domain:String?){
         if(!active)return

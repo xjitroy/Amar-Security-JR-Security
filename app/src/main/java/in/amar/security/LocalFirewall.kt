@@ -173,7 +173,7 @@ class LocalFirewallService:VpnService() {
             else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(packageChanges,filter)
             registered=true
             check(firewallEligible(this,pkg,uid,signature,updated)){"Target identity or eligibility changed"}
-            check(!readVpnPolicy(this).startupBlocked){"Existing VPN or policy evidence prevents startup"}
+            check(!GlobalVpnControllerService.status.value.active&&!LocalMonitorService.status.value.active&&!readVpnPolicy(this).startupBlocked){"Existing VPN or policy evidence prevents startup"}
             check(prepare(this)==null){"VPN consent missing"}
             check(!isAlwaysOn && !isLockdownEnabled){"Always-on/lockdown not supported"}
             // Do not establish with an empty app allowlist: Android would route all apps.

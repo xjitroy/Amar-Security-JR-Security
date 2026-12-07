@@ -32,7 +32,7 @@ class LocalMonitorService:VpnService(){
                 (Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
         }
         internal fun start(c:Context){
-            check(LocalMonitorNative.available&&prepare(c)==null&&ready(c)&&!readVpnPolicy(c).startupBlocked)
+            check(LocalMonitorNative.available&&VpnService.prepare(c)==null&&ready(c)&&!readVpnPolicy(c).startupBlocked)
             check(!GlobalVpnControllerService.status.value.active)
             c.startForegroundService(Intent(c,LocalMonitorService::class.java).setAction(START))
         }
@@ -42,7 +42,7 @@ class LocalMonitorService:VpnService(){
     @Volatile private var upstream:Network?=null
     @Volatile private var tun:ParcelFileDescriptor?=null
     private var worker:Thread?=null
-    private val cm get()=getSystemService(ConnectivityManager::class.java)
+    private val cm get()=requireNotNull(getSystemService(ConnectivityManager::class.java))
     private fun notification(phase:String):Notification{
         val bn=ExperiencePreferences.language(this)=="bn"
         val open=PendingIntent.getActivity(this,7423,Intent(this,MainActivity::class.java).putExtra("open_network_review",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -60,7 +60,7 @@ class LocalMonitorService:VpnService(){
         try{
             check(ready(this))
             startForeground(NOTIFICATION,notification("starting"))
-            check(LocalMonitorNative.available&&prepare(this)==null&&!readVpnPolicy(this).startupBlocked)
+            check(LocalMonitorNative.available&&VpnService.prepare(this)==null&&!readVpnPolicy(this).startupBlocked)
             check(!GlobalVpnControllerService.status.value.active)
             val net=cm.activeNetwork?:error("No underlying network")
             val caps=cm.getNetworkCapabilities(net)?:error("No network capabilities")

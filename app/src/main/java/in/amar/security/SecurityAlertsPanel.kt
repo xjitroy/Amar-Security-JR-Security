@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
                     val app=apps?.firstOrNull{it.packageName==r.pkg&&it.uid==r.uid&&it.signatureSha256==r.signer&&it.lastUpdated==r.updated}
                     if(app!=null)FindingActions(SimpleFinding(r.key,r.label,r.detail,app,r.category),app,bn)
                     else if(r.pkg!=null)Text(tr("Current app identity not verified. Refresh the scan before taking action.","বর্তমান অ্যাপের পরিচয় যাচাই হয়নি। অ্যাকশনের আগে স্ক্যান করুন।"),style=MaterialTheme.typography.bodySmall)
-                    else if(r.key.startsWith("vpn:"))MotionOutlinedButton(onClick=onNetwork){Text(tr("Review VPN","VPN যাচাই"))}
+                    else if((r.key.startsWith("vpn:")||r.key.startsWith("network:")))MotionOutlinedButton(onClick=onNetwork){Text(tr("Review network security","নেটওয়ার্ক সিকিউরিটি যাচাই"))}
                     else MotionOutlinedButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))}}){Text(tr("Review device security","ডিভাইস সিকিউরিটি যাচাই"))}
                 }
             }

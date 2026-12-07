@@ -69,6 +69,10 @@ import kotlinx.coroutines.withContext
             Text(tr("Normal VPN","সাধারণ VPN"),style=MaterialTheme.typography.titleLarge)
             Text(tr("Free profiles only · No in-app purchases","শুধু ফ্রি প্রোফাইল · অ্যাপের মধ্যে কোনো কেনাকাটা নয়"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
             Text(globalVpnPhase(state.phase,bn),style=MaterialTheme.typography.bodyMedium)
+            if(state.rxBytes!=null&&state.txBytes!=null){
+                Text(tr("Tunnel received: ","টানেল ডাউনলোড: ")+android.text.format.Formatter.formatFileSize(c,state.rxBytes)+" · "+tr("Sent: ","আপলোড: ")+android.text.format.Formatter.formatFileSize(c,state.txBytes),style=MaterialTheme.typography.bodySmall)
+                Text(tr("WireGuard peer counters for the current attempt; not app-wise destination tracking.","বর্তমান চেষ্টার WireGuard কাউন্টার; অ্যাপভিত্তিক গন্তব্য ট্র্যাকিং নয়।"),style=MaterialTheme.typography.bodySmall)
+            }
             if(state.active){Text(state.country?.label.orEmpty());Text(tr("Country locked · Automatic retry until connected","দেশ লক করা আছে · সংযোগ না হওয়া পর্যন্ত পুনঃচেষ্টা"),style=MaterialTheme.typography.bodySmall);MotionOutlinedButton(onClick={GlobalVpnControllerService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Disconnect","সংযোগ বন্ধ"))}}
             else {
                 Text(tr("Selected country","নির্বাচিত দেশ"),style=MaterialTheme.typography.labelLarge)
