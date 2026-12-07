@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
-private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
+private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDULE, VIRUSTOTAL }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun SimpleDashboard(refresh:Int,inventoryRefresh:Int){
     val c=LocalContext.current
@@ -39,7 +39,6 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
     var progress by remember{mutableIntStateOf(0)}
     var setupError by remember{mutableStateOf(false)}
     var menu by remember{mutableStateOf(false)}
-    var networkHistory by remember{mutableStateOf(false)}
     val ready=status==ShizukuState.READY
     LaunchedEffect(refresh){status=withContext(Dispatchers.IO){ShizukuSetup.state(c)}}
     LaunchedEffect(inventoryRefresh){
@@ -76,6 +75,9 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
         Page.DATA->tr("Background data","ব্যাকগ্রাউন্ড ডেটা")
         Page.SCAN->tr("Smart Security","স্মার্ট সিকিউরিটি")
         Page.DNS->"Private DNS"
+        Page.NETWORK->tr("Network security","নেটওয়ার্ক সিকিউরিটি")
+        Page.SCHEDULE->tr("Smart Run","স্মার্ট রান")
+        Page.VIRUSTOTAL->"VirusTotal"
     }
     BackHandler(page!=Page.HOME){page=Page.HOME}
     Scaffold(topBar={TopAppBar(title={Text(title(page))},navigationIcon={
@@ -105,9 +107,23 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
                                 }
                             }
                         }
-                        item{SimpleTile(title(Page.NOTIFY),tr("Select apps · On / Off","অ্যাপ বাছুন · On / Off")){page=Page.NOTIFY}}
-                        item{SimpleTile(title(Page.POWER),tr("Restrict · Smart · Always allow","Restrict · Smart · Always allow")){page=Page.POWER}}
-                        item{SimpleTile(title(Page.DATA),tr("Metered background data","মিটারড ব্যাকগ্রাউন্ড ডেটা")){page=Page.DATA}}
+                        item{
+                            val compact=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<340||androidx.compose.ui.platform.LocalDensity.current.fontScale>1.25f
+                            val tiles=listOf(
+                                Triple(Page.NOTIFY,tr("Notification Control","নোটিফিকেশন কন্ট্রোল"),tr("Select · On / Off","বাছুন · On / Off")),
+                                Triple(Page.POWER,tr("Background Apps","ব্যাকগ্রাউন্ড অ্যাপ"),tr("Disable · Smart · Allow","বন্ধ · স্মার্ট · অনুমতি")),
+                                Triple(Page.DATA,tr("Mobile Data","মোবাইল ডেটা"),tr("Background data","ব্যাকগ্রাউন্ড ডেটা")),
+                                Triple(Page.NETWORK,tr("Network Tracking","নেটওয়ার্ক ট্র্যাকিং"),tr("Usage review","ব্যবহার যাচাই"))
+                            )
+                            Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                                if(compact)tiles.forEach{(p,t,s)->SimpleTile(t,s){page=p}}
+                                else tiles.chunked(2).forEach{group->
+                                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                        group.forEach{(p,t,s)->Box(Modifier.weight(1f)){SimpleTile(t,s){page=p}}}
+                                    }
+                                }
+                            }
+                        }
                         item{ElevatedCard(onClick={page=Page.DNS},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
                             Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                                 Surface(shape=CircleShape,color=MaterialTheme.colorScheme.primaryContainer){Box(Modifier.size(64.dp),contentAlignment=Alignment.Center){Text("DNS",style=MaterialTheme.typography.titleMedium)}}
@@ -115,7 +131,18 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
                                 Text("›")
                             }
                         }}
+                        item{SimpleTile(title(Page.SCHEDULE),tr("Automatic security checks","অটোমেটিক সিকিউরিটি স্ক্যান")){page=Page.SCHEDULE}}
                     }
+                    Page.NETWORK->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
+                        item{
+                            Text(tr("Network usage review","নেটওয়ার্ক ব্যবহার যাচাই"),style=MaterialTheme.typography.titleLarge)
+                            Text(tr("Live app-to-server tracking is not yet available. No VPN is activated and no traffic is interrupted.","লাইভ অ্যাপ-সার্ভার ট্র্যাকিং এখনও নেই। VPN চালু হবে না বা ইন্টারনেট বন্ধ হবে না।"),style=MaterialTheme.typography.bodySmall)
+                            TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
+                            SimpleNetworkReview(apps)
+                        }
+                    }
+                    Page.SCHEDULE->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleScanSchedule()}}
+                    Page.VIRUSTOTAL->VirusTotalReview(apps)
                     Page.NOTIFY,Page.POWER,Page.DATA->SimpleControlList(page==Page.NOTIFY,if(page==Page.DATA)1 else 0,apps,ready,refresh){shizuku()}
                     Page.DNS->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleDnsWheel(ready,refresh)}}
                     Page.SCAN->LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=12.dp)){
@@ -142,18 +169,10 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
                             }
                             item{Text(tr("Coverage limits","পরীক্ষার সীমা"),style=MaterialTheme.typography.titleMedium);r.limits.forEach{Text("• "+it,style=MaterialTheme.typography.bodySmall)}}
                         }
-                        item{SimpleScanSchedule()}
-                        if(networkHistory)item{SimpleNetworkReview(apps)}
                         item{
-                            OutlinedCard(Modifier.fillMaxWidth()){
-                                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                    Text(tr("Network security tracking","নেটওয়ার্ক সিকিউরিটি ট্র্যাকিং"),style=MaterialTheme.typography.titleMedium)
-                                    Text(tr("Device-wide live endpoint tracking is not enabled until a non-disruptive VPN forwarding engine is qualified. Private DNS does not identify all app connections.","নিরাপদ VPN forwarding যাচাই না হওয়া পর্যন্ত পুরো ফোনের live endpoint tracking চালু নয়। Private DNS সব অ্যাপের কানেকশন শনাক্ত করে না।"),style=MaterialTheme.typography.bodySmall)
-                                    Button(onClick={networkHistory=!networkHistory},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Network usage review","নেটওয়ার্ক ব্যবহার যাচাই"))}
-                                    TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
-                                    TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}}){Text(tr("Grant notification count access","নোটিফিকেশন গণনার অনুমতি দিন"))}
-                                }
-                            }
+                            SimpleTile("VirusTotal",tr("Check an installed APK's existing report","ইনস্টল করা APK-এর রিপোর্ট দেখুন")){page=Page.VIRUSTOTAL}
+                            TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
+                            TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}}){Text(tr("Grant notification count access","নোটিফিকেশন গণনার অনুমতি দিন"))}
                         }
                     }
                 }
@@ -163,9 +182,9 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
 }
 @Composable private fun SimpleTile(title:String,subtitle:String,open:()->Unit){
     ElevatedCard(onClick=open,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){
-        Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleLarge);Spacer(Modifier.height(4.dp));Text(subtitle,style=MaterialTheme.typography.bodySmall)}
-            Text("›",style=MaterialTheme.typography.headlineSmall)
+        Column(Modifier.fillMaxWidth().heightIn(min=106.dp).padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text(title,style=MaterialTheme.typography.titleMedium)
+            Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

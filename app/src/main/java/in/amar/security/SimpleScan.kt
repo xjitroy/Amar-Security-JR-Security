@@ -24,7 +24,7 @@ internal data class SimpleScanResult(val score:Int?,val checked:Int,val findings
 
 internal fun localReviewScore(checks:List<Boolean?>,appReviews:Int):Int?{
     val known=checks.filterNotNull()
-    if(known.isEmpty())return null
+    if(known.isEmpty()||known.size!=checks.size)return null
     // An advisory score for observed checks only, not probability of being malware-free.
     return (100-known.count{!it}*15-appReviews.coerceIn(0,10)*4).coerceIn(1,100)
 }
@@ -143,9 +143,8 @@ internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPr
 
 /** The user's explicit report tap sends only the calculated base-APK hash, not a file. */
 @Suppress("DEPRECATION")
-internal suspend fun openVirusTotalReport(c:Context,a:AppEntry){
-    val hash=withContext(Dispatchers.IO){
-        runCatching{
+internal suspend fun installedApkHash(c:Context,a:AppEntry):String?=withContext(Dispatchers.IO){
+        try{
             val pm=c.packageManager
             fun info()=pm.getPackageInfo(a.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
             fun matches(p:android.content.pm.PackageInfo)=a.signatureSha256!=null&&p.applicationInfo?.uid==a.uid&&p.lastUpdateTime==a.lastUpdated&&signingDigest(p)==a.signatureSha256
@@ -162,8 +161,10 @@ internal suspend fun openVirusTotalReport(c:Context,a:AppEntry){
             }
             check(matches(info()))
             digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}
-        }.getOrNull()
+        }catch(e:CancellationException){throw e}catch(_:Exception){null}
     }
+internal suspend fun openVirusTotalReport(c:Context,a:AppEntry){
+    val hash=installedApkHash(c,a)
     if(hash!=null)runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.virustotal.com/gui/file/"+hash)))}
     else android.widget.Toast.makeText(c,"APK hash unavailable",android.widget.Toast.LENGTH_SHORT).show()
 }
