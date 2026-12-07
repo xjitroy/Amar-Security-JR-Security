@@ -1,3 +1,7 @@
+# Historical preliminary audit (superseded)
+
+Use [feature-map.tsv](feature-map.tsv) and [EXECUTION-MAP.md](EXECUTION-MAP.md) for the current per-ID queue and counts. The historical 101/82 counts below describe the earlier baseline only.
+
 # Preliminary source-coverage ledger
 
 Baseline: App-Control-Pro-Dot-Handoff-v1.1.zip, original feature-matrix.csv, F001–F183 (183 requirements). Source baseline b0889fb55ded48466a0d169bd31531bf2504fa87. This is a conservative engineering mapping, not the original requirements document or a completed acceptance audit.
