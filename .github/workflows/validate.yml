@@ -6,6 +6,8 @@ on:
       - 'rust/**'
       - 'app/**'
       - 'scripts/**'
+      - 'docs/feature-map.tsv'
+      - 'docs/acceptance-map.tsv'
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/validate.yml'
@@ -16,6 +18,12 @@ concurrency:
   group: validate-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  feature-map:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check all original features and acceptance references
+        run: python3 scripts/check-feature-map.py
   rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
