@@ -218,6 +218,12 @@ class LocalFirewallService:VpnService() {
                         }
                         poll.revents=0
                         if(Os.poll(pollSet,forwarder?.pollTimeoutMs() ?: 1000)<=0)continue
+                        if(!active||tunnel!==fd)break
+                        if(deadline!=null&&android.os.SystemClock.elapsedRealtime()>=deadline){
+                            android.os.Handler(mainLooper).post{if(active&&tunnel===fd)finish("Stopped: selected time limit ended")}
+                            break
+                        }
+                        if(forwardUdp)forwarder?.tick()
                         if(poll.revents.toInt() and (OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL)!=0) error("Tunnel unavailable")
                         try {
                             val n=Os.read(fd.fileDescriptor,buffer,0,buffer.size)
