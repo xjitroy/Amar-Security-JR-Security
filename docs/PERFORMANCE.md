@@ -30,3 +30,9 @@ References: https://developer.android.com/topic/performance/issues/launch-time a
 - Inventory refresh is separated from Shizuku-only status events, and initial scan starts after a frame-clock callback. Inventory still refreshes on activity resume. Review approvals refresh when returning from app details. No mutation checks removed.
 - Finish confirmed work before changing section or navigating away. Existing durable journals reconcile interrupted mutations; actual navigation/cancellation and recovery behavior must be tested. UI grouping is an implementation choice; measure startup, detailed-screen first frame and scrolling on device before claiming speedup.
 - Run #89 failed Android native compilation due to duplicate legacy UDP JNI reply export. Removed the obsolete IPv4 signature; host Rust tests and feature-map validation had passed. Fresh Android validation required.
+
+## Inventory cancellation and recovery navigation
+- Inventory scans now accept a cooperative cancellation checkpoint between packages, so a canceled UI refresh stops before the next package rather than completing obsolete work. A per-scan UID lookup cache reuses Android's actual package set for shared UIDs; all write-time identity/protection checks are unchanged.
+- Usage evidence refresh depends on relevant screen visibility and activity resume, rather than each package or detail-section change. Ordinary app browsing does not request daily usage history. Power Saver row recommendations are memoized by the exact inputs.
+- Recovery Center links open the appropriate Power, Notifications, Privacy or App Manager section directly. Preserve all existing journal/Undo checks. Verify section switching, missing identity and interrupted operations on device.
+- These are code-level optimizations, not measured startup or RAM results.
