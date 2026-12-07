@@ -225,7 +225,7 @@ class MainActivity: ComponentActivity() {
                                         group.forEach { p -> FilterChip(selected=powerProfile==p,onClick={powerProfile=p},label={Text(p)}) }
                                     }
                                 }
-                                Text("Advisory only. Notifications remain unchanged; no automated writes or savings claims.")
+                                Text("Select apps to preview supported AOSP profile changes. Notifications remain unchanged. Smart Control is OEM-dependent; no automatic writes or savings claims.")
                             }
                             if(page=="Notifications") {
                                 Text(if(notificationAccess && notificationCounts.active) "Local notification event counting is connected." else "Optional notification access is not connected.")
@@ -323,7 +323,7 @@ class MainActivity: ComponentActivity() {
                         if(findings.isEmpty()) item { Text("No reported indicators; this is not a clean-device guarantee.") }
                         if(list?.any{it.findings==null}!=false) item { Text("Coverage incomplete: native audit unavailable for some or all apps.") }
                     }
-                    "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
+                    "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY,if(reviewOrigin=="Power Saver")powerProfile else null,usage.foregroundMs){page=reviewOrigin} } }
                     "Notification Review" -> { item { NotificationReviewPanel(reviewTargets){page=reviewOrigin} } }
                     "Recovery Center" -> { item { RecoveryCenter(onOpen={selected=it},onBack={page="Home"}) } }
                     "Power History" -> { item { PowerHistoryPanel{page="Home"} } }
