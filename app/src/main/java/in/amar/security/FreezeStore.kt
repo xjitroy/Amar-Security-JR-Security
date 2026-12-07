@@ -15,6 +15,10 @@ internal data class FreezeRecord(val pkg:String,val uid:Int,val signature:String
         .put("updated",updated).put("original",original).put("phase",phase)
         .put("expires_elapsed",expiresElapsed ?: JSONObject.NULL).put("boot",boot ?: JSONObject.NULL).put("created",created)
 }
+internal enum class FreezeStatus { VERIFIED, ALREADY, REJECTED, STALE, RECOVERY, UNCHANGED, UNCERTAIN;
+    val canContinue:Boolean get()=this==VERIFIED||this==ALREADY
+}
+internal data class FreezeOutcome(val status:FreezeStatus,val message:String)
 private val freezeMutex=Mutex()
 internal class FreezeStore(context:Context){
     private val c=context.applicationContext
@@ -72,18 +76,19 @@ internal class FreezeStore(context:Context){
         StopOutcome.RECOVERY->"Resolve existing freeze recovery first"
         StopOutcome.UNCERTAIN->"Force-stop result unavailable or uncertain; refresh evidence"
     }
-    suspend fun freeze(app:AppEntry,expected:Int,minutes:Int?=null):String=freezeMutex.withLock{
-        val signature=app.signatureSha256 ?: return@withLock "Identity unavailable"
-        if(expected !in setOf(0,1)||current(app)?.enabledSetting!=expected)return@withLock "State changed or unsupported"
-        if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock "Resolve existing recovery first"
-        if(minutes!=null&&minutes !in setOf(30,60,120))return@withLock "Invalid duration"
-        val boot=if(minutes!=null)readBoot() ?: return@withLock "Boot identity unavailable" else null
+    suspend fun freeze(app:AppEntry,expected:Int,minutes:Int?=null):String=freezeOutcome(app,expected,minutes).message
+    suspend fun freezeOutcome(app:AppEntry,expected:Int,minutes:Int?=null):FreezeOutcome=freezeMutex.withLock{
+        val signature=app.signatureSha256 ?: return@withLock FreezeOutcome(FreezeStatus.REJECTED,"Identity unavailable")
+        if(expected !in setOf(0,1)||current(app)?.enabledSetting!=expected)return@withLock FreezeOutcome(FreezeStatus.STALE,"State changed or unsupported")
+        if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock FreezeOutcome(FreezeStatus.RECOVERY,"Resolve existing recovery first")
+        if(minutes!=null&&minutes !in setOf(30,60,120))return@withLock FreezeOutcome(FreezeStatus.REJECTED,"Invalid duration")
+        val boot=if(minutes!=null)readBoot() ?: return@withLock FreezeOutcome(FreezeStatus.REJECTED,"Boot identity unavailable") else null
         val deadline=minutes?.let{android.os.SystemClock.elapsedRealtime()+it*60000L}
         val r=FreezeRecord(app.packageName,app.uid,signature,app.lastUpdated,expected,"PENDING",deadline,boot,System.currentTimeMillis())
         withContext(Dispatchers.IO){save(r)}
         if(minutes!=null&&!withContext(Dispatchers.IO){FreezeRecoveryJob.ensureScheduled(c)}){
             withContext(Dispatchers.IO){file(r.pkg).delete()}
-            return@withLock "Restore scheduler unavailable; app not changed"
+            return@withLock FreezeOutcome(FreezeStatus.REJECTED,"Restore scheduler unavailable; app not changed")
         }
         val result=withBackgroundService(c){it.changeEnabled(r.pkg,r.uid,r.signature,r.updated,r.original,3)}
         withContext(Dispatchers.IO){
@@ -94,27 +99,28 @@ internal class FreezeStore(context:Context){
             }
         }
         when(result){
-            "VERIFIED"->"Disabled-user state verified; original enabled setting saved"
-            "REJECTED"->"Protected or unsupported target"
-            "STALE"->"State changed before write"
-            "UNCHANGED"->"Original state still reported"
-            else->"Outcome uncertain; recovery record retained"
+            "VERIFIED"->FreezeOutcome(FreezeStatus.VERIFIED,"Disabled-user state verified; original enabled setting saved")
+            "REJECTED"->FreezeOutcome(FreezeStatus.REJECTED,"Protected or unsupported target")
+            "STALE"->FreezeOutcome(FreezeStatus.STALE,"State changed before write")
+            "UNCHANGED"->FreezeOutcome(FreezeStatus.UNCHANGED,"Original state still reported")
+            else->FreezeOutcome(FreezeStatus.UNCERTAIN,"Outcome uncertain; recovery record retained")
         }
     }
-    suspend fun undo(app:AppEntry,expectedRecord:String?=null):String=freezeMutex.withLock{
-        val r=withContext(Dispatchers.IO){load(app.packageName)} ?: return@withLock "No saved freeze record"
-        if(expectedRecord!=null&&r.json().toString()!=expectedRecord)return@withLock "Recovery record changed; preview again"
-        if(!r.matches(app))return@withLock "Identity changed; automatic restore refused"
+    suspend fun undo(app:AppEntry,expectedRecord:String?=null):String=undoOutcome(app,expectedRecord).message
+    suspend fun undoOutcome(app:AppEntry,expectedRecord:String?=null):FreezeOutcome=freezeMutex.withLock{
+        val r=withContext(Dispatchers.IO){load(app.packageName)} ?: return@withLock FreezeOutcome(FreezeStatus.RECOVERY,"No saved freeze record")
+        if(expectedRecord!=null&&r.json().toString()!=expectedRecord)return@withLock FreezeOutcome(FreezeStatus.STALE,"Recovery record changed; preview again")
+        if(!r.matches(app))return@withLock FreezeOutcome(FreezeStatus.STALE,"Identity changed; automatic restore refused")
         val actual=current(app)?.enabledSetting
-        if(actual==r.original){withContext(Dispatchers.IO){file(r.pkg).delete()};return@withLock "Original enabled setting already reported"}
-        if(actual!=3)return@withLock "Current state changed or unavailable; record retained"
+        if(actual==r.original){withContext(Dispatchers.IO){file(r.pkg).delete()};return@withLock FreezeOutcome(FreezeStatus.ALREADY,"Original enabled setting already reported")}
+        if(actual!=3)return@withLock FreezeOutcome(FreezeStatus.STALE,"Current state changed or unavailable; record retained")
         val result=withBackgroundService(c){it.changeEnabled(r.pkg,r.uid,r.signature,r.updated,3,r.original)}
         if(result=="VERIFIED"){
             withContext(Dispatchers.IO){file(r.pkg).delete()}
-            "Original enabled setting verified"
+            FreezeOutcome(FreezeStatus.VERIFIED,"Original enabled setting verified")
         }else{
             withContext(Dispatchers.IO){save(r.copy(phase="UNCERTAIN"))}
-            "Undo uncertain; record retained"
+            FreezeOutcome(FreezeStatus.UNCERTAIN,"Undo uncertain; record retained")
         }
     }
     private fun readBoot():Int?=runCatching{
