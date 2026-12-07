@@ -9,5 +9,6 @@ interface IBackgroundProbe {
     String forceStop(String packageName, int uid, String signature, long updated) = 6;
     String readNetworkPolicy(String packageName, int uid, String signature, long updated) = 7;
     String readSpecialAccess(String packageName, int uid, String signature, long updated, int operation) = 8;
+    String readBatteryEvidence(String packageName, int uid, String signature, long updated) = 9;
     void destroy() = 16777114;
 }
