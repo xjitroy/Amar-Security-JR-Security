@@ -71,10 +71,10 @@ class LocalFirewallService:VpnService() {
         internal const val STOP="in.amar.security.firewall.STOP"
         private const val CHANNEL="local_firewall"
         private const val NOTIFICATION_ID=4201
-        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0) {
+        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null) {
             context.startForegroundService(Intent(context,LocalFirewallService::class.java)
                 .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
-                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes))
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination))
         }
     }
     @Volatile private var active=false
@@ -112,10 +112,14 @@ class LocalFirewallService:VpnService() {
             check(prepare(this)==null){"VPN consent missing"}
             check(!isAlwaysOn && !isLockdownEnabled){"Always-on/lockdown not supported"}
             // Do not establish with an empty app allowlist: Android would route all apps.
-            val fd=Builder().setSession("Amar Security local block")
+            val destination=intent.getStringExtra("destination")
+            val route=destination?.let{NativeCore.numericHostRoute(it) ?: error("Invalid numeric destination")}
+            val builder=Builder().setSession("Amar Security local block")
                 .addAddress("198.18.0.1",32).addAddress("fd42:616d:6172::1",128)
-                .addRoute("0.0.0.0",0).addRoute("::",0)
-                .addAllowedApplication(pkg).setBlocking(false).establish() ?: error("VPN not established")
+                .addAllowedApplication(pkg).setBlocking(false)
+            if(route==null)builder.addRoute("0.0.0.0",0).addRoute("::",0)
+            else builder.addRoute(route.substringBefore('/'),route.substringAfter('/').toInt())
+            val fd=builder.establish() ?: error("VPN not established")
             tunnel=fd
             val observe=intent.getBooleanExtra("observe",false)
             val minutes=intent.getIntExtra("minutes",0)
@@ -123,7 +127,7 @@ class LocalFirewallService:VpnService() {
             val deadline=if(minutes==0)null else android.os.SystemClock.elapsedRealtime()+minutes*60000L
             DiscardEvidence.reset(observe)
             active=true
-            FirewallState.update("VPN established; selected app routed to discard",pkg,deadline)
+            FirewallState.update(if(route==null)"VPN established; selected app routed to discard" else "VPN established; selected host route: $route",pkg,deadline)
             worker=Thread({
                 val poll=StructPollfd().apply{this.fd=fd.fileDescriptor;events=OsConstants.POLLIN.toShort()}
                 val buffer=ByteArray(65575)
