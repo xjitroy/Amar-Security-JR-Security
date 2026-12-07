@@ -214,6 +214,35 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
         }catch(_:Exception){return "UNCERTAIN"}
         finally{Binder.restoreCallingIdentity(token)}
     }
+    private fun standbyEligible(pkg:String,uid:Int,signature:String,updated:Long):Boolean=runCatching{
+        Build.VERSION.SDK_INT>=31&&firewallEligible(context,pkg,uid,signature,updated)&&
+            context.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(pkg)==false
+    }.getOrDefault(false)
+    private fun standbyRead(pkg:String):Int?=
+        runBounded(listOf("/system/bin/am","get-standby-bucket","--user","0",pkg),8192)?.let(NativeCore::reportedStandby)
+    @Synchronized override fun readStandby(packageName:String,uid:Int,signature:String,updated:Long):Int{
+        if(!callerAllowed()||!validPackage(packageName))return -1
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!standbyEligible(packageName,uid,signature,updated))return -1
+            val state=standbyRead(packageName) ?: return -1
+            return if(standbyEligible(packageName,uid,signature,updated))state else -1
+        }finally{Binder.restoreCallingIdentity(token)}
+    }
+    @Synchronized override fun changeStandby(packageName:String,uid:Int,signature:String,updated:Long,expected:Int,desired:Int):String{
+        if(!callerAllowed()||!validPackage(packageName))return "REJECTED"
+        val command=NativeCore.standbyCommand(expected,desired) ?: return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!standbyEligible(packageName,uid,signature,updated))return "REJECTED"
+            if(standbyRead(packageName)!=expected)return "STALE"
+            if(!standbyEligible(packageName,uid,signature,updated))return "REJECTED"
+            runBounded(listOf("/system/bin/am","set-standby-bucket","--user","0",packageName,command),8192)
+            if(!standbyEligible(packageName,uid,signature,updated))return "UNCERTAIN"
+            return when(standbyRead(packageName)){desired->"VERIFIED";expected->"UNCHANGED";else->"UNCERTAIN"}
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -225,7 +254,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(9)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(10)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
