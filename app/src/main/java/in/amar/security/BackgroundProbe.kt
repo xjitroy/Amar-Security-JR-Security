@@ -193,6 +193,27 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
             return NativeCore.parseBatteryEvidence(raw,uid,updated)
         }finally{Binder.restoreCallingIdentity(token)}
     }
+    private fun supportsCacheOnly():Boolean{
+        val help=runBounded(listOf("/system/bin/cmd","package","help"),65536) ?: return false
+        return help.lineSequence().any{it.trim()=="clear [--user USER_ID] [--cache-only] PACKAGE"}
+    }
+    @Synchronized override fun cacheOnlySupported():Boolean=callerAllowed()&&supportsCacheOnly()
+    @Synchronized override fun clearSelectedStorage(packageName:String,uid:Int,signature:String,updated:Long,cacheOnly:Boolean):String{
+        if(!callerAllowed()||!validPackage(packageName))return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!firewallEligible(context,packageName,uid,signature,updated))return "REJECTED"
+            if(cacheOnly&&!supportsCacheOnly())return "UNSUPPORTED"
+            if(!firewallEligible(context,packageName,uid,signature,updated))return "REJECTED"
+            val args=mutableListOf("/system/bin/cmd","package","clear","--user","0")
+            if(cacheOnly)args.add("--cache-only")
+            args.add(packageName)
+            val response=runBounded(args,8192)
+            if(!firewallEligible(context,packageName,uid,signature,updated))return "UNCERTAIN"
+            return if(response?.trim()=="Success")"OS_REPORTED_SUCCESS" else "UNCERTAIN"
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -204,7 +225,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(7)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(8)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
