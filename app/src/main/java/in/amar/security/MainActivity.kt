@@ -231,6 +231,7 @@ class MainActivity: ComponentActivity() {
                     }
                 } else when(page) {
                     "Home" -> {
+                        item { AdBlockDnsPanel(setupState==ShizukuState.READY,quick=true,onOpen={page="Ad Block DNS"}) }
                         item {
                             if(compact) Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                                 Tile(stringResource(R.string.exp_background),stringResource(R.string.exp_background_detail)){page="Background Activity"}
@@ -333,6 +334,7 @@ class MainActivity: ComponentActivity() {
                         if(page=="Power Saver") item { Text("Messenger restriction may delay notifications. Suggestions are not measured system settings.") }
                     }
                     "Monitor" -> {
+                        item { Tile("Ad Block DNS","Encrypted DNS and family filtering"){page="Ad Block DNS"} }
                         item { Text("Battery health & diagnostics",style=MaterialTheme.typography.titleLarge);Text("Battery level: $percent")
                             val temp=battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE)
                             Text("Temperature: ${if(temp!=null&&temp!=Int.MIN_VALUE) "${temp/10.0} °C" else "Unavailable"}")
@@ -372,6 +374,7 @@ class MainActivity: ComponentActivity() {
                     "Recovery Center" -> { item { RecoveryCenter(onOpen={selected=it},onBack={page="Home"}) } }
                     "Power History" -> { item { PowerHistoryPanel{page="Home"} } }
                     "Restore preinstalled" -> { item { PreinstalledRestorePanel(setupState==ShizukuState.READY) } }
+                    "Ad Block DNS" -> { item { AdBlockDnsPanel(setupState==ShizukuState.READY) } }
                     "Install APK" -> { item { ApkInstallPanel() } }
                     "Time Machine" -> { item { SnapshotPanel(); SnapshotRestorePanel(setupState==ShizukuState.READY) } }
                     "Capabilities" -> { item { CapabilityPanel() } }
