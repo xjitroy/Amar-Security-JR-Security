@@ -41,7 +41,7 @@ internal object PowerHistory {
         }
         if(!prefs(c).edit().putBoolean("enabled",true).commit())return@synchronized false
         val info=JobInfo.Builder(JOB_ID,ComponentName(c,PowerSampleJob::class.java)).setPeriodic(PERIOD)
-            .setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build()
+            .setRequiresStorageNotLow(true).build()
         val success=runCatching{js.schedule(info)==JobScheduler.RESULT_SUCCESS}.getOrDefault(false)
         if(!success)prefs(c).edit().putBoolean("enabled",false).commit()
         success
