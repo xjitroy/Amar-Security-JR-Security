@@ -110,20 +110,33 @@ class GlobalVpnControllerService:Service() {
         try {
             val engine=GoBackend(applicationContext)
             backend=engine
-            val retry=CountryVpnRetry(configs)
+            // Immutable per-session candidate pool. Never read profiles for a different country during retries.
+            val retry=CountryVpnRetry(configs.toList())
             var attempt=0
             while(!stopping.get()){
                 if(VpnService.prepare(this)!=null||!notificationReady(this)){result="revoked";break}
                 // Do not replace a different active VPN (including our separate local monitor).
-                if(readVpnPolicy(this).startupBlocked){result="conflict";break}
+                if(readVpnPolicy(this).startupBlocked){
+                    publish(GlobalVpnStatus(country,"waiting",attempt))
+                    Thread.sleep(5000)
+                    continue
+                }
+                val cm=getSystemService(android.net.ConnectivityManager::class.java)
+                val caps=cm?.activeNetwork?.let{cm.getNetworkCapabilities(it)}
+                if(caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)!=true){
+                    publish(GlobalVpnStatus(country,"offline",attempt))
+                    Thread.sleep(5000)
+                    continue
+                }
                 val config=retry.next()?:break
                 attempt=(attempt+1).coerceAtMost(Int.MAX_VALUE-1)
                 publish(GlobalVpnStatus(country,"connecting",attempt))
+                var verified=false
+                val attemptStart=SystemClock.elapsedRealtime()
+                val began=System.currentTimeMillis()
                 try {
                     engine.setState(tunnel,Tunnel.State.UP,config)
-                    val began=System.currentTimeMillis()
                     val deadline=SystemClock.elapsedRealtime()+25_000
-                    var verified=false
                     while(!stopping.get()){
                         if(VpnService.prepare(this)!=null||!notificationReady(this)){result="revoked";stopping.set(true);break}
                         if(engine.getState(tunnel)!=Tunnel.State.UP)break
@@ -131,7 +144,7 @@ class GlobalVpnControllerService:Service() {
                         val latest=stats.peers().maxOfOrNull{stats.peer(it)?.latestHandshakeEpochMillis()?:0L}?:0L
                         val now=System.currentTimeMillis()
                         val fresh=latest>0&&latest>=began-2000&&now-latest in -2000L..180_000L
-                        if(fresh&&!verified){verified=true;retry.connected();publish(GlobalVpnStatus(country,"connected",attempt))}
+                        if(fresh&&!verified){verified=true;retry.recordSuccess(config,SystemClock.elapsedRealtime()-attemptStart);publish(GlobalVpnStatus(country,"connected",attempt))}
                         if(!verified&&SystemClock.elapsedRealtime()>=deadline)break
                         if(verified&&!fresh)break
                         Thread.sleep(if(verified)5000 else 1000)
@@ -145,6 +158,7 @@ class GlobalVpnControllerService:Service() {
                     }
                 }
                 if(!stopping.get()){
+                    retry.recordFailure(config)
                     publish(GlobalVpnStatus(country,"retrying",attempt))
                     Thread.sleep(retry.failureDelayMs())
                 }
@@ -164,6 +178,8 @@ internal fun globalVpnPhase(s:String,bn:Boolean):String=when(s){
     "connecting"->if(bn)"সুরক্ষিত সংযোগের চেষ্টা চলছে" else "Establishing authenticated tunnel"
     "connected"->if(bn)"WireGuard হ্যান্ডশেক নিশ্চিত" else "WireGuard handshake verified"
     "retrying"->if(bn)"একই দেশের অন্য সার্ভার চেষ্টা চলছে" else "Retrying another server in the same country"
+    "waiting"->if(bn)"অন্য VPN বন্ধ হওয়ার অপেক্ষায়; দেশ অপরিবর্তিত" else "Waiting for VPN availability; country unchanged"
+    "offline"->if(bn)"ইন্টারনেটের অপেক্ষায়; দেশ অপরিবর্তিত" else "Waiting for network; country unchanged"
     "revoked"->if(bn)"VPN বা নোটিফিকেশন অনুমতি নেই" else "VPN or notification permission revoked"
     "conflict"->if(bn)"অন্য VPN সক্রিয় বা VPN অবস্থা অজানা" else "Another VPN is active or VPN state is unknown"
     "failed"->if(bn)"VPN চালানো যায়নি" else "VPN unavailable"

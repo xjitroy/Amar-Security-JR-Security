@@ -2,20 +2,40 @@ package `in`.amar.security
 
 internal enum class VpnCountry(val label:String) { CANADA("Canada"), INDIA("India"), USA("United States") }
 
-/** One shuffled round, no repeats until every candidate in the selected country is tried. */
-internal class CountryVpnRetry<T>(private val candidates:List<T>, private val shuffle:(List<T>)->List<T> = {it.shuffled()}) {
-    private var round = emptyList<T>()
-    private var position = 0
-    private var last:T? = null
-    private var failures = 0
+/** Session-local quality evidence; all candidates receive a turn, with random tie-breaking. */
+internal class CountryVpnRetry<T>(candidates:List<T>, private val shuffle:(List<T>)->List<T> = {it.shuffled()}) {
+    private val candidates=candidates.distinct().toList()
+    private data class Quality(val successes:Int=0,val failures:Int=0,val handshakeMs:Long=0)
+    private val quality=mutableMapOf<T,Quality>()
+    private var round=emptyList<T>()
+    private var position=0
+    private var last:T?=null
+    private var failures=0
+    private fun score(candidate:T):Long {
+        val q=quality[candidate]?:return 0L
+        return q.successes*5000L-q.failures*5000L-(if(q.successes>0)q.handshakeMs/10 else 0L)
+    }
     fun next():T? {
-        if(candidates.isEmpty()) return null
-        if(position >= round.size) {
-            val next=shuffle(candidates.distinct())
-            round=if(next.size>1 && next.first()==last) next.drop(1)+next.first() else next
+        if(candidates.isEmpty())return null
+        if(position>=round.size){
+            val next=shuffle(candidates).sortedByDescending{score(it)}
+            round=if(next.size>1&&next.first()==last)next.drop(1)+next.first() else next
             position=0
         }
         return round[position++].also{last=it}
+    }
+    fun recordSuccess(candidate:T,handshakeMs:Long){
+        if(candidate !in candidates)return
+        val q=quality[candidate]?:Quality()
+        val measured=handshakeMs.coerceIn(1L,60_000L)
+        val avg=if(q.successes==0)measured else (q.handshakeMs*3+measured)/4
+        quality[candidate]=Quality((q.successes+1).coerceAtMost(20),(q.failures-1).coerceAtLeast(0),avg)
+        connected()
+    }
+    fun recordFailure(candidate:T){
+        if(candidate !in candidates)return
+        val q=quality[candidate]?:Quality()
+        quality[candidate]=q.copy(successes=(q.successes-1).coerceAtLeast(0),failures=(q.failures+1).coerceAtMost(20))
     }
     fun failureDelayMs():Long {
         failures=(failures+1).coerceAtMost(6)

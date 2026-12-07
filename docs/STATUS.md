@@ -238,3 +238,5 @@ X002 follow-up: shared dashboard theme/motion components, accessible full-row mo
 
 ## X003 Global VPN and X002 performance follow-up
 Added country selector, provisioned WireGuard configuration adapter, same-country shuffled retry/backoff, notification and explicit stop. No real provider configurations available; no leak-proof or simultaneous local monitoring claim. X002 background thread priority and pause-rate correction. Previous Rust/registry checks passed, Android validation pending. No APK assembled. See docs/GLOBAL-VPN.md.
+
+X003 follow-up: immutable country pool, no retry count limit, quality ranking based on observed handshake latency and success/failure, fair randomized rounds, offline/conflict wait and visible country lock. No real exit-country verification or server provisioning yet. Source validation pending; no APK assembled.

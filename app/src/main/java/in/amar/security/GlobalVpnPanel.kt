@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -22,7 +23,8 @@ import kotlinx.coroutines.withContext
     fun tr(e:String,b:String)=if(bn)b else e
     val profiles by CountryVpnProfiles.profiles.collectAsState()
     val state by GlobalVpnControllerService.status.collectAsState()
-    var country by remember{mutableStateOf(VpnCountry.CANADA)}
+    var country by rememberSaveable{mutableStateOf(state.country?:VpnCountry.CANADA)}
+    LaunchedEffect(state.country){state.country?.let{country=it}}
     var requested by remember{mutableStateOf<VpnCountry?>(null)}
     var importCountry by remember{mutableStateOf<VpnCountry?>(null)}
     var setup by remember{mutableStateOf(false)}
@@ -56,7 +58,7 @@ import kotlinx.coroutines.withContext
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(tr("Global VPN","গ্লোবাল VPN"),style=MaterialTheme.typography.titleLarge)
             Text(globalVpnPhase(state.phase,bn),style=MaterialTheme.typography.bodyMedium)
-            if(state.active){Text(state.country?.label.orEmpty());MotionOutlinedButton(onClick={GlobalVpnControllerService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Disconnect","সংযোগ বন্ধ"))}}
+            if(state.active){Text(state.country?.label.orEmpty());Text(tr("Country locked · Automatic retry until connected","দেশ লক করা আছে · সংযোগ না হওয়া পর্যন্ত পুনঃচেষ্টা"),style=MaterialTheme.typography.bodySmall);MotionOutlinedButton(onClick={GlobalVpnControllerService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Disconnect","সংযোগ বন্ধ"))}}
             else {
                 VpnCountry.entries.forEach{item->
                     Row(verticalAlignment=Alignment.CenterVertically){
@@ -84,7 +86,7 @@ import kotlinx.coroutines.withContext
                     MotionOutlinedButton(enabled=!importing,onClick={importCountry=country;importer.launch(arrayOf("*/*"))}){Text(tr("Import profiles","প্রোফাইল আমদানি"))}
                 }
             }
-            Text(tr("Same-country retry only. No always-on. During reconnect, ordinary internet traffic may resume; leak-proof switching is not certified. Local VPN cannot run simultaneously.","শুধু একই দেশের সার্ভারে পুনঃচেষ্টা। Always-on নয়। পুনঃসংযোগে সাধারণ ইন্টারনেট চলতে পারে; লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
+            Text(tr("Unlimited retries in the selected country while the session is running. No automatic country switching. No always-on. During reconnect, ordinary internet traffic may resume; leak-proof switching is not certified. Local VPN cannot run simultaneously.","সেশন চলাকালীন নির্বাচিত দেশেই সীমাহীন পুনঃচেষ্টা। নিজে থেকে দেশ পরিবর্তন হবে না। Always-on নয়। পুনঃসংযোগে সাধারণ ইন্টারনেট চলতে পারে; লিক-প্রুফ সুইচিং যাচাই হয়নি। লোকাল VPN একসঙ্গে চলবে না।"),style=MaterialTheme.typography.bodySmall)
             if(notice.isNotBlank())Text(notice,style=MaterialTheme.typography.bodySmall)
         }
     }

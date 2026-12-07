@@ -17,4 +17,22 @@ class CountryVpnRetryTest {
         repeat(100){assertTrue(retry.failureDelayMs() in 2000L..30000L)}
         retry.connected();assertEquals(2000L,retry.failureDelayMs())
     }
+    @Test fun qualityRanksFasterSuccessfulCandidateWithoutStarvation(){
+        val retry=CountryVpnRetry(listOf("slow","fast","unknown","last")){it}
+        assertEquals(listOf("slow","fast","unknown","last"),List(4){retry.next()})
+        retry.recordSuccess("slow",9000)
+        retry.recordSuccess("fast",1000)
+        retry.recordFailure("last")
+        assertEquals(listOf("fast","slow","unknown","last"),List(4){retry.next()})
+    }
+    @Test fun countryPoolSnapshotNeverChanges(){
+        val pool=mutableListOf("CA1","CA2")
+        val retry=CountryVpnRetry(pool){it}
+        pool.clear();pool.add("US1")
+        repeat(10000){assertTrue(retry.next() in listOf("CA1","CA2"))}
+    }
+    @Test fun failedCandidateStillGetsAnotherRound(){
+        val retry=CountryVpnRetry(listOf("CA1","CA2","CA3")){it}
+        repeat(100){val round=List(3){retry.next()};assertEquals(setOf("CA1","CA2","CA3"),round.toSet());retry.recordFailure("CA1")}
+    }
 }
