@@ -42,6 +42,7 @@ private fun scanCapabilities(context:Context):List<CapabilityRow>{
         CapabilityRow("Usage history",if(usage.accessGranted)"Access granted" else "Not granted","Foreground time only; background duration not inferred."),
         CapabilityRow("Notification counts",if(listener&&NotificationEvidence.snapshot().active)"Connected" else if(listener)"Authorized, disconnected" else "Not granted","Package event counts only."),
         CapabilityRow("Direct notification setting",if(shell&&native&&user==0&&Build.VERSION.SDK_INT>=33)"Probe per app" else "Native settings fallback","Android 13+ runtime grant for eligible modern apps; recognized flags and exact grant readback required. No fixed-flag overrides; device testing pending."),
+        CapabilityRow("Always-on / lockdown","Not supported","Production manifest opts out. Review existing Android VPN configuration before starting a local session."),
         CapabilityRow("Firewall",when(vpn){true->"VPN consent present";false->"VPN consent required";null->"Unavailable"},"One eligible ordinary app local discard; actual connectivity test required."),
         CapabilityRow("Own notifications",when(notices){true->"Enabled";false->"Disabled";null->"Unavailable"},"Firewall foreground-service notices depend on Android visibility policy."),
         CapabilityRow("ADB setting",when(adb){1->"Enabled";0->"Disabled";else->"Unavailable"},"USB debugging setting only; not proof of wireless pairing or exposure.")
@@ -68,6 +69,7 @@ internal fun CapabilityPanel(){
         OutlinedButton(enabled=!busy,onClick={revision++}){Text("Refresh capabilities")}
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(error)Text("Capability evidence unavailable")
+        VpnPolicyPanel()
         for(row in rows){
             ElevatedCard(Modifier.fillMaxWidth()){
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
