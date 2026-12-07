@@ -206,3 +206,6 @@ Every foreground entry starts a local review after fresh inventory; no blocking 
 Shared Material button/card/check/chip press/release, 220ms page entrance, 420ms score progress, animated DNS choices and bounded static decorative blurred layers. No animation gate, no text blur, no invented score, system disabled animations respected. Device smoothness/large font/accessibility verification pending. No APK.
 
 CI #122 passed automatic scan/access-state changes (Rust, Android, registry); strict release gate remains failed. #123 failed Kotlin compilation at SimpleNetworkReview.kt due to an obsolete lambda return label after MotionOutlinedButton migration; corrected to return@MotionOutlinedButton. Revalidation required; no new APK.
+
+## Foreground refresh and network UI corrections
+Cancel and join stale foreground scan before new inventory/permission review. Access state invalidated on resume rather than displaying stale grants. Automatic permission-gated 24h network usage refresh with UID/signature/update identity checks and ranked cards. Optional consent-based PCAPdroid companion API fallback (no packet export or in-app live data yet); built-in VPN remains unqualified. Source/device verification pending, no APK.

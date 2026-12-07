@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -43,7 +44,6 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
     var scan by remember{mutableStateOf<SimpleScanResult?>(null)}
     var scanJob by remember{mutableStateOf<Job?>(null)}
     var progress by remember{mutableIntStateOf(0)}
-    var handledOpen by remember{mutableIntStateOf(0)}
     var scanTotal by remember{mutableIntStateOf(0)}
     var loading by remember{mutableStateOf(true)}
     var scanMessage by remember{mutableStateOf("")}
@@ -76,11 +76,11 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                 try{inventory(c){work.ensureActive()}}catch(e:CancellationException){throw e}catch(_:Exception){null}
             }
             apps=fresh
-            if(handledOpen!=openRevision){
-                handledOpen=openRevision
-                if(!fresh.isNullOrEmpty())startScan(fresh,false)
-                else if(scanJob==null){scan=null;scanMessage=tr("App inventory unavailable","অ্যাপের তালিকা পাওয়া যায়নি")}
-            }
+            // Every actual foreground refresh uses fresh permissions and package identities.
+            // Cancel/join old work before launching its replacement.
+            scanJob?.cancelAndJoin()
+            if(!fresh.isNullOrEmpty())startScan(fresh,false)
+            else{scan=null;scanMessage=tr("App inventory unavailable","অ্যাপের তালিকা পাওয়া যায়নি")}
         }finally{loading=false}
     }
     fun shizuku(){
@@ -175,10 +175,11 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                     Page.NETWORK->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
                         item{
                             Text(tr("Network usage review","নেটওয়ার্ক ব্যবহার যাচাই"),style=MaterialTheme.typography.titleLarge)
-                            Text(tr("Live app-to-server tracking is not yet available. No VPN is activated and no traffic is interrupted.","লাইভ অ্যাপ-সার্ভার ট্র্যাকিং এখনও নেই। VPN চালু হবে না বা ইন্টারনেট বন্ধ হবে না।"),style=MaterialTheme.typography.bodySmall)
+                            Text(tr("Local usage statistics and optional PCAPdroid companion. Built-in live endpoint tracking is not yet qualified.","লোকাল ডেটা ব্যবহার ও ঐচ্ছিক PCAPdroid। বিল্ট-ইন লাইভ সার্ভার ট্র্যাকিং এখনও যাচাই করা হয়নি।"),style=MaterialTheme.typography.bodySmall)
                             if(access?.usage==false)MotionTextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                             else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
-                            SimpleNetworkReview(apps)
+                            SimpleNetworkReview(apps,refresh,access?.usage==true)
+                            NetworkCompanionPanel(refresh)
                         }
                     }
                     Page.SCHEDULE->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleScanSchedule(refresh)}}

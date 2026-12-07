@@ -13,7 +13,7 @@ internal fun readAccessState(c:Context)=AccessState(usageAccessGranted(c),Notifi
     Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
 @Composable internal fun rememberAccessState(refresh:Int):AccessState?{
     val c=LocalContext.current
-    var state by remember{mutableStateOf<AccessState?>(null)}
+    var state by remember(c,refresh){mutableStateOf<AccessState?>(null)}
     LaunchedEffect(refresh){state=withContext(Dispatchers.IO){readAccessState(c)}}
     return state
 }
