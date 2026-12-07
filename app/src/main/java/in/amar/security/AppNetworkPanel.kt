@@ -42,7 +42,7 @@ private suspend fun readNetwork(context:Context,app:AppEntry,days:Int):NetworkRe
     suspend fun query(type:Int):LongArray? {
         return try {
             val data=ArrayList<Long>()
-            val stats=manager.queryDetailsForUid(type,null,start,end,app.uid)
+            val stats=manager.queryDetailsForUid(type,null,start,end,app.uid) ?: return null
             try {
                 val bucket=NetworkStats.Bucket()
                 while(stats.hasNextBucket()){
