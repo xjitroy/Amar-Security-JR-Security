@@ -22,6 +22,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal data class FirewallStatus(val phase:String="Stopped",val target:String?=null)
+internal data class ObservedEndpoint(val ip:String,val samples:Int)
+internal object DiscardEvidence {
+    private val entries=linkedMapOf<String,Int>()
+    private var enabled=false
+    @Synchronized fun reset(value:Boolean=false){entries.clear();enabled=value}
+    @Synchronized fun add(ip:String){if(enabled&&(ip in entries||entries.size<128))entries[ip]=((entries[ip]?:0)+1).coerceAtMost(1000000)}
+    @Synchronized fun snapshot()=entries.map{ObservedEndpoint(it.key,it.value)}
+    @Synchronized fun isEnabled()=enabled
+}
 internal object FirewallState {
     private val mutable=MutableStateFlow(FirewallStatus())
     val state=mutable.asStateFlow()
@@ -62,10 +71,10 @@ class LocalFirewallService:VpnService() {
         internal const val STOP="in.amar.security.firewall.STOP"
         private const val CHANNEL="local_firewall"
         private const val NOTIFICATION_ID=4201
-        internal fun start(context:Context,app:AppEntry) {
+        internal fun start(context:Context,app:AppEntry,observe:Boolean) {
             context.startForegroundService(Intent(context,LocalFirewallService::class.java)
                 .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
-                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated))
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe))
         }
     }
     @Volatile private var active=false
@@ -108,17 +117,30 @@ class LocalFirewallService:VpnService() {
                 .addRoute("0.0.0.0",0).addRoute("::",0)
                 .addAllowedApplication(pkg).setBlocking(false).establish() ?: error("VPN not established")
             tunnel=fd
+            val observe=intent.getBooleanExtra("observe",false)
+            DiscardEvidence.reset(observe)
             active=true
             FirewallState.update("VPN established; selected app routed to discard",pkg)
             worker=Thread({
                 val poll=StructPollfd().apply{this.fd=fd.fileDescriptor;events=OsConstants.POLLIN.toShort()}
-                val buffer=ByteArray(32768)
+                val buffer=ByteArray(65575)
+                var nextSample=0L
                 try {
                     while(active) {
                         poll.revents=0
                         if(Os.poll(arrayOf(poll),1000)<=0)continue
                         if(poll.revents.toInt() and (OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL)!=0) error("Tunnel unavailable")
-                        try {if(Os.read(fd.fileDescriptor,buffer,0,buffer.size)<=0)error("Tunnel closed")}
+                        try {
+                            val n=Os.read(fd.fileDescriptor,buffer,0,buffer.size)
+                            if(n<=0)error("Tunnel closed")
+                            if(observe){
+                                val now=android.os.SystemClock.elapsedRealtime()
+                                if(now>=nextSample){
+                                    nextSample=now+250
+                                    NativeCore.observedDestination(buffer,n)?.let(DiscardEvidence::add)
+                                }
+                            }
+                        }
                         catch(e:ErrnoException){if(e.errno!=OsConstants.EAGAIN && e.errno!=OsConstants.EINTR)throw e}
                     }
                 }catch(_:Exception){if(active) android.os.Handler(mainLooper).post{finish("Stopped: tunnel unavailable")}}
@@ -129,6 +151,7 @@ class LocalFirewallService:VpnService() {
     }
     private fun finish(message:String) {
         active=false
+        DiscardEvidence.reset()
         runCatching{tunnel?.close()};tunnel=null
         if(registered){runCatching{unregisterReceiver(packageChanges)};registered=false}
         worker?.interrupt();worker=null
