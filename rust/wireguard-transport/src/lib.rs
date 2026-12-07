@@ -80,7 +80,11 @@ impl Session {
         out
     }
     pub fn send_application(&mut self, generation: u64, packet: &[u8]) -> Output {
-        if self.phase != Phase::Verified { return Output::Drop; }
+        if self.phase != Phase::Verified || generation != self.generation { return Output::Drop; }
+        if self.tunnel.as_ref().and_then(|t|t.stats().0).is_none_or(|age|age.as_secs()>180) {
+            self.pause();
+            return Output::Drop;
+        }
         self.send_ip(generation, packet)
     }
     /// For a dedicated internal probe only. Do not feed app packets here.

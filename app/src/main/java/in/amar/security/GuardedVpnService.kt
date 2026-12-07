@@ -111,8 +111,9 @@ class GuardedVpnService:VpnService(){
                 .addRoute("0.0.0.0",0).addRoute("::",0).setUnderlyingNetworks(arrayOf(net))
             addresses.forEach{builder.addAddress(it.address,it.mask)}
             initial.dns.forEach{builder.addDnsServer(it)}
-            fd=builder.establish()?:error("Cannot establish VPN")
-            val io=AndroidTunIo(fd.fileDescriptor)
+            val established=builder.establish()?:error("Cannot establish VPN")
+            fd=established
+            val io=AndroidTunIo(established.fileDescriptor)
             check(native.open(country.code))
             LiveNetworkEvidence.begin("normal")
             var attempt=0
@@ -152,7 +153,7 @@ class GuardedVpnService:VpnService(){
                 var rx=0L;var tx=0L
                 var probe:GuardedVpnProbe?=null
                 var nextTick=0L
-                var started=SystemClock.elapsedRealtime()
+                val started=SystemClock.elapsedRealtime()
                 val deadline=started+35000L
                 try{
                     DatagramChannel.open().use{socket->
@@ -173,7 +174,7 @@ class GuardedVpnService:VpnService(){
                                             if(out[0].toInt()==3){
                                                 val f=probe?.flow?.get()?:return
                                                 val t=flowTuple(p,p.size)?:return
-                                                if(f.generation!=g||t.protocol!=6||t.local!=f.remote||t.remote!=f.local)return
+                                                if(f.generation!=g||t.protocol!=6||t.local!=f.remote||t.remote!=f.local||NativeCore.observedFlow(p,p.size)==null)return
                                             }else if(!verified)return
                                             val n=io.write(p,p.size)
                                             if(n>0&&n!=p.size)error("Short TUN packet")
@@ -194,22 +195,26 @@ class GuardedVpnService:VpnService(){
                             val result=probe?.result?.get()
                             if(!verified&&result!=null&&result.generation==g){
                                 val observed=result.country
-                                if(observed!=country.code||!native.confirm(g,observed)){
+                                if(observed==null||observed!=country.code||!native.confirm(g,observed)){
                                     if(observed!=null)SecurityAlerts.report(this,SimpleFinding("vpn:country-mismatch","VPN exit country mismatch","Selected "+country.label+"; observed "+observed+". Candidate rejected.",category="Security"))
                                     publish(country,if(observed==null)"country_unknown" else "country_mismatch",attempt);break
                                 }
                                 verified=true;retry.recordSuccess(config,now-started);publish(country,"connected",attempt,rx,tx)
                             }
                             if(now>=nextTick){output(native.operate(5,g,empty,0,""));nextTick=now+250;if(native.phase()==0)break}
-                            repeat(32){
+                            for(i in 0 until 32){
                                 encrypted.clear()
                                 val n=socket.read(encrypted)
-                                if(n<=0)return@repeat
-                                if(n>2048)return@repeat
+                                if(n<=0)break
+                                if(n>2048){encrypted.array().fill(0,0,n);continue}
                                 rx+=n
                                 output(native.operate(3,g,encrypted.array(),n,source))
                                 // BoringTun may emit queued datagrams after handshake.
-                                repeat(8){val q=native.operate(4,g,empty,0,"");if(q==null||q.firstOrNull()!=2.toByte()){q?.fill(0);return@repeat};output(q)}
+                                for(j in 0 until 8){
+                                    val q=native.operate(4,g,empty,0,"")?:error("Native transport stopped")
+                                    if(q.firstOrNull()!=2.toByte()){q.fill(0);break}
+                                    output(q)
+                                }
                                 encrypted.array().fill(0,0,n)
                             }
                             val ready=io.await(true,false,15)
@@ -222,7 +227,7 @@ class GuardedVpnService:VpnService(){
                                         val f=probe?.flow?.get()
                                         val t=if(f!=null||verified)flowTuple(packet,n)else null
                                         if(!verified){
-                                            if(f!=null&&f.generation==g&&t?.protocol==6&&t.local==f.local&&t.remote==f.remote&&ownerEvidence(this,packet,n,android.os.Process.myUid())==OwnerEvidence.MATCHED)
+                                            if(f!=null&&f.generation==g&&t!=null&&t.protocol==6&&t.local==f.local&&t.remote==f.remote&&NativeCore.observedFlow(packet,n)!=null&&ownerEvidence(this,packet,n,android.os.Process.myUid())==OwnerEvidence.MATCHED)
                                                 output(native.operate(2,g,packet,n,""))
                                         }else{
                                             if(t!=null&&NativeCore.observedFlow(packet,n)!=null){

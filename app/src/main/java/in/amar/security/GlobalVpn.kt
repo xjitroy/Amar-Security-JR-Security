@@ -68,7 +68,7 @@ class GlobalVpnControllerService:Service() {
             if(guarded){GuardedVpnService.start(c,country);return}
             check(VpnService.prepare(c)==null)
             check(CountryVpnProfiles.profiles.value[country]?.isNotEmpty()==true)
-            check(!LocalMonitorService.status.value.active&&!readVpnPolicy(c).startupBlocked)
+            check(!status.value.active&&!LocalMonitorService.status.value.active&&!readVpnPolicy(c).startupBlocked)
             check(notificationReady(c))
             c.startForegroundService(Intent(c,GlobalVpnControllerService::class.java).setAction(START).putExtra("country",country.name))
         }
@@ -94,7 +94,7 @@ class GlobalVpnControllerService:Service() {
         if(worker!=null)return START_NOT_STICKY
         val country=runCatching{VpnCountry.valueOf(intent.getStringExtra("country").orEmpty())}.getOrNull()
         val configs=country?.let{CountryVpnProfiles.profiles.value[it]}.orEmpty()
-        if(country==null||configs.isEmpty()||!notificationReady(this)||VpnService.prepare(this)!=null||readVpnPolicy(this).startupBlocked){
+        if(country==null||configs.isEmpty()||status.value.active||!notificationReady(this)||VpnService.prepare(this)!=null||readVpnPolicy(this).startupBlocked){
             stopSelf();return START_NOT_STICKY
         }
         stopping.set(false)

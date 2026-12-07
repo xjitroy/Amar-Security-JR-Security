@@ -6,6 +6,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
@@ -22,19 +23,22 @@ internal class GuardedVpnProbe {
     val result=AtomicReference<ProbeResult?>(null)
     private val socket=AtomicReference<Socket?>(null)
     private var worker:Thread?=null
+    private val cancelled=AtomicBoolean(false)
     fun start(network:Network,local:InetAddress,generation:Long){
         check(worker==null)
         worker=Thread({
             val country=runCatching{
                 Socket().use{raw->
                     socket.set(raw)
+                    check(!cancelled.get())
                     network.bindSocket(raw)
                     raw.bind(InetSocketAddress(local,0))
                     raw.soTimeout=5000
                     flow.set(ProbeFlow(generation,InetSocketAddress(local,raw.localPort),remote))
+                    check(!cancelled.get())
                     raw.connect(remote,5000)
                     val factory=SSLSocketFactory.getDefault() as SSLSocketFactory
-                    (factory.createSocket(raw,"one.one.one.one",443,true) as SSLSocket).use{tls->
+                    (factory.createSocket(raw,"one.one.one.one",443,true) as SSLSocket).use tlsBlock@{tls->
                         tls.soTimeout=5000
                         val parameters=tls.sslParameters
                         parameters.endpointIdentificationAlgorithm="HTTPS"
@@ -71,7 +75,7 @@ internal class GuardedVpnProbe {
                                 check(headers["content-length"]==null)
                                 repeat(128){
                                     val n=line(64).substringBefore(';').toIntOrNull(16)?:error("Bad chunk")
-                                    if(n==0)return@use VpnExitCountry.parse(body.toString("UTF-8"))
+                                    if(n==0)return@tlsBlock VpnExitCountry.parse(body.toString("UTF-8"))
                                     readExact(n);check(line(2).isEmpty())
                                 };error("Too many chunks")
                             }
@@ -84,10 +88,11 @@ internal class GuardedVpnProbe {
                 }
             }.getOrNull()
             flow.set(null);socket.set(null)
-            result.set(ProbeResult(generation,country))
+            if(!cancelled.get())result.set(ProbeResult(generation,country))
         },"vpn-exit-probe").apply{start()}
     }
     fun stop(){
+        cancelled.set(true)
         runCatching{socket.getAndSet(null)?.close()}
         worker?.interrupt()
         runCatching{worker?.join(250)}
