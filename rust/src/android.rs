@@ -123,3 +123,10 @@ pub extern "system" fn Java_in_amar_security_NativeCore_notificationState(
     let package:String=match env.get_string(&package){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::notification::writable_state(&raw,&package).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_automationDecision(mut env:JNIEnv,_obj:JObject,rule:JString,sample:JString)->jstring{
+    let rule:String=match env.get_string(&rule){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let sample:String=match env.get_string(&sample){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::automation::evaluate(&rule,&sample).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
