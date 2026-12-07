@@ -23,5 +23,7 @@ interface IBackgroundProbe {
     String changePrivateDns(String expected, String desired) = 20;
     String readHibernation(String packageName, int uid, String signature, long updated) = 21;
     String changeHibernation(String packageName, int uid, String signature, long updated, boolean expected, boolean desired) = 22;
+    String readSimplePolicy(String packageName, int uid, String signature, long updated, int kind) = 23;
+    String changeSimplePolicy(String packageName, int uid, String signature, long updated, int kind, String expected, String desired) = 24;
     void destroy() = 16777114;
 }

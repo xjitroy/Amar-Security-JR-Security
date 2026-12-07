@@ -406,6 +406,82 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
         }catch(_:Exception){return "UNCERTAIN"}
         finally{Binder.restoreCallingIdentity(token)}
     }
+    // Fixed AOSP operations; never infer OEM equivalence or bypass protected roles.
+    private fun simpleEligible(pkg:String,uid:Int,sig:String,updated:Long,kind:Int):Boolean =
+        kind in 0..1 && firewallEligible(context,pkg,uid,sig,updated) &&
+        (kind!=0||singlePrimaryUser(runBounded(listOf("/system/bin/pm","list","users"),8192)))
+    private fun simplePower(pkg:String,uid:Int):String? {
+        val mode=command(pkg)?.let(NativeCore::writableBackgroundMode) ?: return null
+        val whitelist=runBounded(listOf("/system/bin/cmd","deviceidle","whitelist"),65536) ?: return null
+        val user=readUserBatteryExemption(whitelist,pkg,uid) ?: return null
+        val effective=batteryExemption(context,pkg) ?: return null
+        return if(user!=effective)null else when {
+            mode=="ignore"&&!effective->"restricted"
+            mode=="allow"&&!effective->"smart"
+            mode=="allow"&&effective->"always"
+            else->null
+        }
+    }
+    private fun simpleData(uid:Int):String?{
+        val global=runBounded(listOf("/system/bin/cmd","netpolicy","get","restrict-background"),8192) ?: return null
+        val allow=runBounded(listOf("/system/bin/cmd","netpolicy","list","restrict-background-whitelist"),65536) ?: return null
+        val deny=runBounded(listOf("/system/bin/cmd","netpolicy","list","restrict-background-blacklist"),65536) ?: return null
+        return parseSimpleData(NativeCore.networkPolicyEvidence(global,allow,deny,uid))
+    }
+    private fun simpleRead(pkg:String,uid:Int,kind:Int):String?=if(kind==0)simplePower(pkg,uid)else simpleData(uid)
+    @Synchronized override fun readSimplePolicy(packageName:String,uid:Int,signature:String,updated:Long,kind:Int):String?{
+        if(!callerAllowed()||!validPackage(packageName))return null
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!simpleEligible(packageName,uid,signature,updated,kind))return null
+            val state=simpleRead(packageName,uid,kind)
+            return state.takeIf{simpleEligible(packageName,uid,signature,updated,kind)}
+        }catch(_:Exception){return null}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
+    @Synchronized override fun changeSimplePolicy(packageName:String,uid:Int,signature:String,updated:Long,kind:Int,expected:String,desired:String):String{
+        if(!callerAllowed()||!validPackage(packageName)||!validSimpleState(kind,expected)||!validSimpleState(kind,desired)||expected==desired)return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            fun eligible()=simpleEligible(packageName,uid,signature,updated,kind)
+            if(!eligible())return "REJECTED"
+            if(simpleRead(packageName,uid,kind)!=expected)return "STALE"
+            if(!eligible())return "REJECTED"
+            if(kind==0){
+                var state=expected
+                if(state=="always"){
+                    runBounded(listOf("/system/bin/cmd","deviceidle","whitelist","-"+packageName),8192)
+                    if(!eligible()||simplePower(packageName,uid)!="smart")return "UNCERTAIN"
+                    state="smart"
+                }
+                if(state=="restricted"&&desired!="restricted"){
+                    command(packageName,"allow")
+                    if(!eligible()||simplePower(packageName,uid)!="smart")return "UNCERTAIN"
+                    state="smart"
+                }
+                if(state!=desired){
+                    if(!eligible()||simplePower(packageName,uid)!=state)return "UNCERTAIN"
+                    if(desired=="restricted")command(packageName,"ignore")
+                    else if(desired=="always")runBounded(listOf("/system/bin/cmd","deviceidle","whitelist","+"+packageName),8192)
+                }
+            }else{
+                // Remove only our known list membership first. Do not change global Data Saver.
+                if(expected!="default"){
+                    val list=if(expected=="blocked")"restrict-background-blacklist" else "restrict-background-whitelist"
+                    runBounded(listOf("/system/bin/cmd","netpolicy","remove",list,uid.toString()),8192)
+                    if(!eligible()||simpleData(uid)!="default")return "UNCERTAIN"
+                }
+                if(desired!="default"){
+                    if(!eligible()||simpleData(uid)!="default")return "UNCERTAIN"
+                    val list=if(desired=="blocked")"restrict-background-blacklist" else "restrict-background-whitelist"
+                    runBounded(listOf("/system/bin/cmd","netpolicy","add",list,uid.toString()),8192)
+                }
+            }
+            if(!eligible())return "UNCERTAIN"
+            return when(simpleRead(packageName,uid,kind)){desired->"VERIFIED";expected->"UNCHANGED";else->"UNCERTAIN"}
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -417,7 +493,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(16)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(17)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
