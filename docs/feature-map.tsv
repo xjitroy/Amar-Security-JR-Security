@@ -40,7 +40,7 @@ F038	P1	Power saver	Gaming/work/night profiles	T07,T08,T18	S4-PowerAutomation	F0
 F039	P1	Power saver	Idle drain comparison	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F040	P1	Power saver	Self power monitor	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F041	P1	Power saver	Personalized suggestions	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F042	P1	Power monitor	Process status	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F042	P1	Power monitor	Process status	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	LifecycleEligibility.kt; FreezePanel.kt	Android stopped flag evidence only, not process listing or running-process proof
 F043	P1	Power monitor	Background duration	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
 F044	P1	Power monitor	CPU/RAM usage	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F045	P1	Power monitor	Estimated app battery/mAh	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
@@ -48,7 +48,7 @@ F046	P1	Power monitor	Wake locks	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	U
 F047	P1	Power monitor	Background/foreground services	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F048	P1	Power monitor	Scheduled jobs	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
 F049	P1	Power monitor	Wake-up alarms	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
-F050	P1	Power monitor	Background data	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F050	P1	Power monitor	Background data	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	AppNetworkPanel.kt; rust/src/network.rs	OS default-state UID bytes; background duration and screen-state attribution unavailable
 F051	P1	Power monitor	Battery drain ranking	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
 F052	P1	Power monitor	Activity timeline	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F053	P1	Power monitor	Standby bucket	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
@@ -74,20 +74,20 @@ F072	P2	Runtime permissions	Body sensors	T09	S3-SecurityPrivacy	F012,F013,F014,F
 F073	P2	Runtime permissions	Storage version-specific	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F074	P2	Special access	AppOps list/read/write	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F075	P2	Special access	Overlay	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F076	P2	Special access	Picture-in-picture	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F076	P2	Special access	Picture-in-picture	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	SpecialAccessPanel.kt; BackgroundProbe.kt; rust/src/special_access.rs	Actual supported PiP AppOps readback and native settings fallback; no direct write or device certification
 F077	P2	Special access	Usage access	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F078	P2	Special access	Unknown app install	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F079	P2	Special access	Exact alarms	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F080	P2	Special access	All files access	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F081	P2	Special access	Modify system settings	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F082	P2	Special access	Auto start OEM	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
-F083	P2	Special access	Notification channels	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F083	P2	Special access	Notification channels	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	NotificationEvidence.kt; NotificationChannelsPanel.kt	Bounded observed channel IDs and native channel settings; not complete channel enumeration
 F084	P2	Special access	Accessibility audit	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F085	P2	Special access	Admin audit	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F086	P2	Special access	Notification listener audit	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F087	P2	App manager	Force stop individual/bulk	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
-F088	P2	App manager	Freeze/disable	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
-F089	P2	App manager	Unfreeze/enable	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F087	P2	App manager	Force stop individual/bulk	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	RELATED_SOURCE	UNTESTED	LifecycleEligibility.kt; BackgroundProbe.kt; FreezeStore.kt; FreezePanel.kt	Explicit individual force-stop; Android stopped flag readback; bulk and runtime tests remain
+F088	P2	App manager	Freeze/disable	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	RELATED_SOURCE	UNTESTED	rust/src/lifecycle.rs; LifecycleEligibility.kt; BackgroundProbe.kt; FreezeStore.kt; FreezePanel.kt	Ordinary eligible primary-user app disable-user, pre-write recovery and exact enabled-state readback; runtime tests remain
+F089	P2	App manager	Unfreeze/enable	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	RELATED_SOURCE	UNTESTED	rust/src/lifecycle.rs; FreezeStore.kt; FreezePanel.kt	Restore exact default/enabled setting for recorded freeze only; not external disable or process restore
 F090	P2	App manager	Temporary freeze	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F091	P2	App manager	Unused app hibernation	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F092	P2	App manager	Bloatware review/current user uninstall	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
@@ -96,16 +96,16 @@ F094	P2	App manager	Manual uninstall individual/bulk	T10,T11	S2-AppManager	F012,
 F095	P2	App manager	Clear data	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F096	P2	App manager	Cache-only when supported	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F097	P2	App manager	Base/split APK extraction	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F098	P2	App manager	APK install	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F098	P2	App manager	APK install	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	RELATED_SOURCE	UNTESTED	ApkInstallPanel.kt; apk_import_paths.xml; AndroidManifest.xml	Single local APK up to 256 MiB with signer/hash review and Android system installer handoff; split sets, result verification, distribution policy and device tests remain
 F099	P2	App manager	App component control	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
-F100	P2	Network policy	Metered background restriction	T09,T14	S5-Network	F012,F013,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
-F101	P2	Network policy	Data Saver exemption	T09,T14	S5-Network	F012,F013,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
-F102	P2	Network policy	Network policy monitor	T09,T14	S5-Network	F012,F013,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F100	P2	Network policy	Metered background restriction	T09,T14	S5-Network	F012,F013,F015,F181	RELATED_SOURCE	UNTESTED	NetworkPolicyPanel.kt; BackgroundProbe.kt; rust/src/netpolicy.rs	Reported metered denylist and native settings fallback; direct UID policy writes not implemented
+F101	P2	Network policy	Data Saver exemption	T09,T14	S5-Network	F012,F013,F015,F181	RELATED_SOURCE	UNTESTED	NetworkPolicyPanel.kt; BackgroundProbe.kt; rust/src/netpolicy.rs	Reported Data Saver allowlist, native per-app exemption settings; direct UID policy writes not implemented
+F102	P2	Network policy	Network policy monitor	T09,T14	S5-Network	F012,F013,F015,F181	RELATED_SOURCE	UNTESTED	NetworkPolicyPanel.kt; BackgroundProbe.kt; rust/src/netpolicy.rs	Bounded global and UID list evidence with fresh identity; not effective policy or continuous monitoring
 F103	P2	Network policy	Wi-Fi/mobile usage totals where visible	T09,T14	S5-Network	F012,F013,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F104	P3	Network intelligence	Live connections	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F105	P3	Network intelligence	Server IP/domain visible	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F106	P3	Network intelligence	Upload/download counters	T12–T15	S5-Network	F015,F023,F103,F120,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F107	P3	Network intelligence	Background/screen-off traffic	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F107	P3	Network intelligence	Background/screen-off traffic	T12–T15	S5-Network	F015,F023,F103,F120,F181	RELATED_SOURCE	UNTESTED	AppNetworkPanel.kt; rust/src/network.rs	Default-state UID accounting category; not actual screen-off/live traffic evidence
 F108	P3	Network intelligence	Connection frequency/history	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F109	P3	Network intelligence	First connection alert	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
 F110	P3	Network intelligence	Unknown endpoint review	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
@@ -132,7 +132,7 @@ F130	P3	Security/privacy	Outdated SDK	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F00
 F131	P3	Security/privacy	Sideload source	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F132	P3	Security/privacy	Overlay/accessibility/admin/listener audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F133	P3	Security/privacy	Unknown installer audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F134	P3	Security/privacy	Camera/mic access audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F134	P3	Security/privacy	Camera/mic access audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	SpecialAccessPanel.kt; BackgroundProbe.kt; rust/src/special_access.rs	Camera/mic AppOps modes only, not access timeline or recording evidence
 F135	P3	Security/privacy	Clipboard access when visible	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
 F136	P3	Security/privacy	Root/bootloader/verified boot indicators	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	DeviceSecurityPanel.kt	Bounded read-only verified boot/build properties; no attestation or definitive root detection; device test pending
 F137	P3	Security/privacy	Patch check	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
@@ -147,8 +147,8 @@ F145	P3	Security/privacy	Temporary permissions	T15,T16,T21,T22,T24	S3-SecurityPr
 F146	P3	Security/privacy	Unused permission review	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
 F147	P3	Security/privacy	Security report and alerts	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F148	P3	Notifications	Frequency counts	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
-F149	P3	Notifications	Spam indicators	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
-F150	P3	Notifications	Channel management if supported	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
+F149	P3	Notifications	Spam indicators	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	NotificationChannelsPanel.kt; NotificationEvidence.kt	Observed post-event average rate with minimum window; not spam classification; no content read
+F150	P3	Notifications	Channel management if supported	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	NotificationChannelsPanel.kt; NotificationEvidence.kt	Native observed-channel settings, limited in-memory channel IDs; not full direct channel management
 F151	P3	Notifications	Important app protection	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
 F152	P3	Notifications	Time-based policy	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
 F153	P3	Notifications	Delivery test	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
