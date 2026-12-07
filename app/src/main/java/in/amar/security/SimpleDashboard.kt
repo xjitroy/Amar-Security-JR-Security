@@ -200,14 +200,10 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                     }
                     Page.NETWORK->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
                         item{
-                            Text(tr("Network usage review","নেটওয়ার্ক ব্যবহার যাচাই"),style=MaterialTheme.typography.titleLarge)
-                            Text(tr("Local usage statistics and optional PCAPdroid companion. Built-in live endpoint tracking is not yet qualified.","লোকাল ডেটা ব্যবহার ও ঐচ্ছিক PCAPdroid। বিল্ট-ইন লাইভ সার্ভার ট্র্যাকিং এখনও যাচাই করা হয়নি।"),style=MaterialTheme.typography.bodySmall)
+                            Text(tr("Choose how to monitor or connect","মনিটরিং বা কানেকশন পদ্ধতি বাছুন"),style=MaterialTheme.typography.bodyMedium)
                             if(access?.usage==false)MotionTextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                             else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
-                            SimpleNetworkReview(apps,refresh,access?.usage==true)
-                            GlobalVpnPanel()
-                            ActiveLocalVpnPanel()
-                            NetworkCompanionPanel(refresh)
+                            NetworkModesPanel(apps,refresh,access?.usage==true)
                         }
                     }
                     Page.SCHEDULE->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleScanSchedule(refresh)}}

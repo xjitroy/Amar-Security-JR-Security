@@ -346,3 +346,18 @@ pub extern "system" fn Java_in_amar_security_NativeCore_freeSpaceChunk(
 ) -> jint {
     crate::free_space::chunk(total,available,remaining)
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_packetFlow(
+    env: JNIEnv, _obj: JObject, raw: jni::objects::JByteArray, length: jint
+) -> jstring {
+    let Ok(size) = env.get_array_length(&raw) else { return std::ptr::null_mut() };
+    if !(28..=65575).contains(&length) || length > size { return std::ptr::null_mut(); }
+    let mut bytes = vec![0i8; length as usize];
+    if env.get_byte_array_region(&raw,0,&mut bytes).is_err() { return std::ptr::null_mut(); }
+    let mut packet: Vec<u8> = bytes.iter().map(|&b| b as u8).collect();
+    let result = crate::flow_metadata::endpoint(&packet);
+    bytes.fill(0);
+    packet.fill(0);
+    result.and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}

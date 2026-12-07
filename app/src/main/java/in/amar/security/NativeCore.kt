@@ -1,5 +1,7 @@
 package `in`.amar.security
 object NativeCore {
+    private external fun packetFlow(raw:ByteArray,length:Int):String?
+    internal fun observedFlow(raw:ByteArray,length:Int):String?=if(loaded)runCatching{packetFlow(raw,length)}.getOrNull()else null
     private external fun freeSpaceBudget(total:Long,available:Long):Long
     private external fun freeSpaceChunk(total:Long,available:Long,remaining:Long):Int
     internal fun wipeBudget(total:Long,available:Long):Long? = if(loaded)runCatching{freeSpaceBudget(total,available)}.getOrNull()?.takeIf{it>=0}else null

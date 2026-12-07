@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
     }
     ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha=.9f))){
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text(tr("Global VPN","গ্লোবাল VPN"),style=MaterialTheme.typography.titleLarge)
+            Text(tr("Normal VPN","সাধারণ VPN"),style=MaterialTheme.typography.titleLarge)
             Text(globalVpnPhase(state.phase,bn),style=MaterialTheme.typography.bodyMedium)
             if(state.active){Text(state.country?.label.orEmpty());Text(tr("Country locked · Automatic retry until connected","দেশ লক করা আছে · সংযোগ না হওয়া পর্যন্ত পুনঃচেষ্টা"),style=MaterialTheme.typography.bodySmall);MotionOutlinedButton(onClick={GlobalVpnControllerService.stop(c)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Disconnect","সংযোগ বন্ধ"))}}
             else {

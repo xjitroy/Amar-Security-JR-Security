@@ -148,6 +148,12 @@ internal fun FirewallPanel(app:AppEntry) {
                 val age=((android.os.SystemClock.elapsedRealtime()-endpoint.firstSeen).coerceAtLeast(0)/1000)
                 Text(endpoint.ip+" · "+endpoint.samples+" samples · first seen "+age+"s ago")
             }
+            if(evidence.flows.isNotEmpty()){
+                Text("Sampled blocked TCP / UDP destinations",style=MaterialTheme.typography.titleSmall)
+                evidence.flows.sortedByDescending{it.lastSeen}.take(20).forEach{flow->Text("${flow.ip} · ${flow.transport} ${flow.port} · ${flow.samples} samples",style=MaterialTheme.typography.bodySmall)}
+                if(evidence.flowOverflow)Text("Metadata limit reached; additional endpoints omitted.")
+                Text("These packets were discarded, not forwarded or confirmed as connections.",style=MaterialTheme.typography.bodySmall)
+            }
             if(evidence.inspectDns){
                 Text("Sampled plain DNS questions",style=MaterialTheme.typography.titleSmall)
                 Text("Only uncompressed UDP queries to port 53 in discarded packets. Not resolved IPs or browsing history. Encrypted, fragmented and unsupported traffic is not decoded.",style=MaterialTheme.typography.bodySmall)

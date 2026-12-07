@@ -242,3 +242,5 @@ Added country selector, provisioned WireGuard configuration adapter, same-countr
 X003 follow-up: immutable country pool, no retry count limit, quality ranking based on observed handshake latency and success/failure, fair randomized rounds, offline/conflict wait and visible country lock. No real exit-country verification or server provisioning yet. Source validation pending; no APK assembled.
 
 X003/X002 preflight follow-up: semantic dual-stack route validation, VPN-bound exit-country observation before Connected and periodic recheck, quality retention for stable sessions, wipe channel/initial power check and per-pass progress, APK preparation checklist. Source CI and actual provider configurations remain pending; no APK assembly or release gate bypass.
+
+X004: two VPN mode cards in existing dashboard theme, explicit start/stop, advanced selected-app local review, Rust TCP/UDP endpoint sampling for discarded packets and optional UDP evidence in offline indicator review. Built-in full transparent forwarding and pre-encryption observation within Normal VPN remain unimplemented; companion available separately. Source validation pending. No APK assembled.

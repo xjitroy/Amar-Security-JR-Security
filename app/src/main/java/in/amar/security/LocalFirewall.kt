@@ -35,15 +35,18 @@ internal fun selectedUdpRoutes(raw:String):List<String>?{
 internal data class FirewallStatus(val phase:String="Stopped",val target:String?=null,val expiresElapsed:Long?=null)
 internal data class ObservedEndpoint(val ip:String,val samples:Int,val firstSeen:Long,val lastSeen:Long)
 internal data class ObservedDns(val name:String,val samples:Int,val firstSeen:Long,val lastSeen:Long)
-internal data class DiscardSnapshot(val target:String?,val ips:List<ObservedEndpoint>,val dns:List<ObservedDns>,val inspectDns:Boolean)
+internal data class ObservedFlow(val ip:String,val transport:String,val port:Int,val samples:Int,val lastSeen:Long)
+internal data class DiscardSnapshot(val target:String?,val ips:List<ObservedEndpoint>,val dns:List<ObservedDns>,val inspectDns:Boolean,val flows:List<ObservedFlow> = emptyList(),val flowOverflow:Boolean=false)
 internal object DiscardEvidence {
     private val entries=linkedMapOf<String,ObservedEndpoint>()
     private val queries=linkedMapOf<String,ObservedDns>()
+    private val flows=linkedMapOf<String,ObservedFlow>()
+    private var flowOverflow=false
     private var target:String?=null
     private var generation=0L
     private var dnsEnabled=false
     @Synchronized fun reset(pkg:String?=null,dns:Boolean=false):Long{
-        entries.clear();queries.clear();target=pkg;dnsEnabled=pkg!=null&&dns
+        entries.clear();queries.clear();flows.clear();flowOverflow=false;target=pkg;dnsEnabled=pkg!=null&&dns
         generation++
         return generation
     }
@@ -61,10 +64,19 @@ internal object DiscardEvidence {
         if(old!=null)queries[name]=old.copy(samples=(old.samples+1).coerceAtMost(1000000),lastSeen=now)
         else if(queries.size<64)queries[name]=ObservedDns(name,1,now,now)
     }
+    @Synchronized fun addFlow(raw:String,token:Long){
+        if(target==null||generation!=token)return
+        val parts=raw.split('|')
+        if(parts.size!=3||parts[1] !in setOf("TCP","UDP"))return
+        val port=parts[2].toIntOrNull()?.takeIf{it in 1..65535}?:return
+        val old=flows[raw]
+        if(old==null&&flows.size>=128){flowOverflow=true;return}
+        flows[raw]=ObservedFlow(parts[0],parts[1],port,((old?.samples?:0)+1).coerceAtMost(1000000),android.os.SystemClock.elapsedRealtime())
+    }
     @Synchronized fun snapshot()=entries.values.toList()
     @Synchronized fun isEnabled()=target!=null
     @Synchronized fun forApp(pkg:String):DiscardSnapshot =
-        if(target==pkg)DiscardSnapshot(target,entries.values.toList(),queries.values.toList(),dnsEnabled)
+        if(target==pkg)DiscardSnapshot(target,entries.values.toList(),queries.values.toList(),dnsEnabled,flows.values.toList(),flowOverflow)
         else DiscardSnapshot(null,emptyList(),emptyList(),false)
 }
 internal object FirewallState {
@@ -245,6 +257,7 @@ class LocalFirewallService:VpnService() {
                                 if(now>=nextSample){
                                     nextSample=now+250
                                     NativeCore.observedDestination(buffer,n)?.let{DiscardEvidence.add(it,evidenceToken)}
+                                    NativeCore.observedFlow(buffer,n)?.let{DiscardEvidence.addFlow(it,evidenceToken)}
                                     if(inspectDns)NativeCore.observedDnsQuestion(buffer,n)?.let{DiscardEvidence.addDns(it,evidenceToken)}
                                 }
                             }
