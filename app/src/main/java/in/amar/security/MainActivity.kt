@@ -200,6 +200,7 @@ class MainActivity: ComponentActivity() {
                             SpecialAccessPanel(a,setupState==ShizukuState.READY)
                             ActivityHistoryPanel(a)
                             UsageReviewPanel(a)
+                            BatteryEvidencePanel(a,setupState==ShizukuState.READY)
                             SystemReviewPanel(a)
                             AppLifecyclePanel(a)
                             FreezePanel(a,setupState==ShizukuState.READY)
