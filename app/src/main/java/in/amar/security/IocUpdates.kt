@@ -16,17 +16,17 @@ internal object IocUpdates{
         val c=context.applicationContext
         if(foreground?.isActive==true)return
         foreground=scope.launch{
-            ensureDaily(c)
+            OfflineIocDatabase.recordSchedule(c,ensureDaily(c))
             try{if(OfflineIocDatabase.refresh(c))SimpleSchedule.requestEvent(c)}catch(e:CancellationException){throw e}catch(_:Exception){}
         }
     }
-    private fun ensureDaily(c:Context){
-        val js=c.getSystemService(JobScheduler::class.java)?:return
-        if(js.getPendingJob(IOC_UPDATE_JOB)!=null)return
+    private fun ensureDaily(c:Context):Boolean{
+        val js=c.getSystemService(JobScheduler::class.java)?:return false
+        if(js.getPendingJob(IOC_UPDATE_JOB)!=null)return true
         val info=JobInfo.Builder(IOC_UPDATE_JOB,ComponentName(c,IocUpdateJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true)
             .setPeriodic(86400000L).setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build()
-        runCatching{js.schedule(info)}
+        return runCatching{js.schedule(info)}.getOrNull()==JobScheduler.RESULT_SUCCESS
     }
 }
 class IocUpdateJob:JobService(){

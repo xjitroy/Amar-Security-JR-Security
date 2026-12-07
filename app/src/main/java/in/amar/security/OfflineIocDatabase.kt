@@ -46,11 +46,15 @@ private fun gitBlob(raw:ByteArray):String{
 }
 private data class SourceData(val rev:String,val date:Long,val values:Set<String>)
 internal data class IocSnapshot(val version:String,val hashes:Map<String,Int>)
-internal data class IocUpdateStatus(val running:Boolean=false,val checked:Long=0,val updated:Int=0,val unavailable:Int=0,val version:String="",val count:Int=0)
+internal data class IocUpdateStatus(val running:Boolean=false,val checked:Long=0,val updated:Int=0,val unavailable:Int=0,val version:String="",val count:Int=0,val dailyRegistered:Boolean?=null)
 internal object OfflineIocDatabase{
     private val network=Mutex()
     private val fileLock=Any()
     private val mutable=MutableStateFlow(IocUpdateStatus())
+    private fun prefs(c:Context)=c.getSharedPreferences("offline-ioc-status-v1",Context.MODE_PRIVATE)
+    fun recordSchedule(c:Context,registered:Boolean){
+        synchronized(fileLock){mutable.value=mutable.value.copy(dailyRegistered=registered);prefs(c).edit().putBoolean("scheduled",registered).apply()}
+    }
     val status=mutable.asStateFlow()
     private fun store(c:Context,s:IocSource):AtomicFile{
         val dir=File(c.filesDir,"offline-ioc-v1")
@@ -162,18 +166,27 @@ internal object OfflineIocDatabase{
     suspend fun refresh(c:Context):Boolean=withContext(Dispatchers.IO){
         network.withLock{
             val before=snapshot(c)
-            mutable.value=mutable.value.copy(running=true,version=before.version,count=before.hashes.size)
+            synchronized(fileLock){
+                val p=prefs(c)
+                val last=p.getLong("checked",0).takeIf{it in 1..System.currentTimeMillis()}?:0L
+                mutable.value=mutable.value.copy(running=true,checked=last,updated=p.getInt("updated",0),unavailable=p.getInt("unavailable",0),version=before.version,count=before.hashes.size)
+            }
             var updated=0;var failed=0
             try{
                 // Independent requests; one failed source does not discard other successful sources.
-                for(s in sources){
-                    try{
-                        val changed=withTimeoutOrNull(35000){updateSource(c,s)}
-                        if(changed==null)failed++ else if(changed)updated++
-                    }catch(e:CancellationException){throw e}catch(_:Exception){failed++}
+                val outcomes=supervisorScope{
+                    sources.map{s->async{
+                        try{withTimeoutOrNull(35000){updateSource(c,s)}}
+                        catch(e:CancellationException){throw e}catch(_:Exception){null}
+                    }}.awaitAll()
                 }
+                updated=outcomes.count{it==true};failed=outcomes.count{it==null}
                 val after=snapshot(c)
-                mutable.value=IocUpdateStatus(false,System.currentTimeMillis(),updated,failed,after.version,after.hashes.size)
+                synchronized(fileLock){
+                    val checked=System.currentTimeMillis()
+                    prefs(c).edit().putLong("checked",checked).putInt("updated",updated).putInt("unavailable",failed).apply()
+                    mutable.value=mutable.value.copy(running=false,checked=checked,updated=updated,unavailable=failed,version=after.version,count=after.hashes.size)
+                }
                 updated>0
             }finally{if(mutable.value.running)mutable.value=mutable.value.copy(running=false)}
         }

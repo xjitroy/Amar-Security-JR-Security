@@ -69,8 +69,17 @@ internal object SimpleSchedule{
         val nm=c.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(SMART_CHANNEL,"Smart Security alerts",NotificationManager.IMPORTANCE_DEFAULT))
         val open=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val threats=r.findings.filter{it.key.endsWith(":offline-ioc")||it.key.endsWith(":yara-ioc")}
+        val names=threats.mapNotNull{it.app?.label}.distinct().take(3).map{it.filterNot(Char::isISOControl).take(60)}
+        val bn=ExperiencePreferences.language(c)=="bn"
+        val title=if(threats.isNotEmpty()){if(bn)"Amar Security: ঝুঁকির ইঙ্গিত" else "Amar Security: threat indicators"}else{if(bn)"Amar Security: যাচাই প্রয়োজন" else "Amar Security: review suggested"}
+        val summary=if(bn)"${r.findings.size}টি সতর্কতা; যাচাই করতে অ্যাপ খুলুন।" else "${r.findings.size} observed findings; open to review."
+        val detail=if(names.isEmpty())summary else summary+" "+names.joinToString(", ")
+        val public=Notification.Builder(c,SMART_CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("Amar Security").setContentText(if(bn)"সিকিউরিটি সতর্কতা" else "Security alert").build()
         val notification=Notification.Builder(c,SMART_CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("Amar Security: review suggested").setContentText("${r.findings.size} observed findings; open the app to review.")
+            .setContentTitle(title).setContentText(summary).setStyle(Notification.BigTextStyle().bigText(detail))
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
         runCatching{nm.notify(SMART_JOB,notification)}
     }
@@ -110,12 +119,16 @@ class SimpleSecurityJob:JobService(){
     val c=LocalContext.current
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(en:String,b:String)=if(bn)b else en
-    val access=rememberAccessState(refresh)
+    var permissionRevision by remember{mutableIntStateOf(0)}
+    val access=rememberAccessState(refresh+permissionRevision)
+    val scope=rememberCoroutineScope()
+    var saving by remember{mutableStateOf(false)}
     var mode by remember{mutableStateOf(SimpleSchedule.mode(c))}
     LaunchedEffect(Unit){mode=withContext(Dispatchers.IO){SimpleSchedule.ensureDefault(c);SimpleSchedule.mode(c)}}
     var message by remember{mutableStateOf("")}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-        if(!granted)message=tr("Alerts require notification permission.","সতর্কবার্তার জন্য নোটিফিকেশন অনুমতি প্রয়োজন।")
+        permissionRevision++
+        message=if(!granted)tr("Alerts require notification permission.","সতর্কবার্তার জন্য নোটিফিকেশন অনুমতি প্রয়োজন।") else ""
     }
     OutlinedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -123,8 +136,17 @@ class SimpleSecurityJob:JobService(){
             FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 for((v,label) in listOf("off" to "Off","auto" to tr("Automatic","অটোমেটিক"),"day" to tr("Daily","দৈনিক"),"week" to tr("Weekly","সাপ্তাহিক"),"month" to tr("Monthly","মাসিক"))){
                     MotionChip(selected=mode==v,onClick={
-                        if(SimpleSchedule.set(c,v)){mode=v;message="";if(v!="off"&&Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)}
-                        else message=tr("Schedule unavailable","সময়সূচি পাওয়া যায়নি")
+                        if(!saving){
+                            saving=true
+                            scope.launch{
+                                try{
+                                    if(withContext(Dispatchers.IO){SimpleSchedule.set(c,v)}){
+                                        mode=v;message=""
+                                        if(v!="off"&&Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }else message=tr("Schedule unavailable","সময়সূচি পাওয়া যায়নি")
+                                }finally{saving=false}
+                            }
+                        }
                     },label={Text(label)},modifier=Modifier.heightIn(min=48.dp))
                 }
             }

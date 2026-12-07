@@ -237,6 +237,8 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                 Text(tr("Offline threat database","অফলাইন থ্রেট ডেটাবেস"),style=MaterialTheme.typography.titleMedium)
                                 Text(if(dbStatus.running)tr("Checking all 3 sources…","তিনটি উৎস পরীক্ষা হচ্ছে…") else if(dbStatus.checked==0L)tr("Bundled snapshot; online check not completed","সংরক্ষিত ডেটাবেস; অনলাইন পরীক্ষা হয়নি") else tr("Last check: ","শেষ পরীক্ষা: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(dbStatus.checked))+" · "+dbStatus.updated+" updated · "+dbStatus.unavailable+" unavailable",style=MaterialTheme.typography.bodySmall)
                                 if(dbStatus.count>0)Text(dbStatus.count.toString()+" SHA-256 indicators")
+                                if(dbStatus.dailyRegistered==false)Text(tr("Daily background database update could not be scheduled; app-open checks remain active.","দৈনিক ব্যাকগ্রাউন্ড ডেটাবেস আপডেট চালু হয়নি; অ্যাপ খোলার সময় পরীক্ষা চলবে।"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                                if(dbStatus.unavailable>0)Text(tr("Some sources were unavailable; retaining the last valid local data.","কিছু উৎস পাওয়া যায়নি; আগের বৈধ স্থানীয় ডেটা ব্যবহার হচ্ছে।"),style=MaterialTheme.typography.bodySmall)
                                 var showLicenses by remember{mutableStateOf(false)}
                                 MotionTextButton(onClick={showLicenses=!showLicenses}){Text(tr("Database sources & licenses","ডেটাবেস উৎস ও লাইসেন্স"))}
                                 if(showLicenses){

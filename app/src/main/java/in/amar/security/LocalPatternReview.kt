@@ -8,6 +8,7 @@ import kotlinx.coroutines.*
 internal data class PatternReview(val hits:List<AppEntry>,val checked:Int,val total:Int,val unavailable:Boolean)
 private const val PATTERN_BUDGET=512L*1024*1024
 private const val PATTERN_WINDOW=25000L
+private var patternStart=0
 private class PatternConnection:ServiceConnection{
     val ready=CompletableDeferred<Messenger?>()
     override fun onServiceConnected(name:ComponentName?,service:IBinder?){ready.complete(service?.let{Messenger(it)})}
@@ -39,15 +40,18 @@ private val patternCache=object:LinkedHashMap<PatternKey,PatternCache>(512,.75f,
 private fun stamps(paths:List<String>)=paths.map{val f=File(it);"$it|${f.length()}|${f.lastModified()}"}
 internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):PatternReview{
     val c=context.applicationContext;val connection=PatternConnection()
-    val candidates=apps.filter{!it.system}.sortedByDescending{it.lastUpdated}
-    if(candidates.isEmpty())return PatternReview(emptyList(),0,0,false)
+    val sorted=apps.filter{!it.system}.sortedByDescending{it.lastUpdated}
+    if(sorted.isEmpty())return PatternReview(emptyList(),0,0,false)
+    val start=patternStart.mod(sorted.size)
+    val candidates=sorted.drop(start)+sorted.take(start)
+    var advance=0
     val bound=withContext(Dispatchers.Main.immediate){runCatching{c.bindService(Intent(c,YaraScanService::class.java),connection,Context.BIND_AUTO_CREATE)}.getOrDefault(false)}
     if(!bound)return PatternReview(emptyList(),0,candidates.size,true)
     try{
         val endpoint=withTimeoutOrNull(6000){connection.ready.await()}?:return PatternReview(emptyList(),0,candidates.size,true)
         val hits=mutableListOf<AppEntry>();var checked=0;var left=PATTERN_BUDGET
         val deadline=SystemClock.elapsedRealtime()+PATTERN_WINDOW
-        for(a in candidates){
+        for((index,a) in candidates.withIndex()){
             kotlin.coroutines.coroutineContext.ensureActive()
             val signer=a.signatureSha256?:continue
             val paths=verifiedApkPaths(c,a)?:continue
@@ -57,7 +61,7 @@ internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):Patt
             if(result==null){
                 val size=paths.sumOf{File(it).length()}
                 if(size<=0||size>left||SystemClock.elapsedRealtime()>=deadline)continue
-                left-=size
+                left-=size;advance=index+1
                 var scanned=false;var partial=false;var match=false;var sessionFailed=false
                 for(path in paths){
                     val remaining=deadline-SystemClock.elapsedRealtime()
@@ -76,13 +80,17 @@ internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):Patt
                 if(sessionFailed){
                     return PatternReview(hits,checked,candidates.size,true)
                 }
-                if(result>=0)patternCache[key]=PatternCache(result,SystemClock.elapsedRealtime()+1800000L)
+
             }
             if(verifiedApkPaths(c,a)!=paths||stamps(paths)!=before)continue
-            if(result>=0){checked++;if(result==1)hits.add(a)}
+            if(result>=0){
+                if(patternCache[key]?.result!=result||patternCache[key]?.expires?.let{it<SystemClock.elapsedRealtime()}!=false)patternCache[key]=PatternCache(result,SystemClock.elapsedRealtime()+1800000L)
+                checked++;if(result==1)hits.add(a)
+            }
         }
         return PatternReview(hits,checked,candidates.size,false)
     }finally{
+        patternStart=(start+maxOf(1,advance)).mod(sorted.size)
         withContext(NonCancellable+Dispatchers.Main.immediate){runCatching{c.unbindService(connection)}}
     }
 }
