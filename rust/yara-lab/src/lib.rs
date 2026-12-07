@@ -61,7 +61,7 @@ mod tests {
     }
     #[test]
     fn dex_module_compiles_and_non_dex_is_not_a_match() {
-        let rule = r#"import "dex" rule dex_probe { condition: dex.header.magic == "dex\n035\x00" }"#;
+        let rule = r#"import "dex" rule dex_probe { condition: dex.is_dex }"#;
         assert_eq!(inspect_local(rule, b"ordinary text"), Outcome::NoMatch);
     }
 }
