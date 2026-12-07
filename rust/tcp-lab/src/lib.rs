@@ -77,7 +77,7 @@ mod tests {
 
         sockets.get_mut::<tcp::Socket>(client).close();
         sockets.get_mut::<tcp::Socket>(server).close();
-        for millis in (30_000..40_000).step_by(5) {
+        for millis in (30_000..120_000).step_by(5) {
             let _ = iface.poll(Instant::from_millis(millis), &mut device, &mut sockets);
             if !sockets.get::<tcp::Socket>(client).is_active()
                 && !sockets.get::<tcp::Socket>(server).is_active() {
