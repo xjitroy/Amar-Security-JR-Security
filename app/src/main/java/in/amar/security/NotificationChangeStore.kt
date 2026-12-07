@@ -12,10 +12,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 internal data class NotificationRecord(val pkg:String,val uid:Int,val signature:String,val updated:Long,
-    val before:String,val after:String,val phase:String,val created:Long){
+    val before:String,val after:String,val phase:String,val created:Long,val expiresElapsed:Long?=null,val boot:Int?=null){
     fun matches(app:AppEntry)=pkg==app.packageName&&uid==app.uid&&signature==app.signatureSha256&&updated==app.lastUpdated
     fun json()=JSONObject().put("schema",1).put("package",pkg).put("uid",uid).put("signature",signature)
         .put("updated",updated).put("before",before).put("after",after).put("phase",phase).put("created",created)
+        .put("expires_elapsed",expiresElapsed ?: JSONObject.NULL).put("boot",boot ?: JSONObject.NULL)
 }
 internal enum class NotificationOutcome(val message:String){
     VERIFIED("Notification grant and flags verified; undo record saved"),
@@ -51,10 +52,13 @@ internal class NotificationChangeStore(context:Context){
         }
         val j=JSONObject(raw);check(j.getInt("schema")==1)
         val r=NotificationRecord(j.getString("package"),j.getInt("uid"),j.getString("signature"),j.getLong("updated"),
-            j.getString("before"),j.getString("after"),j.getString("phase"),j.getLong("created"))
+            j.getString("before"),j.getString("after"),j.getString("phase"),j.getLong("created"),
+            if(j.isNull("expires_elapsed"))null else j.getLong("expires_elapsed"),if(j.isNull("boot"))null else j.getInt("boot"))
         check(r.pkg==pkg&&r.uid in 10000..99999&&r.signature.length in 1..4096&&
             validState(r.before)&&validState(r.after)&&r.before.substringBefore('|')!=r.after.substringBefore('|')&&
             r.before.substringAfter('|')==r.after.substringAfter('|')&&r.phase in setOf("PENDING","VERIFIED","UNCERTAIN"))
+        check((r.expiresElapsed==null)==(r.boot==null))
+        check(r.expiresElapsed==null||r.expiresElapsed>0&&r.boot!!>=0)
         return r
     }
     private fun save(r:NotificationRecord){
@@ -77,14 +81,21 @@ internal class NotificationChangeStore(context:Context){
         if(!canChange(app))return null
         return withBackgroundService(appContext){service->service.readNotifications(app.packageName)?.takeIf(::validState)}
     }
-    suspend fun change(app:AppEntry,expected:String,enable:Boolean):NotificationOutcome=notificationMutex.withLock{
+    suspend fun change(app:AppEntry,expected:String,enable:Boolean,minutes:Int?=null):NotificationOutcome=notificationMutex.withLock{
         if(!validState(expected)||app.signatureSha256==null||!canChange(app))return@withLock NotificationOutcome.REJECTED
         if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock NotificationOutcome.RECOVERY_REQUIRED
         if(current(app)!=expected)return@withLock NotificationOutcome.STALE
         val after=(if(enable)"on" else "off")+"|"+expected.substringAfter('|')
         if(after==expected)return@withLock NotificationOutcome.UNCHANGED
-        val r=NotificationRecord(app.packageName,app.uid,app.signatureSha256,app.lastUpdated,expected,after,"PENDING",System.currentTimeMillis())
+        if(minutes!=null&&(enable||minutes !in setOf(30,60,120)))return@withLock NotificationOutcome.REJECTED
+        val boot=if(minutes!=null)bootCount() ?: return@withLock NotificationOutcome.REJECTED else null
+        val deadline=minutes?.let{android.os.SystemClock.elapsedRealtime()+it*60000L}
+        val r=NotificationRecord(app.packageName,app.uid,app.signatureSha256,app.lastUpdated,expected,after,"PENDING",System.currentTimeMillis(),deadline,boot)
         withContext(Dispatchers.IO){save(r)}
+        if(minutes!=null&&!withContext(Dispatchers.IO){NotificationRecoveryJob.ensureScheduled(appContext)}){
+            withContext(Dispatchers.IO){file(r.pkg).delete()}
+            return@withLock NotificationOutcome.REJECTED
+        }
         val result=withBackgroundService(appContext){s->s.changeNotifications(r.pkg,r.uid,r.signature,r.updated,r.before,enable)}
         withContext(Dispatchers.IO){
             when(result){
@@ -111,6 +122,39 @@ internal class NotificationChangeStore(context:Context){
         val result=withBackgroundService(appContext){s->s.changeNotifications(r.pkg,r.uid,r.signature,r.updated,r.after,r.before.startsWith("on|"))}
         if(result=="VERIFIED"){withContext(Dispatchers.IO){file(r.pkg).delete()};"Original grant and flags verified"}
         else{withContext(Dispatchers.IO){save(r.copy(phase="UNCERTAIN"))};"Undo not verified; record retained"}
+    }
+    private fun bootCount():Int?=runCatching{
+        android.provider.Settings.Global.getInt(appContext.contentResolver,android.provider.Settings.Global.BOOT_COUNT)
+    }.getOrNull()?.takeIf{it>=0}
+    data class Listing(val records:List<NotificationRecord>,val unreadable:Int)
+    private fun listLocked():Listing{
+        val files=if(dir.exists())dir.listFiles() ?: error("Recovery folder unavailable") else emptyArray()
+        val names=files.mapNotNull{f->listOf(".json.bak",".json.new",".json").firstOrNull{f.name.endsWith(it)}?.let{f.name.removeSuffix(it)}}.distinct()
+        check(names.size<=8192)
+        var unreadable=0
+        val records=names.mapNotNull{pkg->try{load(pkg).also{if(it==null)unreadable++}}catch(_:Exception){unreadable++;null}}
+        return Listing(records,unreadable)
+    }
+    suspend fun listRecovery():Listing=notificationMutex.withLock{withContext(Dispatchers.IO){listLocked()}}
+    suspend fun reconcileExpired():Int=notificationMutex.withLock{
+        val listing=withContext(Dispatchers.IO){listLocked()}
+        val boot=bootCount()
+        var resolved=0
+        for(r in listing.records){
+            val deadline=r.expiresElapsed ?: continue
+            if(boot==r.boot&&android.os.SystemClock.elapsedRealtime()<deadline)continue
+            val apps=withContext(Dispatchers.IO){inventory(appContext)}
+            val app=apps.firstOrNull{r.matches(it)} ?: continue
+            val actual=current(app)
+            if(actual==r.before){withContext(Dispatchers.IO){file(r.pkg).delete()};resolved++;continue}
+            if(actual!=r.after)continue
+            val outcome=withBackgroundService(appContext){it.changeNotifications(r.pkg,r.uid,r.signature,r.updated,r.after,r.before.startsWith("on|"))}
+            if(outcome=="VERIFIED"){withContext(Dispatchers.IO){file(r.pkg).delete()};resolved++}
+            else withContext(Dispatchers.IO){save(r.copy(phase="UNCERTAIN"))}
+        }
+        val outstanding=withContext(Dispatchers.IO){listLocked()}
+        if(outstanding.unreadable==0&&outstanding.records.none{it.expiresElapsed!=null})withContext(Dispatchers.IO){NotificationRecoveryJob.cancel(appContext)}
+        resolved
     }
     suspend fun forget(app:AppEntry)=notificationMutex.withLock{withContext(Dispatchers.IO){file(app.packageName).delete()}}
 }
