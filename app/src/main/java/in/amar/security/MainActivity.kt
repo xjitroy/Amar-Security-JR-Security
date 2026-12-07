@@ -183,7 +183,7 @@ class MainActivity: ComponentActivity() {
                         Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
                         Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                         OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
-                        key(a.packageName,a.lastUpdated) { NotificationControlPanel(a,setupState==ShizukuState.READY) }
+                        key(a.packageName,a.lastUpdated) { NotificationControlPanel(a,setupState==ShizukuState.READY); NotificationChannelsPanel(a) }
                         Text("Installed APKs: "+(inspection?.apkBytes?.let { android.text.format.Formatter.formatFileSize(this@MainActivity,it) } ?: "Unavailable"))
                         Text("Split APKs: "+(inspection?.splitCount?.toString() ?: "Unavailable"))
                         Text("APK size excludes user data and cache.",style=MaterialTheme.typography.bodySmall)
