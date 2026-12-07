@@ -17,6 +17,8 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
     val freezeStore=remember(context){FreezeStore(context)}
     val notificationStore=remember(context){NotificationChangeStore(context)}
     val standbyStore=remember(context){StandbyStore(context)}
+    val sensorStore=remember(context){SensorPermissionStore(context)}
+    var sensorRecords by remember{mutableStateOf<SensorPermissionStore.Listing?>(null)}
     var standbyRecords by remember{mutableStateOf<StandbyStore.Listing?>(null)}
     var notificationRecords by remember{mutableStateOf<NotificationChangeStore.Listing?>(null)}
     val scope=rememberCoroutineScope()
@@ -35,6 +37,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
             freezes=freezeStore.listRecovery()
             notificationRecords=notificationStore.listRecovery()
             standbyRecords=standbyStore.listRecovery()
+            sensorRecords=sensorStore.listRecovery()
             usage=withContext(Dispatchers.IO){readUsageEvidence(context)}
             apps=withContext(Dispatchers.IO){inventory(context).associateBy{it.packageName}}
         }catch(e:kotlinx.coroutines.CancellationException){throw e}
@@ -93,6 +96,16 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                 Text(app?.label ?: r.pkg)
                 Text("${r.before.substringBefore('|')} → ${r.after.substringBefore('|')} · ${r.phase}"+if(r.expiresElapsed!=null)" · timed" else "")
                 OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open notification recovery")}
+            }
+        }
+        sensorRecords?.let{data->
+            Text("Sensor permission recovery",style=MaterialTheme.typography.titleMedium)
+            Text("${data.records.size} saved · ${data.unreadable} unreadable")
+            for(r in data.records){
+                val app=apps[r.pkg]
+                Text((app?.label ?: r.pkg)+" · "+if(r.sensor==0)"Camera"else "Microphone")
+                Text(r.phase)
+                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open sensor recovery")}
             }
         }
         standbyRecords?.let{data->
