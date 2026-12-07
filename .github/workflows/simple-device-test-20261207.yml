@@ -1,0 +1,148 @@
+name: Owner-approved simplified dashboard APK
+on:
+  push:
+    branches: [testing/simple-dashboard-apk-20261207]
+    paths:
+      - '.github/workflows/simple-device-test-20261207.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: simple-device-test-20261207
+  cancel-in-progress: false
+jobs:
+  test-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact approved application source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "043e87932011ffbcb683e839a5fa33948ffff553"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/simple-device-test-20261207.yml"
+          python3 scripts/check-feature-map.py
+      - name: Require successful exact-source validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run=47826736927
+          for n in $(seq 1 90); do
+            data=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
+            jq -e '.head_sha == "043e87932011ffbcb683e839a5fa33948ffff553"' <<< "$data"
+            status=$(jq -r '.status' <<< "$data")
+            if [ "$status" = completed ]; then
+              jq -e '.conclusion == "success"' <<< "$data"
+              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100")
+              for job in rust android feature-map; do
+                jq -e --arg job "$job" '.jobs | any(.name == $job and .conclusion == "success")' <<< "$jobs"
+              done
+              exit 0
+            fi
+            sleep 10
+          done
+          echo 'Source validation did not finish successfully in the allowed window; no APK.'
+          exit 1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+        with:
+          packages: platform-tools
+      - name: Install exact SDK and NDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+      - name: Prepare Rust toolchain
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --version 3.5.4 --locked
+      - name: Assemble one non-debuggable device-test APK
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Align, sign and independently inspect APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$unsigned"
+          mkdir -p device-test
+          trap 'rm -f "$RUNNER_TEMP/device-test.p12" "$RUNNER_TEMP/aligned.apk"' EXIT
+          export TEST_KEY_PASS="$(openssl rand -hex 24)"
+          echo "::add-mask::$TEST_KEY_PASS"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/device-test.p12" -storetype PKCS12 -storepass:env TEST_KEY_PASS -alias device-test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Amar Security Device Testing"
+          "$tools/zipalign" -P 16 -f 4 "$unsigned" "$RUNNER_TEMP/aligned.apk"
+          apk=device-test/Amar-Security-Simple-Device-Test.apk
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/device-test.p12" --ks-key-alias device-test --ks-pass env:TEST_KEY_PASS --key-pass env:TEST_KEY_PASS --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee device-test/signature-verification.txt
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > device-test/package-info.txt
+          grep -F "package: name='in.amar.security'" device-test/package-info.txt
+          if grep -q 'application-debuggable' device-test/package-info.txt; then echo "Unexpected debuggable APK"; exit 1; fi
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk = Path("device-test/Amar-Security-Simple-Device-Test.apk")
+          with zipfile.ZipFile(apk) as z:
+              names = z.namelist()
+              assert z.testzip() is None
+              for abi in ("arm64-v8a", "x86_64"):
+                  assert any(n.startswith("lib/"+abi+"/") and n.endswith(".so") for n in names), f"Missing native library: {abi}"
+          print("APK bytes:", apk.stat().st_size)
+          PY
+          rm -f "$apk.idsig"
+          (cd device-test && sha256sum Amar-Security-Simple-Device-Test.apk > SHA256SUMS.txt)
+          printf 'Application source: %s\nBuild commit: %s\n' "043e87932011ffbcb683e839a5fa33948ffff553" "$GITHUB_SHA" > device-test/BUILD-INFO.txt
+          cat > device-test/READ-ME.txt <<'EOF'
+          DEVICE TEST ONLY - NOT FINAL RELEASE
+          Owner explicitly approved this single device testing APK.
+          Exact-source CI #118 must pass Rust, Android compilation, unit tests, lint and registry before assembly. Strict final release acceptance is not certified.
+          Simplified dashboard, bulk notification control, power/data policies, local smart review, periodic scheduling, DNS presets, and explicit VirusTotal hash-report review are included. Automatic malware detection/removal, device-wide live server tracking, and protected/system-app control are not certified or enabled. No free API key or APK upload.
+          Device acceptance T01-T26 is unverified. This non-debuggable build keeps debug-only destructive trial controls disabled.
+          The APK is signed with a temporary testing certificate, not a production signing key. Future builds signed with a different key cannot update this installation in place. Do not uninstall an existing app or erase its data without backing up and reviewing recovery records.
+          Test read-only screens first; change controls only on disposable nonessential apps after explicit confirmation. Restore prior changes and preserve recovery records before removing an older test build. Do not use as a production security tool.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Amar-Security-Simple-Device-Test-20261207
+          path: device-test/
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: test-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Amar-Security-Simple-Device-Test-20261207
+          path: device-test
+      - name: Publish same verified APK as testing pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = "xjitroy/Amar-Security-JR-Security"
+          (cd device-test && sha256sum -c SHA256SUMS.txt)
+          grep -Fx "Application source: 043e87932011ffbcb683e839a5fa33948ffff553" device-test/BUILD-INFO.txt
+          grep -Fx "Build commit: $GITHUB_SHA" device-test/BUILD-INFO.txt
+          tag=v0.1.0-simple-device-test-20261207
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Existing release detected; refusing overwrite."
+            exit 1
+          fi
+          gh release create "$tag" device-test/Amar-Security-Simple-Device-Test.apk device-test/SHA256SUMS.txt device-test/BUILD-INFO.txt device-test/signature-verification.txt device-test/READ-ME.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Amar Security — Simplified Dashboard Device Test" --prerelease --latest=false --notes-file device-test/READ-ME.txt
