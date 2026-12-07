@@ -231,11 +231,34 @@ pub extern "system" fn Java_in_amar_security_NativeCore_udpRequest(env:JNIEnv,_o
     let mut b=vec![0i8;length as usize];
     if env.get_byte_array_region(&raw,0,&mut b).is_err(){return 0;}
     let data:Vec<u8>=b.iter().map(|x|*x as u8).collect();
-    let Some(r)=crate::udp_forward::request(&data)else{return 0;};
-    if r.source!=[198,18,0,1]{return 0;}
-    // Nonzero means structurally valid. Kotlin checks the pinned destination.
-    r.destination_port as jint
+    if data[0]>>4==6{
+        crate::udp_forward::request6(&data).filter(|r|r.source==crate::udp_forward::LOCAL_V6).map_or(0,|r|r.destination_port as jint)
+    }else{
+        crate::udp_forward::request(&data).filter(|r|r.source==[198,18,0,1]).map_or(0,|r|r.destination_port as jint)
+    }
 }
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_udpReply(env:JNIEnv,_obj:JObject,remote:jni::objects::JByteArray,source_port:jint,dest_port:jint,raw:jni::objects::JByteArray,length:jint)->jni::sys::jbyteArray{
+    if !(0..=1472).contains(&length)||!(1..=65535).contains(&source_port)||!(1..=65535).contains(&dest_port){return std::ptr::null_mut();}
+    let Ok(size)=env.get_array_length(&raw)else{return std::ptr::null_mut();};
+    if length>size{return std::ptr::null_mut();}
+    let Ok(remote_size)=env.get_array_length(&remote)else{return std::ptr::null_mut();};
+    if remote_size!=4&&remote_size!=16{return std::ptr::null_mut();}
+    let mut addr=[0i8;16];
+    if env.get_byte_array_region(&remote,0,&mut addr[..remote_size as usize]).is_err(){return std::ptr::null_mut();}
+    let addr=addr.map(|x|x as u8);
+    let mut b=vec![0i8;length as usize];
+    if env.get_byte_array_region(&raw,0,&mut b).is_err(){return std::ptr::null_mut();}
+    let mut data:Vec<u8>=b.iter().map(|x|*x as u8).collect();
+    let result=if remote_size==4{
+        crate::udp_forward::reply([addr[0],addr[1],addr[2],addr[3]],[198,18,0,1],source_port as u16,dest_port as u16,&data)
+    }else{
+        crate::udp_forward::reply6(addr,crate::udp_forward::LOCAL_V6,source_port as u16,dest_port as u16,&data)
+    };
+    b.fill(0);data.fill(0);
+    result.and_then(|mut p|{let result=env.byte_array_from_slice(&p).ok();p.fill(0);result}).map(|v|v.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
 #[no_mangle]
 pub extern "system" fn Java_in_amar_security_NativeCore_udpReply(env:JNIEnv,_obj:JObject,remote:jint,source_port:jint,dest_port:jint,raw:jni::objects::JByteArray,length:jint)->jni::sys::jbyteArray{
     if !(0..=1472).contains(&length)||!(1..=65535).contains(&source_port)||!(1..=65535).contains(&dest_port){return std::ptr::null_mut();}
