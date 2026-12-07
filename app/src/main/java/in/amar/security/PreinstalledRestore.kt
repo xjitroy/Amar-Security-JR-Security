@@ -53,3 +53,17 @@ internal fun canRestoreRetained(c:Context,pkg:String,uid:Int,sig:String,updated:
     }
     retainedIdentity(c,pkg,uid,sig,updated,version)==false
 }.getOrDefault(false)
+
+/** Qualification only: a reviewed, unchanged non-privileged system package
+ * that is installed in its default enabled state for the primary user. */
+@Suppress("DEPRECATION")
+internal fun canTrialRemove(c:Context,pkg:String,uid:Int,sig:String,updated:Long,version:Long):Boolean=runCatching{
+    if(c.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE==0)return@runCatching false
+    if(retainedIdentity(c,pkg,uid,sig,updated,version)!=true)return@runCatching false
+    if(!reviewSystemApp(c,pkg,uid,sig,updated).candidate)return@runCatching false
+    val users=c.getSystemService(UserManager::class.java) ?: return@runCatching false
+    if(users.hasUserRestriction(UserManager.DISALLOW_UNINSTALL_APPS)||users.hasUserRestriction(UserManager.DISALLOW_INSTALL_APPS)||
+        users.hasUserRestriction(UserManager.DISALLOW_APPS_CONTROL))return@runCatching false
+    if(c.packageManager.getApplicationEnabledSetting(pkg)!=PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)return@runCatching false
+    retainedIdentity(c,pkg,uid,sig,updated,version)==true
+}.getOrDefault(false)
