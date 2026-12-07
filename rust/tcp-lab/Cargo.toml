@@ -6,4 +6,5 @@ publish = false
 
 # Host-side qualification only. Not linked into the Android application.
 [dev-dependencies]
+amar_security = { path = ".." }
 smoltcp = { version = "=0.12.0", default-features = false, features = ["std", "medium-ip", "proto-ipv4", "proto-ipv6", "socket-tcp"] }

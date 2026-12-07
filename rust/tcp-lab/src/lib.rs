@@ -279,4 +279,105 @@ mod tests {
     fn ipv6_bidirectional_bounded_buffers() {
         exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, false, false, false, false);
     }
+
+    // Exercise the reusable Rust relay against a real smoltcp TCP socket.
+    // The upstream endpoint is synthetic: no external network or Android I/O.
+    struct StackEndpoint<'a, 'b>(&'a mut tcp::Socket<'b>);
+    impl amar_security::tcp_relay::Endpoint for StackEndpoint<'_, '_> {
+        fn read(&mut self, dst: &mut [u8]) -> std::io::Result<usize> {
+            use std::io::ErrorKind;
+            if self.0.state() == tcp::State::Closed {
+                return Err(ErrorKind::ConnectionReset.into());
+            }
+            match self.0.recv_slice(dst) {
+                Ok(0) => Err(ErrorKind::WouldBlock.into()),
+                Ok(n) => Ok(n),
+                Err(tcp::RecvError::Finished) => Ok(0),
+                Err(_) => Err(ErrorKind::ConnectionReset.into()),
+            }
+        }
+        fn write(&mut self, src: &[u8]) -> std::io::Result<usize> {
+            use std::io::ErrorKind;
+            if !self.0.may_send() { return Err(ErrorKind::BrokenPipe.into()); }
+            if !self.0.can_send() { return Err(ErrorKind::WouldBlock.into()); }
+            self.0.send_slice(src).map_err(|_| ErrorKind::BrokenPipe.into())
+        }
+        fn shutdown_write(&mut self) -> std::io::Result<()> {
+            self.0.close();
+            Ok(())
+        }
+    }
+
+    struct SyntheticUpstream {
+        received: Vec<u8>,
+        response: Vec<u8>,
+        offset: usize,
+        fin: bool,
+    }
+    impl amar_security::tcp_relay::Endpoint for SyntheticUpstream {
+        fn read(&mut self, dst: &mut [u8]) -> std::io::Result<usize> {
+            if !self.fin { return Err(std::io::ErrorKind::WouldBlock.into()); }
+            let n = dst.len().min(self.response.len()-self.offset).min(173);
+            dst[..n].copy_from_slice(&self.response[self.offset..self.offset+n]);
+            self.offset += n;
+            Ok(n)
+        }
+        fn write(&mut self, src: &[u8]) -> std::io::Result<usize> {
+            assert!(!self.fin);
+            let n = src.len().min(79);
+            self.received.extend_from_slice(&src[..n]);
+            Ok(n)
+        }
+        fn shutdown_write(&mut self) -> std::io::Result<()> { self.fin = true; Ok(()) }
+    }
+
+    fn relay_exchange(address: IpAddress, prefix: u8) {
+        use amar_security::tcp_relay::{Relay, Step};
+        let mut device = LossLink::default();
+        let mut config = Config::new(HardwareAddress::Ip);
+        config.random_seed = 1729;
+        let mut iface = Interface::new(config, &mut device, Instant::from_millis(0));
+        iface.update_ip_addrs(|a| { a.push(IpCidr::new(address,prefix)).unwrap(); });
+        let socket = || tcp::Socket::new(tcp::SocketBuffer::new(vec![0;1024]),
+            tcp::SocketBuffer::new(vec![0;1024]));
+        let mut sockets = SocketSet::new(Vec::new());
+        let server = sockets.add(socket());
+        let client = sockets.add(socket());
+        sockets.get_mut::<tcp::Socket>(server).listen(4321).unwrap();
+        sockets.get_mut::<tcp::Socket>(client).connect(iface.context(),(address,4321),54321).unwrap();
+        let input: Vec<u8> = (0..8192).map(|i| (i%251) as u8).collect();
+        let response: Vec<u8> = (0..8192).map(|i| (i%239) as u8).collect();
+        let mut upstream = SyntheticUpstream { received: Vec::new(),response: response.clone(),offset:0,fin:false };
+        let mut relay = Relay::new();
+        let mut sent = 0;
+        let mut received = Vec::new();
+        let mut closed = false;
+        let mut completed = false;
+        let mut tmp = [0;333];
+        for millis in (0..120_000).step_by(5) {
+            let _ = iface.poll(Instant::from_millis(millis),&mut device,&mut sockets);
+            {
+                let c = sockets.get_mut::<tcp::Socket>(client);
+                if c.can_send() && sent < input.len() { sent += c.send_slice(&input[sent..]).unwrap(); }
+                if sent == input.len() && !closed { c.close(); closed = true; }
+                if c.can_recv() { let n = c.recv_slice(&mut tmp).unwrap(); received.extend_from_slice(&tmp[..n]); }
+            }
+            if !completed {
+                let server = sockets.get_mut::<tcp::Socket>(server);
+                // Never relay before handshake completion. Continue after half-close.
+                if matches!(server.state(), tcp::State::Established | tcp::State::CloseWait | tcp::State::FinWait1 | tcp::State::FinWait2) {
+                    completed = relay.step(&mut StackEndpoint(server),&mut upstream,true).unwrap() == Step::Complete;
+                }
+            }
+            if completed && received.len() == response.len() { break; }
+        }
+        assert!(completed && upstream.fin && closed);
+        assert_eq!(upstream.received,input);
+        assert_eq!(received,response);
+    }
+
+    #[test]
+    fn ipv4_stack_to_upstream_relay() { relay_exchange(IpAddress::v4(127,0,0,1),8); }
+    #[test]
+    fn ipv6_stack_to_upstream_relay() { relay_exchange(IpAddress::v6(0,0,0,0,0,0,0,1),128); }
 }
