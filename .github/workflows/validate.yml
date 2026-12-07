@@ -1,7 +1,7 @@
 name: Validate Rust-first Android source
 on:
   push:
-    branches: [main]
+    branches: [main, development/oem-autostart]
     paths:
       - 'rust/**'
       - 'app/**'
@@ -16,7 +16,7 @@ permissions:
   contents: read
 concurrency:
   group: validate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   feature-map:
     runs-on: ubuntu-24.04

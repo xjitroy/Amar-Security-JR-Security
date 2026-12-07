@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oem_title">অটোস্টার্ট</string>
+    <string name="oem_unknown">বর্তমান OEM অবস্থা: অজানা (স্বাধীনভাবে যাচাই সম্ভব নয়)।</string>
+    <string name="oem_direct_unavailable">সমর্থিত OEM ইন্টারফেস ছাড়া স্বয়ংক্রিয় On/Off সম্ভব নয়। অ্যাপ নিজে সমর্থিত সেটিংস খুঁজে খুলবে; পরিবর্তনটি সেখানে নিশ্চিত করতে হবে।</string>
+    <string name="oem_enable_request">ফোনের সেটিংসে চালু করুন</string>
+    <string name="oem_disable_request">ফোনের সেটিংসে বন্ধ করুন</string>
+    <string name="oem_enable_instruction">নেটিভ Autostart পেজে %1$s খুঁজে সুইচ চালু করুন। পেজ না পেলে সেটিংসে Autostart খুঁজুন। ফলাফল এই অ্যাপ যাচাই করতে পারে না।</string>
+    <string name="oem_disable_instruction">নেটিভ Autostart পেজে %1$s খুঁজে সুইচ বন্ধ করুন। পেজ না পেলে সেটিংসে Autostart খুঁজুন। ফলাফল এই অ্যাপ যাচাই করতে পারে না।</string>
+    <string name="oem_app_settings">নির্বাচিত অ্যাপের সেটিংস খুলুন</string>
+    <string name="oem_open">সেটিংস খুলুন</string>
+    <string name="oem_return">সেটিংস থেকে ফিরেছেন। অটোস্টার্টের অবস্থা এখনও যাচাই করা যায়নি।</string>
+    <string name="oem_unavailable">অ্যাপ অথবা সমর্থিত সিস্টেম সেটিংস পাওয়া যায়নি।</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oem_title">Autostart</string>
+    <string name="oem_unknown">Current OEM state: unknown (not independently readable).</string>
+    <string name="oem_direct_unavailable">Direct automatic On/Off is unavailable without a qualified OEM interface. The app can automatically locate supported native settings; you confirm the actual change there.</string>
+    <string name="oem_enable_request">Enable in device settings</string>
+    <string name="oem_disable_request">Disable in device settings</string>
+    <string name="oem_enable_instruction">Find %1$s on the native Autostart page and turn its switch on. If the page is unavailable, search Settings for Autostart. This app cannot verify the result.</string>
+    <string name="oem_disable_instruction">Find %1$s on the native Autostart page and turn its switch off. If the page is unavailable, search Settings for Autostart. This app cannot verify the result.</string>
+    <string name="oem_app_settings">Open selected app settings</string>
+    <string name="oem_open">Open settings</string>
+    <string name="oem_return">Returned from settings. Autostart state remains unverified.</string>
+    <string name="oem_unavailable">Matching app or accessible system settings unavailable.</string>
+</resources>
