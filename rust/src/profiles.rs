@@ -1,10 +1,10 @@
 //! Advisory profiles only. No automatic writes or claims of measured battery savings.
 use crate::policy::{Background, Desired};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Profile { Balanced, Intelligent, Maximum, Custom }
+pub enum Profile { Balanced, Intelligent, Maximum, Custom, Gaming, Work, Night }
 impl Profile {
     pub fn parse(s:&str)->Option<Self> {
-        match s { "Balanced"=>Some(Self::Balanced),"Intelligent"=>Some(Self::Intelligent),"Maximum"=>Some(Self::Maximum),"Custom"=>Some(Self::Custom),_=>None }
+        match s { "Balanced"=>Some(Self::Balanced),"Intelligent"=>Some(Self::Intelligent),"Maximum"=>Some(Self::Maximum),"Custom"=>Some(Self::Custom),"Gaming"=>Some(Self::Gaming),"Work"=>Some(Self::Work),"Night"=>Some(Self::Night),_=>None }
     }
 }
 #[derive(Clone, Copy, Debug)]
@@ -23,6 +23,9 @@ pub fn advise(profile:Profile, package:&str, e:Evidence)->Desired {
         Profile::Balanced => if minutes==0 { Some(Smart) } else { None },
         Profile::Intelligent => if minutes==0 { Some(Restricted) } else if minutes<5 { Some(Smart) } else { None },
         Profile::Maximum => if minutes<5 { Some(Restricted) } else { Some(Smart) },
+        Profile::Gaming => if minutes==0 { Some(Smart) } else { None },
+        Profile::Work => None,
+        Profile::Night => if minutes==0 { Some(Restricted) } else { None },
         Profile::Custom => None,
     };
     Desired { background, notification:None }
@@ -39,6 +42,7 @@ pub fn describe(d:Desired)-> &'static str {
     #[test] fn preserves_notifications(){for p in [Profile::Balanced,Profile::Intelligent,Profile::Maximum,Profile::Custom]{assert_eq!(advise(p,"com.facebook.orca",ordinary()).notification,None);}}
     #[test] fn known_whatsapp(){assert_eq!(advise(Profile::Maximum,"com.whatsapp",ordinary()).background,Some(Background::Allow));}
     #[test] fn maximum_differs_from_balanced(){assert_eq!(advise(Profile::Balanced,"com.example.app",ordinary()).background,Some(Background::Smart));assert_eq!(advise(Profile::Maximum,"com.example.app",ordinary()).background,Some(Background::Restricted));}
+    #[test] fn contextual_profiles(){assert_eq!(advise(Profile::Gaming,"com.example.app",ordinary()).background,Some(Background::Smart));assert_eq!(advise(Profile::Night,"com.example.app",ordinary()).background,Some(Background::Restricted));assert_eq!(advise(Profile::Work,"com.example.app",ordinary()).background,None);}
     #[test] fn custom_has_no_automatic_policy(){assert_eq!(advise(Profile::Custom,"com.example.app",ordinary()),Desired::default());}
 }
 
