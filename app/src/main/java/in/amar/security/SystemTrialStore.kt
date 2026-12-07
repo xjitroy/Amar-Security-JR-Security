@@ -15,7 +15,11 @@ internal data class SystemTrialRecord(val pkg:String,val uid:Int,val sig:String,
     fun matches(a:AppEntry)=a.system&&a.packageName==pkg&&a.uid==uid&&a.signatureSha256==sig&&a.lastUpdated==updated&&Build.FINGERPRINT==build
     fun json()=JSONObject().put("schema",1).put("package",pkg).put("uid",uid).put("signature",sig).put("updated",updated).put("build",build).put("phase",phase)
 }
-private val systemTrialMutex=Mutex()
+internal val systemTrialMutex=Mutex()
+internal fun journalExists(c:Context,name:String):Boolean{
+    val f=File(c.noBackupFilesDir,name)
+    return f.exists()||File(f.path+".bak").exists()||File(f.path+".new").exists()
+}
 internal class SystemTrialStore(context:Context){
     private val c=context.applicationContext
     private val file=AtomicFile(File(c.noBackupFilesDir,"system-trial.json"))
@@ -48,7 +52,7 @@ internal class SystemTrialStore(context:Context){
     suspend fun restrict(a:AppEntry):String=systemTrialMutex.withLock{
         if(!debugEnabled()||!a.system)return@withLock "Debug qualification only"
         val sig=a.signatureSha256 ?: return@withLock "Missing identity"
-        if(withContext(Dispatchers.IO){load()}!=null)return@withLock "Resolve the existing system trial first"
+        if(withContext(Dispatchers.IO){load()!=null||journalExists(c,"system-removal-trial.json")})return@withLock "Resolve the existing system trial first"
         val approved=withContext(Dispatchers.IO){
             SystemReviewStore(c).approved(a)&&reviewSystemApp(c,a.packageName,a.uid,sig,a.lastUpdated).candidate
         }
