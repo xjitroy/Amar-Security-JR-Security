@@ -46,7 +46,7 @@ private data class RestoreCandidate(val app:AppEntry,val field:String,val record
             if(app.system||app.signatureSha256==null||old.isNull("signature")||old.getString("signature")!=app.signatureSha256||
                 old.getInt("uid")!=app.uid||old.getLong("updated")!=app.lastUpdated)continue
             val freeze=freezes.record(app)
-            if(freeze!=null&&freeze.matches(app)&&freeze.phase=="VERIFIED"&&old.getBoolean("enabled")&&!app.enabled){
+            if(freeze!=null&&freeze.matches(app)&&freeze.phase=="VERIFIED"&&freeze.created>=captured&&freeze.created>0&&old.getBoolean("enabled")&&!app.enabled){
                 candidates.add(RestoreCandidate(app,"freeze",freeze.json().toString(),"Restore saved enabled state"))
             }
             val note=notifications.read(app)
@@ -81,9 +81,9 @@ private data class RestoreCandidate(val app:AppEntry,val field:String,val record
                 work{
                     if(withContext(Dispatchers.IO){snapshots.read()}!=source){message="Snapshot changed; preview again";rows=emptyList();return@work}
                     val result=if(row.field=="freeze"){
-                        if(freezes.record(row.app)?.json()?.toString()!=row.recordKey)"Recovery record changed; preview again" else freezes.undo(row.app)
+                        freezes.undo(row.app,row.recordKey)
                     }else{
-                        if(notifications.read(row.app)?.json()?.toString()!=row.recordKey)"Recovery record changed; preview again" else notifications.undo(row.app)
+                        notifications.undo(row.app,row.recordKey)
                     }
                     rows=emptyList();message=result
                 }
