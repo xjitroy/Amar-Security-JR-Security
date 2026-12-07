@@ -304,3 +304,5 @@ Added actual upstream OpenVPN3 C++ adapter source, Android JNI callback bridge a
 VPN Gate fresh selected-country profile intake and top-10 bounded ownership added; explicit TLS role check, no paid service. Still requires qualified native engine, Android packet gate, controller and real connection tests. No APK.
 
 Added bounded same-country multi-protocol fallback admission/ordering policy and regression test fixtures. No live connection, automatic service switching, native Android ABI verification or APK claim. Pending exact CI.
+
+Added public-only Android native OpenVPN qualification matrix and pinned cross-build script for two ABIs; no native build success or live switching asserted. No APK or paid resources.

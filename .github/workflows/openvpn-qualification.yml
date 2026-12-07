@@ -5,6 +5,7 @@ on:
     paths:
       - 'native/openvpn/**'
       - 'scripts/qualify-openvpn.sh'
+      - 'scripts/qualify-openvpn-android.sh'
       - '.github/workflows/openvpn-qualification.yml'
   workflow_dispatch:
 permissions:
@@ -25,3 +26,28 @@ jobs:
           sudo apt-get install -y --no-install-recommends ca-certificates cmake g++ git ninja-build pkg-config libasio-dev libcap-dev libfmt-dev liblz4-dev libjsoncpp-dev libssl-dev libxxhash-dev
       - name: Build actual pinned upstream core and run adapter smoke tests
         run: bash scripts/qualify-openvpn.sh
+
+  android-native:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v4.0.3
+        with:
+          packages: platform-tools
+      - name: Install free Android NDK and build tools
+        run: |
+          sdkmanager 'ndk;27.2.12479018'
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build make perl git ca-certificates
+      - name: Cross-compile native OpenVPN and verify Android JNI symbols
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          bash scripts/qualify-openvpn-android.sh "$ABI"
