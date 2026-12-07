@@ -17,3 +17,5 @@ pub mod firewall;
 pub mod network;
 
 pub mod power_history;
+
+pub mod notification;
