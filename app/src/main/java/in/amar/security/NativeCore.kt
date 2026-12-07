@@ -49,6 +49,9 @@ object NativeCore {
     private external fun privacyReview(raw:String,accessibility:Boolean,admin:Boolean,listener:Boolean):String?
     fun reviewPrivacy(grants:List<String>,accessibility:Boolean,admin:Boolean,listener:Boolean):String? =
         if(loaded)runCatching{privacyReview(grants.joinToString("\n"),accessibility,admin,listener)}.getOrNull() else null
+    private external fun indicatorReview(raw:String,evidence:String,now:Long):String?
+    fun matchIndicators(raw:String,evidence:String,now:Long):String?=
+        if(loaded)runCatching{indicatorReview(raw,evidence,now)}.getOrNull()else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
