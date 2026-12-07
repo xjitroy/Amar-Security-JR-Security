@@ -15,6 +15,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Suppress("DEPRECATION")
 private fun nativeOemReview(c:Context,app:AppEntry,details:Boolean):Intent?=runCatching{
@@ -32,13 +35,21 @@ private fun nativeOemReview(c:Context,app:AppEntry,details:Boolean):Intent?=runC
 @Composable internal fun OemAccessPanel(app:AppEntry){
     val c=LocalContext.current
     var message by remember(app.packageName,app.lastUpdated){mutableStateOf("")}
+    var busy by remember(app.packageName,app.lastUpdated){mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){
         message="Returned from device settings. OEM auto-start state cannot be independently verified."
     }
     fun open(details:Boolean){
-        val intent=nativeOemReview(c,app,details)
-        if(intent==null){message="Matching app or trusted native settings handler unavailable";return}
-        runCatching{launcher.launch(intent)}.onFailure{message="Android settings unavailable"}
+        if(busy)return
+        busy=true
+        scope.launch {
+            try {
+                val intent=withContext(Dispatchers.IO){nativeOemReview(c,app,details)}
+                if(intent==null){message="Matching app or trusted native settings handler unavailable";return@launch}
+                runCatching{launcher.launch(intent)}.onFailure{message="Android settings unavailable"}
+            } finally { busy=false }
+        }
     }
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
         Text("OEM auto-start review",style=MaterialTheme.typography.titleSmall)
@@ -48,8 +59,8 @@ private fun nativeOemReview(c:Context,app:AppEntry,details:Boolean):Intent?=runC
             Text("On supported vivo software: Settings → Apps → Special app access → Autostart. Search for the selected package or app label. Menus vary by build.",style=MaterialTheme.typography.bodySmall)
         }
         Text(app.label+" · "+app.packageName,style=MaterialTheme.typography.bodySmall)
-        TextButton(onClick={open(false)}){Text("Review in device settings")}
-        TextButton(onClick={open(true)}){Text("Open selected app settings")}
+        TextButton(enabled=!busy,onClick={open(false)}){Text("Review in device settings")}
+        TextButton(enabled=!busy,onClick={open(true)}){Text("Open selected app settings")}
         if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     }
 }
