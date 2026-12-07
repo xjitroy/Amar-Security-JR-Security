@@ -109,12 +109,7 @@ internal fun PermissionAuditPanel(app:AppEntry){
         TextButton(onClick={open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)}){Text("Notification listener settings")}
         TextButton(onClick={open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)}){Text("Overlay settings")}
         TextButton(onClick={open(Settings.ACTION_USAGE_ACCESS_SETTINGS)}){Text("Usage Access settings")}
-        Text("OEM auto-start",style=MaterialTheme.typography.titleSmall)
-        Text("Manufacturer: "+android.os.Build.MANUFACTURER+". Auto-start is not a standard Android runtime permission. This app cannot currently verify or change the OEM auto-start state.",style=MaterialTheme.typography.bodySmall)
-        if(android.os.Build.MANUFACTURER.equals("vivo",ignoreCase=true)||android.os.Build.MANUFACTURER.equals("iQOO",ignoreCase=true)){
-            Text("On supported vivo software, review Settings → Apps → Special app access → Autostart. Menu names vary by build.",style=MaterialTheme.typography.bodySmall)
-        }
-        TextButton(onClick={open(Settings.ACTION_SETTINGS)}){Text("Open device settings for OEM review")}
+        OemAccessPanel(app)
         if(message.isNotEmpty())Text(message)
     }
 }
