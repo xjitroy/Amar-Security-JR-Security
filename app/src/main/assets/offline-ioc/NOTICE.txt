@@ -1,0 +1,38 @@
+Amar Security offline indicators — research snapshot curated 2026-12-07
+Not an exhaustive antivirus. Exact file hash matches are evidence for review, not proof of abuse; nonmatches do not establish safety.
+ESET Research — Malware Indicators of Compromise, BSD-2-Clause
+https://github.com/eset/malware-ioc/tree/1889c1d8eecdf4cf2b4e936a380d5d8ceceda281
+Selected aridspy, callphantom, evilvideo, gravityrat, gref, kamran, ngate sample SHA-256 files, lowercased, sorted, deduplicated.
+Copyright (c) 2014-2018 ESET spol. s r.o.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation
+and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Amnesty International Security Lab — NoviSpy research, CC BY 2.0
+https://github.com/AmnestyTech/investigations/tree/3d8f248a0d015f183724ae7d096a5c46a8bb5fc7/2024-12-16_serbia_novispy
+https://creativecommons.org/licenses/by/2.0/
+Selected sha256.txt, normalized, sorted, deduplicated.
+AssoEchap (Echap) and contributors — Stalkerware Indicators, CC BY 4.0
+https://github.com/AssoEchap/stalkerware-indicators/tree/426156175adc84af7fbdd41486c046f9ecb40436
+https://creativecommons.org/licenses/by/4.0/
+Selected SHA256 column of samples.csv, normalized, sorted, deduplicated. Research indicators may include legitimate dual-use tools. No endorsement implied.
+Counts: {"eset":78,"amnesty":4,"echap":3228}; 3310 unique hashes across all sources.
