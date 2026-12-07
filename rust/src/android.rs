@@ -79,3 +79,17 @@ pub extern "system" fn Java_in_amar_security_NativeCore_reversibleBackgroundMode
     let value:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::appops::reversible_mode(&value).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_networkTotals(
+    env: JNIEnv, _obj: JObject, raw: jni::objects::JLongArray
+)->jni::sys::jlongArray {
+    let Ok(length)=env.get_array_length(&raw) else{return std::ptr::null_mut()};
+    if !(2..=40000).contains(&length) || length%2!=0{return std::ptr::null_mut();}
+    let mut values=vec![0i64;length as usize];
+    if env.get_long_array_region(&raw,0,&mut values).is_err(){return std::ptr::null_mut();}
+    let Some((rx,tx))=crate::network::totals(&values) else{return std::ptr::null_mut()};
+    let Ok(result)=env.new_long_array(2) else{return std::ptr::null_mut()};
+    if env.set_long_array_region(&result,0,&[rx,tx]).is_err(){return std::ptr::null_mut();}
+    result.into_raw()
+}
