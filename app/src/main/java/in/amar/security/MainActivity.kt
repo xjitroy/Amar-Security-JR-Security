@@ -1,5 +1,12 @@
 package `in`.amar.security
 import android.os.Bundle
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -12,7 +19,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -21,7 +27,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +35,7 @@ import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 class MainActivity: ComponentActivity() {
+    override fun attachBaseContext(newBase:Context) { super.attachBaseContext(ExperiencePreferences.localizedContext(newBase)) }
     private var revision by mutableIntStateOf(0)
     private val binderReceived=Shizuku.OnBinderReceivedListener { runOnUiThread { revision++ } }
     private val binderDead=Shizuku.OnBinderDeadListener { runOnUiThread { revision++ } }
@@ -40,12 +46,12 @@ class MainActivity: ComponentActivity() {
         Shizuku.addBinderDeadListener(binderDead)
         Shizuku.addRequestPermissionResultListener(permissionResult)
         setContent {
-            val dark=isSystemInDarkTheme()
-            MaterialTheme(colorScheme=if(dark) darkColorScheme(primary=Color(0xFF65D9B9),background=Color(0xFF101715)) else lightColorScheme(primary=Color(0xFF087F68),background=Color(0xFFF7F9F8))) {
+            var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
+            SecurityTheme(theme) {
                 var opening by rememberSaveable { mutableStateOf(true) }
                 if (opening) Surface(modifier=Modifier.fillMaxSize()) {
                     OpeningBrand { opening=false }
-                } else Screen(revision)
+                } else Screen(revision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
             }
         }
     }
@@ -61,7 +67,8 @@ class MainActivity: ComponentActivity() {
         else if(Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED) "Shizuku authorization required"
         else "Shizuku authorized · controls not yet verified"
     }.getOrDefault("Shizuku unavailable")
-    @Composable private fun Screen(refresh: Int) {
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable private fun Screen(refresh: Int, theme:String, onTheme:(String)->Unit) {
         var page by remember { mutableStateOf("Home") }
         var filter by remember { mutableStateOf("All") }
         var query by remember { mutableStateOf("") }
@@ -121,23 +128,30 @@ class MainActivity: ComponentActivity() {
         val level=battery?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1) ?: -1
         val scale=battery?.getIntExtra(BatteryManager.EXTRA_SCALE,-1) ?: -1
         val percent=if(level>=0 && scale>0) "${level*100/scale}%" else "Unavailable"
+        val screenWidth=LocalConfiguration.current.screenWidthDp
+        val fontScale=LocalDensity.current.fontScale
+        val compact=screenWidth<380 || fontScale>1.35f
+        val sidePadding=maxOf(16.dp,((screenWidth-840)/2).dp)
+        BackHandler(enabled=selected!=null||page!="Home") {
+            if(selected!=null)selected=null else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review"))reviewOrigin else "Home";filter="All";query=""}
+        }
         Scaffold(topBar={
             Surface {
-                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=16.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=sidePadding, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Brand(false)
                     ShizukuSetupCard(setupState, onAction={setupAction()}, onHelp={if(!ShizukuSetup.guide(this@MainActivity)) message="Setup guide unavailable"})
                 }
             }
         }, bottomBar={NavigationBar { listOf("Home","Apps","Monitor","Security","Settings").forEach { item ->
-            NavigationBarItem(selected=page==item,onClick={page=item;selected=null;filter="All";query=""},icon={Text(item.take(1))},label={Text(item)})
+            NavigationBarItem(selected=page==item,onClick={page=item;selected=null;filter="All";query=""},icon={Icon(painterResource(navigationIcon(item)),contentDescription=null)},label={Text(stringResource(pageLabel(item)),maxLines=2)})
         } } }) { pad ->
-            LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(pad).fillMaxSize()) {
+            LazyColumn(contentPadding=PaddingValues(horizontal=sidePadding,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(pad).fillMaxSize()) {
                 if(message.isNotEmpty()) item { Text(message); TextButton(onClick={message=""}){Text("Dismiss")} }
                 if(selected!=null) {
                     val a=selected!!
                     item {
-                        TextButton(onClick={selected=null}) { Text("Back") }
-                        Text(a.label,style=MaterialTheme.typography.titleLarge); Text(a.packageName)
+                        TextButton(onClick={selected=null}) { Text(stringResource(R.string.exp_back)) }
+                        Text(a.label,style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()}); Text(a.packageName)
                         Text("Version ${a.version} · SDK ${a.targetSdk} · UID ${a.uid}")
                         Text(if(a.system) "System app · review required" else "User app")
                         Text(a.protectionStatus ?: "Protection evidence unavailable")
@@ -205,21 +219,26 @@ class MainActivity: ComponentActivity() {
                     }
                 } else when(page) {
                     "Home" -> {
-                        item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                            Tile("Background Activity","Review installed apps",Modifier.weight(1f)){page="Background Activity"}
-                            Tile("Notifications","Review notification grants",Modifier.weight(1f)){page="Notifications"}
-                        } }
-                        item { Tile("Intelligent Power Saver","Review policy suggestions; no automatic writes"){page="Power Saver"} }
+                        item {
+                            if(compact) Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                                Tile(stringResource(R.string.exp_background),stringResource(R.string.exp_background_detail)){page="Background Activity"}
+                                Tile(stringResource(R.string.exp_notifications),stringResource(R.string.exp_notifications_detail)){page="Notifications"}
+                            } else Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                Tile(stringResource(R.string.exp_background),stringResource(R.string.exp_background_detail),Modifier.weight(1f)){page="Background Activity"}
+                                Tile(stringResource(R.string.exp_notifications),stringResource(R.string.exp_notifications_detail),Modifier.weight(1f)){page="Notifications"}
+                            }
+                        }
+                        item { Tile(stringResource(R.string.exp_power_saver),stringResource(R.string.exp_power_detail)){page="Power Saver"} }
                         item { Text("Battery: $percent · Installed packages: ${list?.size ?: "Loading"}"); Text("Device-reported battery level; no estimated savings.") }
-                        item { Tile("Security Center","Local static indicators"){page="Security"} }
+                        item { Tile(stringResource(R.string.exp_security),stringResource(R.string.exp_security_detail)){page="Security"} }
                         item { FirewallStatusPanel() }
-                        item { Tile("Time Machine","Private configuration snapshot and diff"){page="Time Machine"} }
-                        item { Tile("Recovery Center","Saved background change records"){page="Recovery Center"} }
-                        item { Tile("Network & power","Device counters and app history"){page="Monitor"} }
-                        item { Tile("Power history & automation","Opt-in battery checks and suggestions"){page="Power History"} }
+                        item { Tile(stringResource(R.string.exp_time_machine),stringResource(R.string.exp_time_machine_detail)){page="Time Machine"} }
+                        item { Tile(stringResource(R.string.exp_recovery),stringResource(R.string.exp_recovery_detail)){page="Recovery Center"} }
+                        item { Tile(stringResource(R.string.exp_network_power),stringResource(R.string.exp_network_power_detail)){page="Monitor"} }
+                        item { Tile(stringResource(R.string.exp_power_history),stringResource(R.string.exp_power_history_detail)){page="Power History"} }
                     }
                     "Apps","Background Activity","Notifications","Power Saver" -> {
-                        item { Text(page,style=MaterialTheme.typography.titleLarge)
+                        item { Text(stringResource(pageLabel(page)),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
                             if(page!="Apps") Text("Scoped AOSP background control is available for eligible targets; device support remains unverified. Native settings remain available.")
                             if(page=="Power Saver") {
                                 Text("Profile preview",style=MaterialTheme.typography.titleMedium)
@@ -245,9 +264,9 @@ class MainActivity: ComponentActivity() {
                                     }) { Text("Manage Usage Access") }
                                 } else Text("Usage history is device-reported; foreground use is not background activity.")
                             }
-                            OutlinedTextField(query,{query=it},label={Text("Search apps")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("All","User","System").forEach { f -> FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)}) } }
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.exp_search))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("All","User","System").forEach { f -> FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)}) } }
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected=filter=="Disabled",onClick={filter="Disabled"},label={Text("Disabled")})
                                 FilterChip(selected=filter=="Reviewed",onClick={filter="Reviewed"},label={Text("Reviewed system")})
                                 TextButton(onClick={sort=if(sort=="Name") "Recent" else "Name"}) { Text("Sort: $sort") }
@@ -338,6 +357,7 @@ class MainActivity: ComponentActivity() {
                     "Time Machine" -> { item { SnapshotPanel() } }
                     "Capabilities" -> { item { CapabilityPanel() } }
                     "Settings" -> {
+                        item { ExperienceSettingsPanel(theme,onTheme,onLanguage={ lang -> if(ExperiencePreferences.setLanguage(this@MainActivity,lang)) recreate() }) }
                         item { Text("Shizuku authorization",style=MaterialTheme.typography.titleLarge);Text(status)
                             OutlinedButton(onClick={page="Capabilities"}) { Text("Device capability scanner") }
                             Text("Use the Shizuku setup card above to install, start or authorize.")
@@ -368,7 +388,7 @@ class MainActivity: ComponentActivity() {
         }
     }
     @Composable private fun Tile(title:String,detail:String,modifier:Modifier=Modifier,onClick:()->Unit) {
-        Card(onClick=onClick,modifier=modifier.fillMaxWidth().animateContentSize(tween(180)),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+        Card(onClick=onClick,modifier=modifier.fillMaxWidth().heightIn(min=48.dp).then(if(android.animation.ValueAnimator.areAnimatorsEnabled()) Modifier.animateContentSize(tween(180)) else Modifier),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold); Text(detail,style=MaterialTheme.typography.bodyMedium)
             }
