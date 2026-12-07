@@ -258,3 +258,5 @@ Local-first priority: added built-in LocalMonitorService and Rust netstack-smolt
 Live network follow-up: trusted checksum/expiry list import, bounded asynchronous exact IP/domain match and GeoIP, high-priority network alert deep link, actual current-attempt Normal VPN peer RX/TX. Local forwarding candidate still requires exact CI and device validation; normal plaintext observation, automatic free provisioning and leak-proof switching not done. No new APK.
 
 Normal VPN: experimental Android BoringTun single-owned TUN path, JNI, protected bound socket, strict isolated TLS exit probe, compatible same-country retry and shared pre-encryption metadata/indicator alerts. Not verified on Android; legacy GoBackend remains default. Automatic free provisioning and certified switching still incomplete. Source CI pending. No APK build.
+
+Free provider acquisition: in-app restricted VPNBook generator, explicit download import and paste fallback, strict country/endpoint checks and direct Connect, five listed provider countries, no external browser. Unattended API provisioning still unavailable; no third-party account or payments. Validation pending.

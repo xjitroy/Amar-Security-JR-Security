@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
     var requested by remember{mutableStateOf<VpnCountry?>(null)}
     var guarded by rememberSaveable{mutableStateOf(false)}
     var requestedGuarded by remember{mutableStateOf(false)}
+    var providerSetup by remember{mutableStateOf<VpnCountry?>(null)}
     var importCountry by remember{mutableStateOf<VpnCountry?>(null)}
     var setup by remember{mutableStateOf(false)}
     var chooseCountry by remember{mutableStateOf(false)}
@@ -65,6 +66,25 @@ import kotlinx.coroutines.withContext
                 finally{importing=false}
             }
         }
+    }
+    fun connect(){
+                    notice=""
+                    if(CountryVpnProfiles.profiles.value[country].isNullOrEmpty()){
+                        if(FreeWireProvider.listed(country))providerSetup=country
+                        else notice=tr("No compatible free profile is provisioned for this country.","এই দেশের সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল নেই।")
+                        return
+                    }
+                    if(!GlobalVpnControllerService.notificationReady(c)){
+                        if(android.os.Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                            notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else notice=tr("Enable VPN notifications in Android settings.","Android সেটিংসে VPN নোটিফিকেশন চালু করুন।")
+                    }else if(readVpnPolicy(c).startupBlocked)notice=tr("Stop other VPNs first; unknown policy blocks startup.","আগে অন্য VPN বন্ধ করুন; অজানা VPN নীতিতে শুরু হবে না।")
+                    else {
+                        val consent=VpnService.prepare(c)
+                        if(consent!=null){requested=country;requestedGuarded=guarded;permission.launch(consent)}
+                        else runCatching{GlobalVpnControllerService.start(c,country,guarded)}.onFailure{notice=tr("Cannot safely start VPN.","নিরাপদে VPN চালু করা যায়নি।")}
+                    }
+
     }
     ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha=.9f))){
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -109,25 +129,13 @@ import kotlinx.coroutines.withContext
                 }
                 Text(tr("Directory lookup contacts VPN Gate over HTTPS and exposes your current IP to that service. No app traffic is sent.","তালিকা যাচাই HTTPS দিয়ে VPN Gate-এ যায় এবং বর্তমান IP ওই সেবা দেখতে পায়। কোনো অ্যাপ ট্রাফিক পাঠানো হয় না।"),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Connect checks the VPN exit country using an HTTPS request to Cloudflare. The service sees the VPN exit IP; no credentials are sent. A wrong or unknown country is rejected.","Connect চাপলে Cloudflare-এ HTTPS অনুরোধ দিয়ে VPN-এর IP দেশ যাচাই হবে। সেবা VPN-এর exit IP দেখতে পায়; কোনো credentials পাঠানো হয় না। ভুল বা অজানা দেশ বাতিল হবে।"),style=MaterialTheme.typography.bodySmall)
-                MotionButton(enabled=!importing&&profiles[country]?.isNotEmpty()==true,onClick={
-                    notice=""
-                    if(!GlobalVpnControllerService.notificationReady(c)){
-                        if(android.os.Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
-                            notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        else notice=tr("Enable VPN notifications in Android settings.","Android সেটিংসে VPN নোটিফিকেশন চালু করুন।")
-                    }else if(readVpnPolicy(c).startupBlocked)notice=tr("Stop other VPNs first; unknown policy blocks startup.","আগে অন্য VPN বন্ধ করুন; অজানা VPN নীতিতে শুরু হবে না।")
-                    else {
-                        val consent=VpnService.prepare(c)
-                        if(consent!=null){requested=country;requestedGuarded=guarded;permission.launch(consent)}
-                        else runCatching{GlobalVpnControllerService.start(c,country,guarded)}.onFailure{notice=tr("Cannot safely start VPN.","নিরাপদে VPN চালু করা যায়নি।")}
-                    }
-                },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Connect","সংযোগ করুন"))}
-                if(profiles[country].isNullOrEmpty())Text(tr("No free profiles loaded for this country. Set up a free provider first.","এই দেশের ফ্রি প্রোফাইল লোড নেই। আগে ফ্রি প্রোভাইডার সেটআপ করুন।"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                MotionButton(enabled=!importing&&(profiles[country]?.isNotEmpty()==true||FreeWireProvider.listed(country)),onClick={connect()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Connect","সংযোগ করুন"))}
+                if(profiles[country].isNullOrEmpty())Text(if(FreeWireProvider.listed(country))tr("Connect opens the official free setup inside this app. Provider verification may be required.","Connect চাপলে অ্যাপের মধ্যেই অফিসিয়াল ফ্রি সেটআপ খুলবে। প্রোভাইডারের যাচাই লাগতে পারে।")else tr("No compatible free profiles for this country yet.","এই দেশের সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল এখনও নেই।"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 MotionTextButton(onClick={setup=!setup;freeConfirmed=false},enabled=!importing){Text(tr("Provider setup","প্রোভাইডার সেটআপ"))}
                 if(setup){
                     Text(tr("Use only authorized free full-tunnel WireGuard profiles. Multiple providers may be imported into the same country pool. The app never purchases service or signs into a provider. Profiles remain in memory for this session.","শুধু অনুমোদিত ফ্রি ফুল-টানেল WireGuard প্রোফাইল ব্যবহার করুন। একই দেশে একাধিক প্রোভাইডার যোগ করা যায়। অ্যাপ কোনো পরিষেবা কেনে না বা প্রোভাইডারে লগইন করে না। প্রোফাইল শুধু এই সেশনের মেমোরিতে থাকে।"),style=MaterialTheme.typography.bodySmall)
-                    if(country.protonFreeListed)MotionOutlinedButton(onClick={runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://protonvpn.com/support/wireguard-configurations"))) }.onFailure{notice=tr("Browser unavailable","ব্রাউজার নেই")}},modifier=Modifier.fillMaxWidth()){Text(tr("Proton Free — official setup guide","Proton Free — অফিসিয়াল নির্দেশিকা"))}
-                    MotionTextButton(onClick={runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.vpnbook.com/freevpn/wireguard-vpn"))) }.onFailure{notice=tr("Browser unavailable","ব্রাউজার নেই")}}){Text(tr("VPNBook — optional free profiles","VPNBook — ঐচ্ছিক ফ্রি প্রোফাইল"))}
+                    if(country.protonFreeListed)Text(tr("Proton Free requires its own account and authorized configuration; automatic setup is unavailable.","Proton Free-এর নিজস্ব account ও অনুমোদিত configuration প্রয়োজন; অটোমেটিক সেটআপ নেই।"),style=MaterialTheme.typography.bodySmall)
+                    if(FreeWireProvider.listed(country))MotionTextButton(onClick={providerSetup=country}){Text(tr("VPNBook — in-app free setup","VPNBook — অ্যাপের মধ্যে ফ্রি সেটআপ"))}
                     Text(tr("VPNBook may log connection information and free profiles may expire. Check country and provider terms before import. Availability is not guaranteed.","VPNBook কানেকশন তথ্য লগ করতে পারে এবং ফ্রি প্রোফাইলের মেয়াদ শেষ হতে পারে। আমদানির আগে দেশ ও প্রোভাইডারের শর্ত যাচাই করুন।"),style=MaterialTheme.typography.bodySmall)
                     Row(verticalAlignment=Alignment.CenterVertically){
                         MotionCheckbox(checked=freeConfirmed,onCheckedChange={freeConfirmed=it})
@@ -141,6 +149,7 @@ import kotlinx.coroutines.withContext
             if(notice.isNotBlank())Text(notice,style=MaterialTheme.typography.bodySmall)
         }
     }
+    providerSetup?.let{selected->FreeWireSetupPanel(selected,onClose={providerSetup=null},onReady={providerSetup=null;country=selected;connect()})}
     if(chooseCountry)AlertDialog(onDismissRequest={chooseCountry=false},
         title={Text(tr("Choose country","দেশ নির্বাচন করুন"))},
         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -152,7 +161,7 @@ import kotlinx.coroutines.withContext
                         MotionTextButton(onClick={country=item;chooseCountry=false;freeConfirmed=false;notice=""},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                             Column(Modifier.weight(1f)){
                                 Text(item.flag+"  "+item.label)
-                                Text(if(profiles[item].isNullOrEmpty())tr("Setup needed","সেটআপ প্রয়োজন") else tr("Profiles loaded","প্রোফাইল লোড আছে"),style=MaterialTheme.typography.bodySmall)
+                                Text(if(!profiles[item].isNullOrEmpty())tr("Profiles loaded","প্রোফাইল লোড আছে") else if(FreeWireProvider.listed(item))tr("Free setup available","ফ্রি সেটআপ আছে")else tr("Not provisioned","প্রোফাইল নেই"),style=MaterialTheme.typography.bodySmall)
                             }
                             if(country==item)Text("✓")
                         }

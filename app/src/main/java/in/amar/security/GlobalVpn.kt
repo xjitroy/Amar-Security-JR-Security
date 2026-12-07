@@ -32,7 +32,12 @@ internal object CountryVpnProfiles {
             while(true){val n=input.read(buf);if(n<0)break;check(bytes.size()+n<=65536);bytes.write(buf,0,n)}
             bytes.toByteArray()
         } ?: error("Unavailable profile")
+        return parse(data)
+    }
+    /** Takes ownership of the supplied byte array and clears it, even on rejection. */
+    fun parse(data:ByteArray):Config {
         try {
+            require(data.size in 1..65536)
             val cfg=Config.parse(data.inputStream())
             val iface=cfg.getInterface()
             val peer=cfg.peers.single()
