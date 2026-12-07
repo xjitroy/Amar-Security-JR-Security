@@ -9,10 +9,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-internal data class FreezeRecord(val pkg:String,val uid:Int,val signature:String,val updated:Long,val original:Int,val phase:String){
+internal data class FreezeRecord(val pkg:String,val uid:Int,val signature:String,val updated:Long,val original:Int,val phase:String,val expiresElapsed:Long?=null,val boot:Int?=null){
     fun matches(app:AppEntry)=pkg==app.packageName&&uid==app.uid&&signature==app.signatureSha256&&updated==app.lastUpdated
     fun json()=JSONObject().put("schema",1).put("package",pkg).put("uid",uid).put("signature",signature)
         .put("updated",updated).put("original",original).put("phase",phase)
+        .put("expires_elapsed",expiresElapsed ?: JSONObject.NULL).put("boot",boot ?: JSONObject.NULL)
 }
 private val freezeMutex=Mutex()
 internal class FreezeStore(context:Context){
@@ -35,9 +36,12 @@ internal class FreezeStore(context:Context){
         val j=JSONObject(raw)
         check(j.getInt("schema")==1)
         val r=FreezeRecord(j.getString("package"),j.getInt("uid"),j.getString("signature"),j.getLong("updated"),
-            j.getInt("original"),j.getString("phase"))
+            j.getInt("original"),j.getString("phase"),
+            if(j.isNull("expires_elapsed"))null else j.getLong("expires_elapsed"),if(j.isNull("boot"))null else j.getInt("boot"))
         check(r.pkg==pkg&&r.uid in 10000..99999&&r.signature.length in 1..4096&&r.original in setOf(0,1)&&
             r.phase in setOf("PENDING","VERIFIED","UNCERTAIN"))
+        check((r.expiresElapsed==null)==(r.boot==null))
+        check(r.expiresElapsed==null||r.expiresElapsed>0&&r.boot!!>=0)
         return r
     }
     private fun save(r:FreezeRecord){
@@ -66,12 +70,19 @@ internal class FreezeStore(context:Context){
             else->"Force-stop result unavailable or uncertain; refresh evidence"
         }
     }
-    suspend fun freeze(app:AppEntry,expected:Int):String=freezeMutex.withLock{
+    suspend fun freeze(app:AppEntry,expected:Int,minutes:Int?=null):String=freezeMutex.withLock{
         val signature=app.signatureSha256 ?: return@withLock "Identity unavailable"
         if(expected !in setOf(0,1)||current(app)?.enabledSetting!=expected)return@withLock "State changed or unsupported"
         if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock "Resolve existing recovery first"
-        val r=FreezeRecord(app.packageName,app.uid,signature,app.lastUpdated,expected,"PENDING")
+        if(minutes!=null&&minutes !in setOf(30,60,120))return@withLock "Invalid duration"
+        val boot=if(minutes!=null)readBoot() ?: return@withLock "Boot identity unavailable" else null
+        val deadline=minutes?.let{android.os.SystemClock.elapsedRealtime()+it*60000L}
+        val r=FreezeRecord(app.packageName,app.uid,signature,app.lastUpdated,expected,"PENDING",deadline,boot)
         withContext(Dispatchers.IO){save(r)}
+        if(minutes!=null&&!withContext(Dispatchers.IO){FreezeRecoveryJob.ensureScheduled(c)}){
+            withContext(Dispatchers.IO){file(r.pkg).delete()}
+            return@withLock "Restore scheduler unavailable; app not changed"
+        }
         val result=withBackgroundService(c){it.changeEnabled(r.pkg,r.uid,r.signature,r.updated,r.original,3)}
         withContext(Dispatchers.IO){
             when(result){
@@ -102,6 +113,35 @@ internal class FreezeStore(context:Context){
             withContext(Dispatchers.IO){save(r.copy(phase="UNCERTAIN"))}
             "Undo uncertain; record retained"
         }
+    }
+    private fun readBoot():Int?=runCatching{
+        android.provider.Settings.Global.getInt(c.contentResolver,android.provider.Settings.Global.BOOT_COUNT)
+    }.getOrNull()?.takeIf{it>=0}
+    suspend fun reconcileExpired():Int=freezeMutex.withLock{
+        val records=withContext(Dispatchers.IO){
+            val files=if(dir.exists())dir.listFiles() ?: error("Recovery folder unavailable")else emptyArray()
+            val names=files.mapNotNull{f->listOf(".json.bak",".json.new",".json").firstOrNull{f.name.endsWith(it)}?.let{f.name.removeSuffix(it)}}.distinct()
+            check(names.size<=8192)
+            names.mapNotNull{load(it)}
+        }
+        var restored=0
+        val boot=readBoot()
+        for(r in records){
+            val expires=r.expiresElapsed ?: continue
+            if(boot==r.boot&&android.os.SystemClock.elapsedRealtime()<expires)continue
+            val raw=withBackgroundService(c){it.readLifecycle(r.pkg,r.uid,r.signature,r.updated)} ?: continue
+            val current=raw.substringBefore('|').toIntOrNull()
+            if(current==r.original){
+                withContext(Dispatchers.IO){file(r.pkg).delete()};restored++;continue
+            }
+            if(current!=3)continue
+            val outcome=withBackgroundService(c){it.changeEnabled(r.pkg,r.uid,r.signature,r.updated,3,r.original)}
+            if(outcome=="VERIFIED"){withContext(Dispatchers.IO){file(r.pkg).delete()};restored++}
+            else withContext(Dispatchers.IO){save(r.copy(phase="UNCERTAIN"))}
+        }
+        val outstanding=withContext(Dispatchers.IO){records.any{r->r.expiresElapsed!=null&&load(r.pkg)!=null}}
+        if(!outstanding)withContext(Dispatchers.IO){FreezeRecoveryJob.cancel(c)}
+        restored
     }
     suspend fun discard(app:AppEntry)=freezeMutex.withLock{withContext(Dispatchers.IO){file(app.packageName).delete()}}
 }
