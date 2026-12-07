@@ -64,9 +64,9 @@ object NativeCore {
     fun sensorGrantEvidence(raw:String,pkg:String,permission:String):String?=
         if(loaded)runCatching{sensorPermissionState(raw,pkg,permission)}.getOrNull()else null
     private external fun udpRequest(raw:ByteArray,length:Int):Int
-    private external fun udpReply(remote:Int,sourcePort:Int,destPort:Int,raw:ByteArray,length:Int):ByteArray?
+    private external fun udpReply(remote:ByteArray,sourcePort:Int,destPort:Int,raw:ByteArray,length:Int):ByteArray?
     fun udpPort(raw:ByteArray,length:Int):Int=if(loaded)runCatching{udpRequest(raw,length)}.getOrDefault(0)else 0
-    fun udpResponse(remote:Int,sourcePort:Int,destPort:Int,raw:ByteArray,length:Int):ByteArray?=
+    fun udpResponse(remote:ByteArray,sourcePort:Int,destPort:Int,raw:ByteArray,length:Int):ByteArray?=
         if(loaded)runCatching{udpReply(remote,sourcePort,destPort,raw,length)}.getOrNull()else null
     private external fun systemTrialState(raw:String):String?
     fun systemTrialEvidence(raw:String):String?=if(loaded)runCatching{systemTrialState(raw)}.getOrNull()else null
