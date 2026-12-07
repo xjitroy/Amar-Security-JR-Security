@@ -1,8 +1,9 @@
 //! Aggregates OS-reported UID traffic buckets, not packets or endpoints.
 pub fn totals(values:&[i64])->Option<(i64,i64)> {
-    if values.is_empty() || values.len()>40000 || !values.chunks_exact(2).remainder().is_empty() {return None;}
+    let (pairs, remainder)=values.as_chunks::<2>();
+    if values.is_empty() || values.len()>40000 || !remainder.is_empty() {return None;}
     let (mut rx,mut tx)=(0i64,0i64);
-    for pair in values.chunks_exact(2){
+    for pair in pairs{
         if pair[0]<0 || pair[1]<0{return None;}
         rx=rx.checked_add(pair[0])?;
         tx=tx.checked_add(pair[1])?;
