@@ -39,6 +39,8 @@ object NativeCore {
         if(loaded)runCatching{networkPolicy(global,allow,deny,uid)}.getOrNull() else null
     private external fun specialAccess(raw:String,op:String):String?
     fun specialAccessEvidence(raw:String,op:String):String?=if(loaded)runCatching{specialAccess(raw,op)}.getOrNull() else null
+    private external fun packetDestination(raw:ByteArray,length:Int):String?
+    fun observedDestination(raw:ByteArray,length:Int):String?=if(loaded)runCatching{packetDestination(raw,length)}.getOrNull() else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
