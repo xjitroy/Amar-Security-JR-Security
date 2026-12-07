@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exp_home">হোম</string>
+    <string name="exp_apps">অ্যাপ</string>
+    <string name="exp_monitor">মনিটর</string>
+    <string name="exp_security">নিরাপত্তা</string>
+    <string name="exp_settings">সেটিংস</string>
+    <string name="exp_background">ব্যাকগ্রাউন্ড নিয়ন্ত্রণ</string>
+    <string name="exp_background_detail">সমর্থিত অ্যাপগুলি দেখুন ও নিয়ন্ত্রণ করুন</string>
+    <string name="exp_notifications">নোটিফিকেশন</string>
+    <string name="exp_notifications_detail">নোটিফিকেশন অনুমতি যাচাই</string>
+    <string name="exp_power_saver">স্মার্ট পাওয়ার সেভার</string>
+    <string name="exp_power_detail">সমর্থিত প্রোফাইল পরিবর্তন যাচাই ও প্রয়োগ</string>
+    <string name="exp_advanced">উন্নত টুলস</string>
+    <string name="exp_preferences">ডিজাইন ও ভাষা</string>
+    <string name="exp_language">অ্যাপের ভাষা</string>
+    <string name="exp_language_scope">প্রধান নেভিগেশন ও গুরুত্বপূর্ণ স্ক্রিন বাংলায়। কিছু উন্নত তথ্য ও নিয়ন্ত্রণ এখনও ইংরেজিতে রয়েছে।</string>
+    <string name="exp_theme">থিম</string>
+    <string name="exp_system">সিস্টেম</string>
+    <string name="exp_light">লাইট</string>
+    <string name="exp_dark">ডার্ক</string>
+    <string name="exp_amoled">AMOLED</string>
+    <string name="exp_dynamic">ডাইনামিক কালার</string>
+    <string name="exp_dynamic_unavailable">ডাইনামিক কালারের জন্য Android 12 বা পরবর্তী সংস্করণ প্রয়োজন।</string>
+    <string name="exp_search">অ্যাপ খুঁজুন</string>
+    <string name="exp_back">পিছনে</string>
+    <string name="exp_security_detail">ডিভাইসের নিরাপত্তা তথ্য</string>
+    <string name="exp_time_machine">টাইম মেশিন</string>
+    <string name="exp_time_machine_detail">স্থানীয় কনফিগারেশন স্ন্যাপশট ও পরিবর্তন</string>
+    <string name="exp_recovery">রিকভারি সেন্টার</string>
+    <string name="exp_recovery_detail">সংরক্ষিত ব্যাকগ্রাউন্ড পরিবর্তন</string>
+    <string name="exp_network_power">নেটওয়ার্ক ও পাওয়ার</string>
+    <string name="exp_network_power_detail">ডিভাইসের তথ্য ও অ্যাপের ইতিহাস</string>
+    <string name="exp_power_history">পাওয়ার হিস্ট্রি ও অটোমেশন</string>
+    <string name="exp_power_history_detail">ঐচ্ছিক ব্যাটারি পরীক্ষা ও পরামর্শ</string>
+    <string name="exp_shizuku_missing">উন্নত নিয়ন্ত্রণের জন্য ইনস্টল করুন</string>
+    <string name="exp_shizuku_stopped">ইনস্টল হয়েছে · Shizuku চালু করুন</string>
+    <string name="exp_shizuku_consent">অনুমতি প্রয়োজন</string>
+    <string name="exp_shizuku_ready">অনুমোদিত · সমর্থন ডিভাইসভেদে ভিন্ন</string>
+    <string name="exp_shizuku_unknown">সংযোগ পাওয়া যায়নি</string>
+    <string name="exp_download">ডাউনলোড</string>
+    <string name="exp_open">খুলুন</string>
+    <string name="exp_authorize">অনুমতি দিন</string>
+    <string name="exp_manage">ম্যানেজ</string>
+    <string name="exp_setup">সেটআপ</string>
+    <string name="exp_setup_guide">সেটআপ গাইড</string>
+</resources>
