@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
-private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDULE, VIRUSTOTAL, WIPE, ALERTS }
+private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDULE, VIRUSTOTAL, WIPE, ALERTS, TRUSTED }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun SimpleDashboard(refresh:Int,inventoryRefresh:Int,openRevision:Int,networkOpenRevision:Int=0,wipeOpenRevision:Int=0,alertOpenRevision:Int=0,alertId:String?=null,scanOpenRevision:Int=0){
     val c=LocalContext.current
@@ -48,7 +48,8 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
     var apps by remember{mutableStateOf<List<AppEntry>?>(null)}
     var status by remember{mutableStateOf(ShizukuState.UNKNOWN)}
     val scanSession by ForegroundScanState.state.collectAsState()
-    val scan=scanSession.result
+    val trustRevision by TrustedFindings.revision.collectAsState()
+    val scan=remember(scanSession.result,trustRevision){scanSession.result?.let{r->r.copy(findings=r.findings.filterNot{TrustedFindings.suppresses(c,it)})}}
     val scanning=scanSession.running
     val progress=scanSession.done
     val scanTotal=scanSession.total
@@ -119,6 +120,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
         Page.VIRUSTOTAL->"VirusTotal"
         Page.WIPE->tr("Permanent Delete","পার্মানেন্ট ডিলিট")
         Page.ALERTS->tr("Security alerts","সিকিউরিটি সতর্কতা")
+        Page.TRUSTED->tr("Trusted apps","বিশ্বস্ত অ্যাপ")
     }
     val duration=motionDuration(220)
     val pageMotion=remember(page){Animatable(if(duration>0)0f else 1f)}
@@ -198,6 +200,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                 }
                             }
                         }
+                        item{SimpleTile(title(Page.TRUSTED),tr("User-marked non-threat findings","নিজে চিহ্নিত নন-থ্রেট ফলাফল")){page=Page.TRUSTED}}
                         item{SimpleTile(title(Page.ALERTS),tr("Threats and security review history","থ্রেট ও সিকিউরিটি সতর্কতার ইতিহাস")){page=Page.ALERTS}}
                         item{SimpleTile(title(Page.SCHEDULE),tr("Automatic security checks","অটোমেটিক সিকিউরিটি স্ক্যান")){page=Page.SCHEDULE}}
                     }
@@ -212,13 +215,15 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                     Page.SCHEDULE->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleScanSchedule(refresh)}}
                     Page.VIRUSTOTAL->VirusTotalReview(apps)
                     Page.WIPE->FreeSpaceWipePanel()
-                    Page.ALERTS->SecurityAlertsPanel(alertId,apps,{page=Page.NETWORK},{page=Page.SCAN;if(!scanning)startScan()})
+                    Page.ALERTS->SecurityAlertsPanel(alertId,apps,{page=Page.NETWORK},{page=Page.SCAN;if(!scanning)startScan()},{page=Page.TRUSTED})
+                    Page.TRUSTED->TrustedAppsPanel(apps,{page=Page.SCAN;if(!scanning)startScan()})
                     Page.NOTIFY,Page.POWER,Page.DATA->SimpleControlList(page==Page.NOTIFY,if(page==Page.DATA)1 else 0,apps,ready,refresh){shizuku()}
                     Page.DNS->LazyColumn(contentPadding=PaddingValues(vertical=12.dp)){item{SimpleDnsWheel(ready,refresh)}}
                     Page.SCAN->LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=12.dp)){
                         item{
                             Text(scan?.score?.let{"$it/100"}?:tr("Not scored yet","স্কোর এখনও নেই"),style=MaterialTheme.typography.displaySmall)
-                            Text(tr("Evidence-based review score, not antivirus certification.","প্রমাণ-ভিত্তিক রিভিউ স্কোর, অ্যান্টিভাইরাস সার্টিফিকেশন নয়।"),style=MaterialTheme.typography.bodySmall)
+                            Text(tr("Evidence-based score includes acknowledged evidence; marking does not certify safety.","প্রমাণ-ভিত্তিক স্কোরে স্বীকৃত তথ্যও থাকে; চিহ্নিত করলে নিরাপত্তা নিশ্চিত হয় না।"),style=MaterialTheme.typography.bodySmall)
+                            MotionTextButton(onClick={page=Page.TRUSTED}){Text(tr("Trusted apps / non-threats","বিশ্বস্ত অ্যাপ / নন-থ্রেট"))}
                             MotionButton(enabled=!loading&&!apps.isNullOrEmpty()&&!scanning,onClick={startScan()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Scan now","এখন স্ক্যান করুন"))}
                             if(scanning){LinearProgressIndicator(Modifier.fillMaxWidth());Text(scanPhaseText(scanSession.phase,bn)+" · $progress / $scanTotal");MotionTextButton(onClick={ForegroundScanState.cancel(c)}){Text(tr("Cancel","বাতিল"))}}
                         }

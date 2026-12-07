@@ -272,3 +272,5 @@ Audit: 181 RELATED_SOURCE, 2 UNMAPPED, all 26 device tests UNTESTED; cbbfbdf9 An
 Owner scope: F082 direct OEM autostart and F123 always-on excluded; 181 active original requirements, not 181 completed. Strict release gate unchanged. Guarded VPN default when available, firewall rules cannot silently fall back to standard VPN, periodic same-session exit verification gates traffic. Validation pending; no APK.
 
 Scope gate clarification: 181 active requirements, 2 explicit owner exclusions (not certified), all 26 tests required. `--release --original-scope` retains full original audit. Exact earlier CI 47888529783 (680a85d8) Rust, Android compile/unit/lint and feature registry passed; strict release failed. New firewall/guarded verification batches pending. No APK.
+
+User-requested false-positive acknowledgement: app identity/detection-bound local trust records, current scan/result and alert suppression, existing notification removal, separate Trusted apps actions and restore; scans continue and measured score unchanged. Unattributed network findings remain visible. CI/device pending. No APK.

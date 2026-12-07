@@ -14,13 +14,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Composable internal fun FindingActions(f:SimpleFinding,a:AppEntry,bn:Boolean){
+@Composable internal fun FindingActions(f:SimpleFinding,a:AppEntry,bn:Boolean,allowTrust:Boolean=true){
     val c=LocalContext.current
     fun tr(en:String,b:String)=if(bn)b else en
     val scope=rememberCoroutineScope()
     val dangerous=f.key.endsWith(":offline-ioc")||f.key.endsWith(":yara-ioc")
     var eligible by remember(a.packageName,a.lastUpdated){mutableStateOf(false)}
     var confirm by remember{mutableStateOf(false)}
+    var confirmTrust by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
     val result=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){
@@ -47,6 +48,22 @@ import kotlinx.coroutines.withContext
         }
     },modifier=Modifier.heightIn(min=48.dp)){Text(tr("Review / protect","যাচাই / সুরক্ষা"))}
     if(dangerous&&eligible)MotionButton(enabled=!busy,onClick={confirm=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Request uninstall","অ্যাপ অপসারণ করুন"))}
+    if(allowTrust&&TrustIdentity.of(a)!=null)MotionTextButton(enabled=!busy,onClick={confirmTrust=true},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Mark as non-threat","নন-থ্রেট হিসেবে চিহ্নিত করুন"))}
+    if(confirmTrust)AlertDialog(onDismissRequest={confirmTrust=false},
+        title={Text(tr("Mark this detection as non-threat?","এই শনাক্তকরণ নন-থ্রেট হিসেবে চিহ্নিত করবেন?"))},
+        text={Text(tr("Only this detection for the current installed app identity will be acknowledged. Scanning continues. New detection types, changed hash sources or app updates can still alert. This does not certify safety or disable firewall protection. You can undo this in Trusted apps.","বর্তমান ইনস্টল করা অ্যাপের এই শনাক্তকরণটিই স্বীকৃত হবে। স্ক্যান চলবে। নতুন ধরনের শনাক্তকরণ, নতুন hash source বা অ্যাপ আপডেটে আবার সতর্কতা আসতে পারে। এতে নিরাপত্তা নিশ্চিত হয় না বা ফায়ারওয়াল বন্ধ হয় না। Trusted apps থেকে ফিরিয়ে নিতে পারবেন।"))},
+        confirmButton={TextButton(onClick={
+            confirmTrust=false;busy=true
+            scope.launch{
+                try{
+                    val ok=withContext(Dispatchers.IO){
+                        if(verifiedApkPaths(c,a)==null)false
+                        else TrustedFindings.mark(c,f).also{if(it)SecurityAlerts.clearTrusted(c)}
+                    }
+                    message=if(ok)tr("Moved to Trusted apps","Trusted apps-এ সরানো হয়েছে")else tr("App changed or trust list is full","অ্যাপ বদলেছে অথবা তালিকা পূর্ণ")
+                }finally{busy=false}
+            }
+        }){Text(tr("Mark as non-threat","নন-থ্রেট চিহ্নিত করুন"))}},dismissButton={TextButton(onClick={confirmTrust=false}){Text(tr("Cancel","বাতিল"))}})
     if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text(tr("Remove "+a.label+"?",a.label+" সরাবেন?"))},text={Text(tr("Android will ask for confirmation. Removing an app may erase its private data. System and protected apps are excluded.","Android নিশ্চিতকরণ চাইবে। অ্যাপ সরালে তার ব্যক্তিগত ডেটা মুছে যেতে পারে। সিস্টেম ও সুরক্ষিত অ্যাপ বাদ থাকবে।"))},confirmButton={TextButton(onClick={
         confirm=false;busy=true

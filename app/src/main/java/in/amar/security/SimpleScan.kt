@@ -70,6 +70,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     var reviewedRisk=0
     fun add(key:String,label:String,detail:String,app:AppEntry?=null,category:String="Security",weight:Double=0.0){
         val f=SimpleFinding(key,label,detail,app,category,weight)
+        if(TrustedFindings.suppresses(c,f))return
         findings.add(f)
         SecurityAlerts.report(c,f)
     }
@@ -170,7 +171,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     }else limits.add("Battery attribution needs an authorized foreground Shizuku scan.")
     if(reviewed!=apps.size)limits.add("Verified current identity for $reviewed/${apps.size} visible apps.")
     if(access==null||listeners==null||admins==null)limits.add("Some active role evidence unavailable.")
-    limits.add("Score uses local lock, security patch and observed app review indicators only; missing checks are not proof of safety.")
+    limits.add("Score uses local lock, security patch and observed app review indicators, including user-acknowledged evidence. Marking a finding does not change the measured security score or certify safety.")
     if(findings.size>250)limits.add("Finding display capped at 250, sorted within categories.")
     limits.add("No complete live endpoint or comprehensive malware detection yet. Server country alone is not a threat verdict.")
     limits.add("VirusTotal in-app existing-report batch review requires authorized API access and consent; no APK upload or bundled key.")

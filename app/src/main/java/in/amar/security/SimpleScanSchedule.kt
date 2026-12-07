@@ -62,18 +62,20 @@ internal object SimpleSchedule{
         if(mode!="auto")js.cancel(EVENT_JOB)
         return true
     }
+    fun cancelSummary(c:Context){runCatching{c.getSystemService(NotificationManager::class.java)?.cancel(SMART_JOB)}}
     fun finish(c:Context,r:SimpleScanResult){
-        prefs(c).edit().putLong("last",System.currentTimeMillis()).putInt("findings",r.findings.size).apply()
-        if(r.findings.isEmpty())return
+        val visible=r.findings.filterNot{TrustedFindings.suppresses(c,it)}
+        prefs(c).edit().putLong("last",System.currentTimeMillis()).putInt("findings",visible.size).apply()
+        if(visible.isEmpty()){cancelSummary(c);return}
         if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
         val nm=c.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(SMART_CHANNEL,"Smart Security alerts",NotificationManager.IMPORTANCE_DEFAULT))
         val open=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val threats=r.findings.filter{it.key.endsWith(":offline-ioc")||it.key.endsWith(":yara-ioc")}
+        val threats=visible.filter{it.key.endsWith(":offline-ioc")||it.key.endsWith(":yara-ioc")}
         val names=threats.mapNotNull{it.app?.label}.distinct().take(3).map{it.filterNot(Char::isISOControl).take(60)}
         val bn=ExperiencePreferences.language(c)=="bn"
         val title=if(threats.isNotEmpty()){if(bn)"Amar Security: ঝুঁকির ইঙ্গিত" else "Amar Security: threat indicators"}else{if(bn)"Amar Security: যাচাই প্রয়োজন" else "Amar Security: review suggested"}
-        val summary=if(bn)"${r.findings.size}টি সতর্কতা; যাচাই করতে অ্যাপ খুলুন।" else "${r.findings.size} observed findings; open to review."
+        val summary=if(bn)"${visible.size}টি সতর্কতা; যাচাই করতে অ্যাপ খুলুন।" else "${visible.size} observed findings; open to review."
         val detail=if(names.isEmpty())summary else summary+" "+names.joinToString(", ")
         val public=Notification.Builder(c,SMART_CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("Amar Security").setContentText(if(bn)"সিকিউরিটি সতর্কতা" else "Security alert").build()

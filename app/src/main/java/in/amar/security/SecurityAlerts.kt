@@ -41,9 +41,10 @@ internal object SecurityAlerts {
             j.optLong("updated"),j.getLong("time"),j.getBoolean("danger"))
     }.getOrNull()
     @Synchronized fun records(c:Context):List<SecurityAlert> = prefs(c).all.values.mapNotNull{(it as? String)?.let(::decode)}
-        .sortedByDescending{it.time}.take(LIMIT)
+        .filterNot{TrustedFindings.suppresses(c,it)}.sortedByDescending{it.time}.take(LIMIT)
     @Synchronized fun report(c:Context,f:SimpleFinding) {
         runCatching {
+            if(TrustedFindings.suppresses(c,f))return
             val id=id(f)
             val p=prefs(c)
             val old=p.getString(id,null)?.let(::decode)
@@ -64,7 +65,17 @@ internal object SecurityAlerts {
             notify(c,r)
         }
     }
+    @Synchronized fun clearTrusted(c:Context){
+        val p=prefs(c)
+        val nm=c.getSystemService(NotificationManager::class.java)
+        val matching=p.all.entries.mapNotNull{(k,v)->(v as? String)?.let(::decode)?.takeIf{it.id==k&&TrustedFindings.suppresses(c,it)}}
+        val e=p.edit()
+        matching.forEach{r->e.remove(r.id);runCatching{nm?.cancel(r.id,7428);nm?.cancel(r.id,7429)}}
+        if(matching.isNotEmpty()&&e.commit())changes.value=changes.value+1
+        SimpleSchedule.cancelSummary(c)
+    }
     private fun notify(c:Context,r:SecurityAlert){
+        if(TrustedFindings.suppresses(c,r))return
         val nm=c.getSystemService(NotificationManager::class.java)?:return
         nm.createNotificationChannel(NotificationChannel(HIGH,"Threat detected",NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(REVIEW,"Security review alerts",NotificationManager.IMPORTANCE_DEFAULT))

@@ -14,13 +14,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-@Composable internal fun SecurityAlertsPanel(requested:String?,apps:List<AppEntry>?,onNetwork:()->Unit,onScan:()->Unit){
+@Composable internal fun SecurityAlertsPanel(requested:String?,apps:List<AppEntry>?,onNetwork:()->Unit,onScan:()->Unit,onTrusted:()->Unit){
     val c=LocalContext.current
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(e:String,b:String)=if(bn)b else e
     val rev by SecurityAlerts.revision.collectAsState()
     var rows by remember{mutableStateOf<List<SecurityAlert>>(emptyList())}
-    LaunchedEffect(rev,requested){rows=withContext(Dispatchers.IO){SecurityAlerts.records(c)}}
+    val trustRev by TrustedFindings.revision.collectAsState()
+    LaunchedEffect(rev,trustRev,requested){rows=withContext(Dispatchers.IO){SecurityAlerts.records(c)}}
     val ordered=remember(rows,requested){rows.sortedByDescending{it.id==requested}}
     LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=12.dp)){
         item{
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withContext
             Text(tr("Recorded findings, not proof of infection. A repeated unchanged finding is suppressed for 24 hours. Alerts may be delayed by Android or disabled by notification settings.","শনাক্ত তথ্য, সংক্রমণের চূড়ান্ত প্রমাণ নয়। একই অপরিবর্তিত সতর্কতা ২৪ ঘণ্টা পুনরাবৃত্তি হয় না। Android বা নোটিফিকেশন সেটিংসের কারণে দেরি হতে পারে।"),style=MaterialTheme.typography.bodySmall)
             if(rows.isEmpty())Text(tr("No stored alerts","সংরক্ষিত সতর্কতা নেই"))
             if(requested!=null&&rows.none{it.id==requested})Text(tr("The original alert is no longer stored. Run a fresh scan.","মূল সতর্কতা আর সংরক্ষিত নেই। নতুন স্ক্যান করুন।"))
+            MotionTextButton(onClick=onTrusted){Text(tr("Trusted apps","বিশ্বস্ত অ্যাপ"))}
             MotionOutlinedButton(onClick=onScan,modifier=Modifier.fillMaxWidth()){Text(tr("Open Smart Security","স্মার্ট সিকিউরিটি খুলুন"))}
         }
         items(ordered,key={it.id}){r->
