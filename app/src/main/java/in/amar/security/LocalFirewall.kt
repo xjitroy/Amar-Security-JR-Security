@@ -98,10 +98,10 @@ class LocalFirewallService:VpnService() {
         internal const val STOP="in.amar.security.firewall.STOP"
         private const val CHANNEL="local_firewall"
         private const val NOTIFICATION_ID=4201
-        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any",inspectDns:Boolean=false,forwardUdp:Boolean=false) {
+        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any",inspectDns:Boolean=false,forwardUdp:Boolean=false,foregroundOnly:Boolean=false) {
             context.startForegroundService(Intent(context,LocalFirewallService::class.java)
                 .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
-                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport).putExtra("inspect_dns",inspectDns).putExtra("forward_udp",forwardUdp))
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport).putExtra("inspect_dns",inspectDns).putExtra("forward_udp",forwardUdp).putExtra("foreground_only",foregroundOnly))
         }
     }
     private fun transportMatches(required:String):Boolean=runCatching{
@@ -156,6 +156,7 @@ class LocalFirewallService:VpnService() {
             val destination=intent.getStringExtra("destination")
             val route=destination?.let{NativeCore.numericHostRoute(it) ?: error("Invalid numeric destination")}
             val forwardUdp=intent.getBooleanExtra("forward_udp",false)
+            val foregroundOnly=forwardUdp&&intent.getBooleanExtra("foreground_only",false)
             val udpHost=if(forwardUdp)route?.takeIf{it.endsWith("/32")}?.substringBefore('/') ?: error("IPv4 host required") else null
             val network=if(forwardUdp){
                 val manager=getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
@@ -174,7 +175,7 @@ class LocalFirewallService:VpnService() {
             tunnel=fd
             val observe=!forwardUdp&&intent.getBooleanExtra("observe",false)
             val minutes=intent.getIntExtra("minutes",0)
-            check(minutes in setOf(0,15,30,60)){"Invalid time limit"}
+            check(minutes in setOf(0,15,30,60)&&(!forwardUdp||minutes!=0)){"Invalid time limit"}
             val deadline=if(minutes==0)null else android.os.SystemClock.elapsedRealtime()+minutes*60000L
             val inspectDns=observe&&intent.getBooleanExtra("inspect_dns",false)
             val evidenceToken=DiscardEvidence.reset(if(observe)pkg else null,inspectDns)
@@ -188,7 +189,7 @@ class LocalFirewallService:VpnService() {
                 var nextTransportCheck=0L
                 var forwarder:UdpForwarder?=null
                 try {
-                    if(udpHost!=null)forwarder=UdpForwarder(this,pkg,udpHost,requireNotNull(network),fd.fileDescriptor,udpToken)
+                    if(udpHost!=null)forwarder=UdpForwarder(this,pkg,udpHost,requireNotNull(network),fd.fileDescriptor,udpToken,foregroundOnly)
                     while(active&&tunnel===fd) {
                         forwarder?.tick()
                         val nowElapsed=android.os.SystemClock.elapsedRealtime()
