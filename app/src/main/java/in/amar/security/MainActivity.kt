@@ -353,6 +353,7 @@ class MainActivity: ComponentActivity() {
                             FirewallStatusPanel()
                             SelfDiagnosticsPanel()
                         }
+                        item { BatteryRankingPanel(list.orEmpty(),setupState==ShizukuState.READY) }
                     }
                     "Security" -> {
                         item { DeviceSecurityPanel() }
