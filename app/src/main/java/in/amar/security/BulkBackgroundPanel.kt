@@ -38,7 +38,7 @@ internal fun BulkBackgroundPanel(targets:List<AppEntry>, shizukuReady:Boolean, p
     }
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Bulk background control",style=MaterialTheme.typography.titleLarge)
-        Text("Selected: ${targets.size}. Up to 20 apps per batch. System apps and unverified targets are excluded. Each write uses its own saved undo record.")
+        Text("Selected: ${targets.size}. Up to 20 apps per batch. System apps and unverified targets are excluded from writes. Approved system apps can be reviewed read-only. Each write uses its own saved undo record.")
         TextButton(enabled=job==null,onClick=onBack){Text("Back")}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             FilterChip(selected=desired=="allow",enabled=job==null,onClick={desired="allow";rows=emptyList();results=emptyMap()},label={Text("Allow")})
@@ -55,7 +55,16 @@ internal fun BulkBackgroundPanel(targets:List<AppEntry>, shizukuReady:Boolean, p
                     val row=try {
                         val target=if(requested=="profile")NativeCore.profileAospMode(profile ?: "Custom",app,usage?.get(app.packageName)) else requested
                         val eligible=withContext(Dispatchers.IO){firewallEligible(context,app)}
-                        if(!eligible)BatchEntry(app,null,null,"Protected or not eligible")
+                        if(app.system){
+                            val approved=withContext(Dispatchers.IO){SystemReviewStore(context).approved(app)}
+                            if(!approved)BatchEntry(app,null,null,"System app excluded: no matching explicit review approval")
+                            else{
+                                val review=withContext(Dispatchers.IO){reviewSystemApp(context,app.packageName,app.uid,app.signatureSha256,app.lastUpdated)}
+                                val mode=if(review.candidate)store.currentMode(app)else null
+                                BatchEntry(app,null,null,if(!review.candidate)"System exclusion: "+review.reasons.joinToString("; ") else "Approved review candidate · observed AOSP mode: ${mode ?: "Unavailable"} · direct write blocked pending OEM/device qualification")
+                            }
+                        }
+                        else if(!eligible)BatchEntry(app,null,null,"Protected or not eligible")
                         else if(target==null)BatchEntry(app,null,null,"Keep unchanged or unsupported Smart Control")
                         else if(store.read(app)!=null)BatchEntry(app,null,null,"Previous recovery record exists")
                         else{
