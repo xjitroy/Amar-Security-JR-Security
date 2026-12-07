@@ -39,3 +39,5 @@ pub mod dns_metadata;
 pub mod standby;
 
 pub mod geoip;
+
+pub mod udp_forward;
