@@ -158,3 +158,8 @@ Eight public DNS presets, first Home card, one-tap Shizuku Apply, separate confi
 - Added cooperative UI inventory cancellation, per-scan actual UID lookup reuse, usage-query deduplication and memoized profile suggestions. No write-time security checks removed.
 - Fixed recovery entry navigation after the eight-section detail redesign: background/standby/system trial -> Power; notification -> Notifications; sensor -> Privacy; freeze -> App Manager.
 - Run #91 Rust and feature-map jobs passed; Android job was still in progress at implementation time. Fresh validation and device performance/recovery testing required. Registry unchanged at 181 related-source / 2 unmapped. Ad Block DNS integration preserved. No APK assembled.
+
+## Selected multi-host UDP and idle efficiency
+- Expanded experimental selected-app UDP forwarding to one through eight user-entered numeric IPv4/IPv6 hosts, canonical unique route validation, per-destination flow keys, explicit routes only and existing global 16-socket limit. Single-IP and whole-app discard paths unchanged. No general TCP/UDP forwarding or always-on/lockdown.
+- Adaptive idle polling and reused poll array; skip disabled UI sampling, check expiry and forwarding evidence after poll. Actual performance and network acceptance untested.
+- Run #91 Rust/feature-map passed and Android canceled by newer run; #92 Rust/feature-map passed and Android in progress when checked. Fresh CI required. Registry remains 181 RELATED_SOURCE / 2 UNMAPPED, original device acceptance remains UNTESTED. No APK assembled.
