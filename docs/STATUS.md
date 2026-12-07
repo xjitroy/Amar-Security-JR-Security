@@ -195,3 +195,6 @@ Owner requests maximum ordinary Android API functionality without Shizuku. Notif
 
 ## In-app VirusTotal supplemental review
 Foreground batch REST v3 GET /files/{sha256}, explicit authorized-use consent, session-only API key, base/split hashes, identity recheck, duplicate reuse, 16s local throttle, 500/day ceiling, stop on quota/auth/network errors. No automatic upload, uninstall, public API antivirus replacement or unattended credentials. Official terms https://docs.virustotal.com/reference/getting-started and endpoint https://docs.virustotal.com/reference/file-info. Live API test requires an authorized credential. Source CI pending; no APK assembled.
+
+## Smart behavior review
+Rust thresholds for long observed service activity, high OS background-state bytes, notification rate and correlated service/data indicators; Kotlin one-pass bounded UsageEvents reader merges completed overlapping foreground-service intervals, never infers missing events. Grouped findings and rate-normalized charged-period battery estimates (min 2h, selected 20, not background-only). Scheduled local scan uses same evidence without Shizuku. No malware classification from usage. Network partner candidates reviewed in docs/NETWORK-TRACKING-QUALIFICATION.md; no third-party code or VPN activation yet. Source/device validation pending, no APK.

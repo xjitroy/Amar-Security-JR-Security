@@ -324,3 +324,12 @@ pub extern "system" fn Java_in_amar_security_NativeCore_systemTrialState(mut env
  )->jboolean{
      TCP_ADMISSION.lock().ok().map(|mut r|r.close(token)).unwrap_or(false) as jboolean
  }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_behaviorFlags(_env:JNIEnv,_obj:JObject,service:jni::sys::jlong,bytes:jni::sys::jlong,posts:jni::sys::jlong,window:jni::sys::jlong)->jint{
+    crate::behavior::flags(service,bytes,posts,window)
+}
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_batteryRate(_env:JNIEnv,_obj:JObject,mah:jni::sys::jdouble,window:jni::sys::jlong)->jni::sys::jdouble{
+    crate::behavior::battery_rate(mah,window).unwrap_or(-1.0)
+}

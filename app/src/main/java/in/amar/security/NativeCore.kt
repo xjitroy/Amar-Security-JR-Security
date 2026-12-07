@@ -1,5 +1,11 @@
 package `in`.amar.security
 object NativeCore {
+    private external fun behaviorFlags(service:Long,bytes:Long,posts:Long,window:Long):Int
+    fun observedBehavior(service:Long?,bytes:Long?,posts:Long?,window:Long?):Int? =
+        if(loaded)runCatching{behaviorFlags(service?:-1L,bytes?:-1L,posts?:-1L,window?:-1L)}.getOrNull()else null
+    private external fun batteryRate(mah:Double,window:Long):Double
+    fun observedBatteryRate(mah:Double,window:Long):Double? =
+        if(loaded)runCatching{batteryRate(mah,window)}.getOrNull()?.takeIf{it.isFinite()&&it>=0}else null
     private val loaded = runCatching { System.loadLibrary("amar_security") }.isSuccess
     private external fun reversibleBackgroundMode(raw:String):String?
     fun writableBackgroundMode(raw:String):String? =

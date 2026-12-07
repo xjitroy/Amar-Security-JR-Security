@@ -19,7 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-internal data class SimpleFinding(val key:String,val label:String,val detail:String,val app:AppEntry?=null)
+internal data class SimpleFinding(val key:String,val label:String,val detail:String,val app:AppEntry?=null,val category:String="Security",val weight:Double=0.0)
 internal data class SimpleScanResult(val score:Int?,val checked:Int,val findings:List<SimpleFinding>,val limits:List<String>)
 
 internal fun localReviewScore(checks:List<Boolean?>,appReviews:Int):Int?{
@@ -63,7 +63,7 @@ internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPr
     val checks=mutableListOf<Boolean?>()
     var reviewed=0
     var reviewedRisk=0
-    fun add(key:String,label:String,detail:String,app:AppEntry?=null){if(findings.size<250)findings.add(SimpleFinding(key,label,detail,app))}
+    fun add(key:String,label:String,detail:String,app:AppEntry?=null,category:String="Security",weight:Double=0.0){findings.add(SimpleFinding(key,label,detail,app,category,weight))}
     val lock=runCatching{c.getSystemService(KeyguardManager::class.java)?.isDeviceSecure}.getOrNull()
     checks.add(lock)
     if(lock==false)add("lock","Screen lock missing","No secure PIN, password or pattern reported.")
@@ -83,6 +83,9 @@ internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPr
     val elapsed=notification.beganAt?.let{now-it}?:0
     if(!notification.active||elapsed<3600000L)limits.add("Notification rate requires permission and at least one hour of observations.")
     val usage=readUsageEvidence(c)
+    val serviceTimes=if(usage.accessGranted)readServiceActivity(c,apps,now)else null
+    if(serviceTimes==null)limits.add("Service activity unavailable; grant Usage Access.")
+    else limits.add("Activity: completed observed foreground-service sessions in the requested 24 hours; open/missing sessions are not counted. Not total background uptime.")
     val data=if(usage.accessGranted)dataReview(c,apps,now)else null
     if(data==null)limits.add("Background data history unavailable or incomplete; grant Usage Access.")
     else limits.add("Data: reported OS default-state UID totals, past 24 hours; not live connections.")
@@ -104,18 +107,25 @@ internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPr
                 reviewedRisk++
                 add(a.packageName+":sdk",a.label,"Targets an older Android API (${a.targetSdk}); review updates.",a)
             }
-            val n=notification.counts[a.packageName]?:0
-            if(notification.active&&excessiveNotifications(n,elapsed))add(a.packageName+":notify",a.label,"High notification rate: $n posted events in ${elapsed/60000} observed minutes. Updates may count.",a)
-            val bytes=data?.get(a.uid)
-            if(bytes!=null&&a.uniqueUid&&a.lastUpdated<=now-86400000L&&bytes>=100L*1024*1024)
-                add(a.packageName+":data",a.label,"High background-state data: "+android.text.format.Formatter.formatFileSize(c,bytes)+" in the requested 24-hour window; review expected usage.",a)
+            val n=notification.counts[a.packageName]?.takeIf{notification.active&&notification.beganAt?.let{it>=a.lastUpdated}==true}
+            val bytes=data?.get(a.uid)?.takeIf{a.uniqueUid&&a.lastUpdated<=now-86400000L}
+            val service=serviceTimes?.get(a.packageName)
+            val flags=NativeCore.observedBehavior(service,bytes,n,elapsed)?:0
+            if(flags and 8!=0&&service!=null&&bytes!=null)
+                add(a.packageName+":combined",a.label,"Combined review: "+formatUsage(service)+" completed foreground-service activity and "+android.text.format.Formatter.formatFileSize(c,bytes)+" OS background-state data in the requested 24 hours. May be legitimate; inspect expected purpose.",a,"Suspicious activity",service.toDouble())
+            if(flags and 1!=0&&service!=null)
+                add(a.packageName+":service",a.label,"Long foreground-service activity: "+formatUsage(service)+" completed observed sessions (24 h). Not total background time.",a,"Background activity",service.toDouble())
+            if(flags and 2!=0&&bytes!=null)
+                add(a.packageName+":data",a.label,"High background-state data: "+android.text.format.Formatter.formatFileSize(c,bytes)+" (requested 24 h).",a,"Background data",bytes.toDouble())
+            if(flags and 4!=0&&n!=null)
+                add(a.packageName+":notify",a.label,"High notification rate: $n posted events in ${elapsed/60000} observed minutes. Updates may count.",a,"Notifications",n.toDouble()*3600000/elapsed)
         }
         onProgress(reviewed)
     }
     if(ready){
         // One service binding. Bound expensive charged-period dumps; never pretend unmeasured apps are clean.
         val candidates=apps.filter{it.uniqueUid&&it.signatureSha256!=null&&it.uid in 10000..99999}
-        val selected=candidates.sortedByDescending{data?.get(it.uid)?:0L}.take(20)
+        val selected=candidates.sortedWith(compareByDescending<AppEntry>{serviceTimes?.get(it.packageName)?:0L}.thenByDescending{data?.get(it.uid)?:0L}).take(20)
         var measured=0
         withBackgroundService(c){svc->
             for(a in selected){
@@ -126,7 +136,8 @@ internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPr
                 val mah=result?.optDouble("estimated_mah",Double.NaN)?:Double.NaN
                 if(start in a.lastUpdated..now&&mah.isFinite()&&mah>=0){
                     measured++
-                    if(mah>=100.0)add(a.packageName+":battery",a.label,"High reported UID energy estimate: ${"%.1f".format(mah)} mAh since "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(start))+". Total estimated usage, not background-only.",a)
+                    val rate=NativeCore.observedBatteryRate(mah,now-start)
+                    if(rate!=null&&mah>=100.0&&rate>=25.0)add(a.packageName+":battery",a.label,"High OS UID energy estimate: ${"%.1f".format(mah)} mAh · ${"%.1f".format(rate)} mAh/h since "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(start))+". Total estimate, not background-only.",a,"Battery drain",rate)
                 }
             }
         }
@@ -135,10 +146,10 @@ internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPr
     if(reviewed!=apps.size)limits.add("Verified current identity for $reviewed/${apps.size} visible apps.")
     if(access==null||listeners==null||admins==null)limits.add("Some active role evidence unavailable.")
     limits.add("Score uses local lock, security patch and observed app review indicators only; missing checks are not proof of safety.")
-    if(findings.size==250)limits.add("Finding display capped at 250.")
+    if(findings.size>250)limits.add("Finding display capped at 250, sorted within categories.")
     limits.add("No complete live endpoint or malware detection yet. Server country alone is not a threat verdict.")
     limits.add("VirusTotal in-app existing-report batch review requires authorized API access and consent; no APK upload or bundled key.")
-    SimpleScanResult(localReviewScore(checks,reviewedRisk),reviewed,findings,limits)
+    SimpleScanResult(localReviewScore(checks,reviewedRisk),reviewed,findings.sortedWith(compareBy<SimpleFinding>{when(it.category){"Security"->0;"Suspicious activity"->1;"Background activity"->2;"Battery drain"->3;"Background data"->4;else->5}}.thenByDescending{it.weight}).take(250),limits)
 }
 
 /** The user's explicit report tap sends only the calculated base-APK hash, not a file. */

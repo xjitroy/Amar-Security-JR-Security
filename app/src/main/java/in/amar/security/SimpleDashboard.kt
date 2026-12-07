@@ -155,10 +155,19 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                         scan?.let{r->
                             item{Text(tr("Reviewed ${r.checked} visible apps","দেখা গেছে এমন ${r.checked}টি অ্যাপ যাচাই"),style=MaterialTheme.typography.titleMedium)
                                 if(r.findings.isEmpty())Text(tr("No flagged findings in available checks; unobserved risks remain unknown.","উপলব্ধ পরীক্ষায় সতর্কতা নেই; অদেখা ঝুঁকি অজানা।"))}
-                            items(r.findings,key={it.key}){f->
+                            for((category,group) in r.findings.groupBy{it.category}){
+                                item(key="category:"+category){Text(when(category){
+                                    "Suspicious activity"->tr("Suspicious activity · review","সন্দেহজনক কার্যকলাপ · যাচাই")
+                                    "Background activity"->tr("Background activity","ব্যাকগ্রাউন্ড কার্যকলাপ")
+                                    "Battery drain"->tr("Battery drain","ব্যাটারি খরচ")
+                                    "Background data"->tr("Background data","ব্যাকগ্রাউন্ড ডেটা")
+                                    "Notifications"->tr("Excessive notifications","অতিরিক্ত নোটিফিকেশন")
+                                    else->tr("Security review","সিকিউরিটি যাচাই")
+                                },style=MaterialTheme.typography.titleMedium)}
+                                items(group,key={it.key}){f->
                                 OutlinedCard(Modifier.fillMaxWidth()){
                                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                        Text(f.label,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.titleSmall)
+                                        Text(f.label,color=if(f.category in setOf("Security","Suspicious activity"))MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall)
                                         Text(f.detail,style=MaterialTheme.typography.bodySmall)
                                         f.app?.let{a->
                                             TextButton(onClick={openAppSettings(c,a,false)}){Text(tr("Review app","অ্যাপ যাচাই"))}
@@ -166,6 +175,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                         }
                                     }
                                 }
+                            }
                             }
                             item{Text(tr("Coverage limits","পরীক্ষার সীমা"),style=MaterialTheme.typography.titleMedium);r.limits.forEach{Text("• "+it,style=MaterialTheme.typography.bodySmall)}}
                         }
