@@ -158,7 +158,7 @@ class LocalFirewallService:VpnService() {
             val route=destination?.let{NativeCore.numericHostRoute(it) ?: error("Invalid numeric destination")}
             val forwardUdp=intent.getBooleanExtra("forward_udp",false)
             val foregroundOnly=forwardUdp&&intent.getBooleanExtra("foreground_only",false)
-            val udpHost=if(forwardUdp)route?.takeIf{it.endsWith("/32")}?.substringBefore('/') ?: error("IPv4 host required") else null
+            val udpHost=if(forwardUdp)route?.substringBefore('/') ?: error("Numeric host required") else null
             val network=if(forwardUdp){
                 val manager=getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
                 val active=manager.activeNetwork ?: error("No active network")
@@ -183,7 +183,7 @@ class LocalFirewallService:VpnService() {
             val evidenceToken=DiscardEvidence.reset(if(observe)pkg else null,inspectDns)
             active=true
             val udpToken=if(udpHost!=null)UdpEvidence.begin(pkg,udpHost)else 0L
-            FirewallState.update(if(forwardUdp)"Selected-host IPv4 UDP forwarding established" else if(route==null)"VPN established; selected app routed to discard" else "VPN established; selected host route: $route",pkg,deadline)
+            FirewallState.update(if(forwardUdp)"Selected-host IPv4/IPv6 UDP forwarding established" else if(route==null)"VPN established; selected app routed to discard" else "VPN established; selected host route: $route",pkg,deadline)
             worker=Thread({
                 val poll=StructPollfd().apply{this.fd=fd.fileDescriptor;events=OsConstants.POLLIN.toShort()}
                 val buffer=ByteArray(65575)
