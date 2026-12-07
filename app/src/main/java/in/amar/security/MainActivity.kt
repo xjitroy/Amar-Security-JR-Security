@@ -95,7 +95,7 @@ class MainActivity: ComponentActivity() {
         var reviewTargets by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
         val systemReviewStore=remember { SystemReviewStore(this@MainActivity) }
         var reviewedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
-        LaunchedEffect(list,filter,refresh){
+        LaunchedEffect(list,filter,refresh,selected?.packageName){
             reviewedPackages=if(filter=="Reviewed")withContext(Dispatchers.IO){list.orEmpty().filter{it.system&&systemReviewStore.approved(it)}.map{it.packageName}.toSet()}else emptySet()
         }
         val matches=remember(list,filter,query,reviewedPackages){
