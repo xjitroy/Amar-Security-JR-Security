@@ -18,6 +18,11 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
     val notificationStore=remember(context){NotificationChangeStore(context)}
     val standbyStore=remember(context){StandbyStore(context)}
     val sensorStore=remember(context){SensorPermissionStore(context)}
+    val systemTrial=remember(context){SystemTrialStore(context)}
+    val removalTrial=remember(context){SystemRemovalTrial(context)}
+    var systemRecord by remember{mutableStateOf<SystemTrialRecord?>(null)}
+    var removalRecord by remember{mutableStateOf<RemovalTrialRecord?>(null)}
+    var restoreRemoval by remember{mutableStateOf(false)}
     var sensorRecords by remember{mutableStateOf<SensorPermissionStore.Listing?>(null)}
     var standbyRecords by remember{mutableStateOf<StandbyStore.Listing?>(null)}
     var notificationRecords by remember{mutableStateOf<NotificationChangeStore.Listing?>(null)}
@@ -38,6 +43,8 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
             notificationRecords=notificationStore.listRecovery()
             standbyRecords=standbyStore.listRecovery()
             sensorRecords=sensorStore.listRecovery()
+            systemRecord=systemTrial.record()
+            removalRecord=removalTrial.record()
             usage=withContext(Dispatchers.IO){readUsageEvidence(context)}
             apps=withContext(Dispatchers.IO){inventory(context).associateBy{it.packageName}}
         }catch(e:kotlinx.coroutines.CancellationException){throw e}
@@ -53,6 +60,29 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(error)Text("Recovery evidence unavailable; no records modified.")
+        systemRecord?.let{r->
+            Text("System qualification recovery",style=MaterialTheme.typography.titleMedium)
+            Text(r.pkg+" · "+r.phase)
+            val app=apps[r.pkg]
+            OutlinedButton(enabled=!busy&&!error&&systemTrial.debugEnabled()&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open system trial recovery")}
+        }
+        removalRecord?.let{r->
+            Text("Retained system removal trial",style=MaterialTheme.typography.titleMedium)
+            Text(r.pkg+" · "+r.phase)
+            OutlinedButton(enabled=!busy&&!error&&systemTrial.debugEnabled(),onClick={restoreRemoval=true}){Text("Restore recorded preinstall")}
+            if(recoveryMessage.isNotBlank())Text(recoveryMessage)
+        }
+        if(restoreRemoval)AlertDialog(onDismissRequest={restoreRemoval=false},title={Text("Restore recorded retained package?")},
+            text={Text("Recheck exact retained identity and Android policy before restoring only for primary user. Full app configuration or private data recovery is not guaranteed.")},
+            confirmButton={TextButton(onClick={
+                restoreRemoval=false;busy=true
+                scope.launch{
+                    try{recoveryMessage=removalTrial.restore()}
+                    catch(e:kotlinx.coroutines.CancellationException){throw e}
+                    catch(_:Exception){recoveryMessage="Restoration unavailable; record retained"}
+                    finally{busy=false;revision++}
+                }
+            }){Text("Confirm restore")}},dismissButton={TextButton(onClick={restoreRemoval=false}){Text("Cancel")}})
         freezes?.let{data->
             Text("Freeze recovery",style=MaterialTheme.typography.titleMedium)
             Text("${data.records.size} saved · ${data.unreadable} unreadable")
