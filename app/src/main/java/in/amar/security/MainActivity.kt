@@ -81,6 +81,7 @@ class MainActivity: ComponentActivity() {
         var notificationAccess by remember { mutableStateOf(false) }
         var checked by remember { mutableStateOf(setOf<String>()) }
         var reviewTargets by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+        val systemReviewStore=remember { SystemReviewStore(this@MainActivity) }
         var reviewOrigin by remember { mutableStateOf("Background Activity") }
         LaunchedEffect(page,refresh,sampleRequest) {
             notificationAccess=NotificationEvidence.accessGranted(this@MainActivity)
@@ -181,6 +182,7 @@ class MainActivity: ComponentActivity() {
                             AppNetworkPanel(a)
                             PermissionAuditPanel(a)
                             ActivityHistoryPanel(a)
+                            SystemReviewPanel(a)
                         }
                         if(notificationAccess && notificationCounts.active) {
                             val count=notificationCounts.counts[a.packageName] ?: 0
@@ -247,11 +249,12 @@ class MainActivity: ComponentActivity() {
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("All","User","System").forEach { f -> FilterChip(selected=filter==f,onClick={filter=f},label={Text(f)}) } }
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected=filter=="Disabled",onClick={filter="Disabled"},label={Text("Disabled")})
+                                FilterChip(selected=filter=="Reviewed",onClick={filter="Reviewed"},label={Text("Reviewed system")})
                                 TextButton(onClick={sort=if(sort=="Name") "Recent" else "Name"}) { Text("Sort: $sort") }
                             }
                         }
                         val matches=list.orEmpty().filter {
-                            (when(filter) {"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;else->true}) &&
+                            (when(filter) {"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;"Reviewed"->it.system&&systemReviewStore.approved(it);else->true}) &&
                             (it.label.contains(query,true)||it.packageName.contains(query,true))
                         }
                         val filtered=if(sort=="Recent") matches.sortedByDescending { it.lastUpdated } else matches
