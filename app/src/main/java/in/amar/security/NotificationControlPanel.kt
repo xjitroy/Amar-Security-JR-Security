@@ -20,6 +20,7 @@ internal fun NotificationControlPanel(app:AppEntry,shizukuReady:Boolean){
     var state by remember{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
     var confirmation by remember{mutableStateOf<String?>(null)}
+    var duration by remember{mutableIntStateOf(30)}
     suspend fun reload(){known=false;record=store.read(app);known=true}
     fun work(action:suspend ()->Unit){
         if(busy)return
@@ -54,8 +55,14 @@ internal fun NotificationControlPanel(app:AppEntry,shizukuReady:Boolean){
             OutlinedButton(enabled=canWrite&&state?.startsWith("off|")==true,onClick={confirmation="on"}){Text("On")}
             OutlinedButton(enabled=canWrite&&state?.startsWith("on|")==true,onClick={confirmation="off"}){Text("Off")}
         }
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            for(n in listOf(30,60,120))FilterChip(selected=duration==n,enabled=canWrite,onClick={duration=n},label={Text("$n min")})
+        }
+        OutlinedButton(enabled=canWrite&&state?.startsWith("on|")==true,onClick={confirmation="temporary"}){Text("Temporarily disable notifications")}
+        Text("Timed restore is best-effort; Android scheduling or loss of Shizuku can delay it. Manual Undo remains available.",style=MaterialTheme.typography.bodySmall)
         record?.let{r->
             Text("Recovery: ${r.before.substringBefore('|')} → ${r.after.substringBefore('|')} · ${r.phase}")
+            if(r.expiresElapsed!=null)Text("Timed recovery record; restore requires matching identity and flags.")
             OutlinedButton(enabled=!busy&&eligible&&shizukuReady&&r.matches(app),onClick={confirmation="undo"}){Text("Undo notification change")}
             TextButton(enabled=!busy,onClick={confirmation="forget"}){Text("Discard notification undo record")}
         }
@@ -68,6 +75,7 @@ internal fun NotificationControlPanel(app:AppEntry,shizukuReady:Boolean){
             text={Text(when(kind){
                 "undo"->"Restore only if the installed identity, grant and flags match the saved evidence."
                 "forget"->"Discard the saved local record; Android settings will not change."
+                "temporary"->"Disable the notification grant for ${app.label} for about $duration minutes, then attempt to restore the exact grant and flags. Messages may be missed; Android scheduling or Shizuku loss may delay restoration."
                 else->"${app.label}: ${original?.substringBefore('|')} → $kind. The original grant and flags will be saved. Revoking may restart the target app or interrupt notifications. Channels and DND remain separate."
             })},
             confirmButton={TextButton(onClick={
@@ -76,6 +84,7 @@ internal fun NotificationControlPanel(app:AppEntry,shizukuReady:Boolean){
                     message=when(kind){
                         "undo"->store.undo(app)
                         "forget"->{store.forget(app);"Recovery evidence discarded"}
+                        "temporary"->if(original!=null)store.change(app,original,false,duration).message else "Read the state first"
                         else->if(original!=null)store.change(app,original,kind=="on").message else "Read the state first"
                     }
                     reload();state=if(eligible&&shizukuReady)store.current(app) else null
