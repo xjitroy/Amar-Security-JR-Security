@@ -82,14 +82,14 @@ internal object SimpleSchedule{
         return prefs(c).edit().putString("mode",mode).commit()
     }
     fun cancelSummary(c:Context){runCatching{c.getSystemService(NotificationManager::class.java)?.cancel(SMART_JOB)}}
-    fun finish(c:Context,r:SimpleScanResult){
+    fun finish(c:Context,r:SimpleScanResult):Boolean{
         val visible=r.findings.filterNot{TrustedFindings.suppresses(c,it)}
         val now=System.currentTimeMillis()
-        if(!FullScanReport.save(c,r,now))return
+        if(!FullScanReport.save(c,r,now))return false
         prefs(c).edit().putLong("last",now).putInt("findings",visible.size).commit()
-        if(visible.isEmpty()){cancelSummary(c);return}
-        if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
-        val nm=c.getSystemService(NotificationManager::class.java) ?: return
+        if(visible.isEmpty()){cancelSummary(c);return true}
+        if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return true
+        val nm=c.getSystemService(NotificationManager::class.java) ?: return true
         nm.createNotificationChannel(NotificationChannel(SMART_CHANNEL,"Smart Security alerts",NotificationManager.IMPORTANCE_DEFAULT))
         val open=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val threats=visible.filter{it.key.endsWith(":offline-ioc")||it.key.endsWith(":yara-ioc")}
@@ -105,6 +105,7 @@ internal object SimpleSchedule{
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
         runCatching{nm.notify(SMART_JOB,notification)}
+        return true
     }
 }
 class SimpleSecurityJob:JobService(){
@@ -136,7 +137,7 @@ class SimpleSecurityJob:JobService(){
                 }else{
                     withContext(Dispatchers.IO){
                         FullScanReport.load(c);TargetedScanQueue.reconcile(c);SimpleSchedule.requestPending(c)
-                        DownloadScan.checkWatched(c)
+                        DownloadScan.register(c)
                     }
                     if(SimpleSchedule.fullDue(c)&&FullScanGate.acquire("scheduled")){
                         try{
@@ -150,8 +151,8 @@ class SimpleSecurityJob:JobService(){
                                     scanSimple(c,apps,false,onPhase={phase->ForegroundScanState.update(ForegroundScanState.state.value.copy(phase=phase))}){done->ForegroundScanState.update(ForegroundScanState.state.value.copy(done=done))}
                                 }
                                 if(result!=null){
-                                    withContext(Dispatchers.IO){SimpleSchedule.finish(c,result)}
-                                    ForegroundScanState.update(ForegroundScanState.state.value.copy(running=false,phase="complete",result=result,scheduled=false))
+                                    val saved=withContext(Dispatchers.IO){SimpleSchedule.finish(c,result)}
+                                    ForegroundScanState.update(ForegroundScanState.state.value.copy(running=false,phase=if(saved)"complete" else "failed",result=if(saved)result else previous,scheduled=false))
                                 }else ForegroundScanState.update(ForegroundScanState.state.value.copy(running=false,phase="failed",scheduled=false))
                             }
                         }finally{
@@ -159,6 +160,7 @@ class SimpleSecurityJob:JobService(){
                             FullScanGate.release("scheduled")
                         }
                     }
+                    withContext(Dispatchers.IO){DownloadScan.checkWatched(c)}
                 }
             }catch(e:CancellationException){throw e}catch(_:Exception){retry=params.jobId==EVENT_JOB}
             finally{

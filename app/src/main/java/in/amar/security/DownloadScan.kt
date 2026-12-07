@@ -45,13 +45,16 @@ internal object DownloadScan{
         val o=object:ContentObserver(Handler(Looper.getMainLooper())){
             override fun onChange(selfChange:Boolean){
                 synchronized(DownloadScan){
-                    pending?.cancel()
-                    pending=scope.launch{delay(5000);checkWatched(c.applicationContext)}
+                    requestCheck(c)
                 }
             }
         }
         if(runCatching{c.contentResolver.registerContentObserver(uri,true,o)}.isSuccess){observer=o;observedUri=raw}
         mutable.value=mutable.value.copy(folder=true)
+    }
+    @Synchronized fun requestCheck(c:Context){
+        if(pending?.isActive==true)return
+        pending=scope.launch{delay(5000);checkWatched(c.applicationContext)}
     }
     suspend fun chooseFolder(c:Context,uri:Uri)=withContext(Dispatchers.IO){
         mutex.withLock{

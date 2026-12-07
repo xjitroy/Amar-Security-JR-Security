@@ -82,7 +82,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
             withFrameNanos{}
             val fresh=withContext(Dispatchers.IO){
                 val work=kotlin.coroutines.coroutineContext
-                try{FullScanReport.load(c);SimpleSchedule.ensureDefault(c);TargetedScanQueue.reconcile(c);SimpleSchedule.requestPending(c);DownloadScan.checkWatched(c);inventory(c){work.ensureActive()}}catch(e:CancellationException){throw e}catch(_:Exception){null}
+                try{FullScanReport.load(c);SimpleSchedule.ensureDefault(c);TargetedScanQueue.reconcile(c);SimpleSchedule.requestPending(c);DownloadScan.requestCheck(c);inventory(c){work.ensureActive()}}catch(e:CancellationException){throw e}catch(_:Exception){null}
             }
             apps=fresh
             // Reopening the app never cancels or restarts an active scan.

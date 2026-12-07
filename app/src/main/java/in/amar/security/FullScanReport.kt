@@ -12,7 +12,7 @@ internal data class SavedScanFinding(val key:String,val label:String,val detail:
     val pkg:String?,val uid:Int,val signer:String?,val updated:Long){
     fun restore(apps:List<AppEntry>):SimpleFinding{
         val app=apps.firstOrNull{pkg!=null&&it.packageName==pkg&&it.uid==uid&&signer!=null&&it.signatureSha256==signer&&it.lastUpdated==updated}
-        return SimpleFinding(key,label,detail,app,category,weight)
+        return SimpleFinding(key,label,if(pkg!=null&&app==null)detail+" · Historical finding; current installed identity not verified." else detail,app,category,weight)
     }
 }
 internal data class SavedFullScan(val time:Long,val score:Int?,val checked:Int,val findings:List<SavedScanFinding>,val limits:List<String>){

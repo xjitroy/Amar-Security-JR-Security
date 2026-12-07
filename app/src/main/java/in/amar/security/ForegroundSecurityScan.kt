@@ -82,8 +82,8 @@ class ForegroundSecurityScan:Service(){
                             withContext(Dispatchers.Main.immediate){publish(ForegroundScanState.state.value.copy(done=done))}
                         }
                     }
-                    final=ForegroundScanState.state.value.copy(running=false,phase="complete",result=result)
-                    withContext(Dispatchers.IO){SimpleSchedule.finish(applicationContext,result)}
+                    val saved=withContext(Dispatchers.IO){SimpleSchedule.finish(applicationContext,result)}
+                    final=ForegroundScanState.state.value.copy(running=false,phase=if(saved)"complete" else "failed",result=if(saved)result else ForegroundScanState.state.value.result)
                 }catch(_:TimeoutCancellationException){final=ForegroundScanState.state.value.copy(running=false,phase="failed")}
                 catch(e:CancellationException){final=ForegroundScanState.state.value.copy(running=false,phase="canceled");throw e}
                 catch(_:Exception){final=ForegroundScanState.state.value.copy(running=false,phase="failed")}

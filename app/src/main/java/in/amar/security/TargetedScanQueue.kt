@@ -39,9 +39,8 @@ internal object TargetedScanQueue{
         val first=!p.contains("known")
         val known=JSONObject()
         for((pkg,version) in current){
-            if(first||old.optLong(pkg,-1)==version||enqueue(c,pkg,true))known.put(pkg,version)
+            if(first||old.optLong(pkg,-1)==version||p.getLong("done:$pkg|$version",0)>0||enqueue(c,pkg,true))known.put(pkg,version)
             else if(old.has(pkg))known.put(pkg,old.optLong(pkg,-1))
-            else if(p.getLong("done:$pkg|$version",0)>0)known.put(pkg,version)
         }
         val editor=p.edit().putString("known",known.toString())
         // Remove obsolete per-version cooldowns; cap persistent history to current identities.
