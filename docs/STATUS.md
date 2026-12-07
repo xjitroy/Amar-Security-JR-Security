@@ -235,3 +235,6 @@ Added bounded private-file free-space overwrite prototype, localized dashboard/c
 Owner follow-up: Quick removed, Deep default and Advanced optional; clarified UI scope and capped active percentage, reduced safety polling to once per second. Source validation pending.
 
 X002 follow-up: shared dashboard theme/motion components, accessible full-row mode selection, native Rust write-budget/chunk cross-check, cleanup gate and speed/ETA presentation. Source validation and device acceptance pending. No APK assembled.
+
+## X003 Global VPN and X002 performance follow-up
+Added country selector, provisioned WireGuard configuration adapter, same-country shuffled retry/backoff, notification and explicit stop. No real provider configurations available; no leak-proof or simultaneous local monitoring claim. X002 background thread priority and pause-rate correction. Previous Rust/registry checks passed, Android validation pending. No APK assembled. See docs/GLOBAL-VPN.md.

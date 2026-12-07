@@ -205,6 +205,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                             if(access?.usage==false)MotionTextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                             else if(access?.usage==true)Text(tr("✓ Usage Access granted","✓ Usage Access দেওয়া আছে"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
                             SimpleNetworkReview(apps,refresh,access?.usage==true)
+                            GlobalVpnPanel()
                             ActiveLocalVpnPanel()
                             NetworkCompanionPanel(refresh)
                         }

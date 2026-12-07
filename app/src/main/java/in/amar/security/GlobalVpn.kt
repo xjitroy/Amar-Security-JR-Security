@@ -1,0 +1,171 @@
+package `in`.amar.security
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import android.net.Uri
+import android.os.*
+import android.content.pm.PackageManager
+import com.wireguard.android.backend.GoBackend
+import com.wireguard.android.backend.Tunnel
+import com.wireguard.config.Config
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Provisioned configurations are held in memory only. Never bundle client private keys in a public repo. */
+internal object CountryVpnProfiles {
+    private val mutable=MutableStateFlow<Map<VpnCountry,List<Config>>>(emptyMap())
+    val profiles=mutable.asStateFlow()
+    @Synchronized fun put(country:VpnCountry,configs:List<Config>){
+        require(configs.isNotEmpty()&&configs.size<=20)
+        mutable.value=mutable.value+(country to configs.distinct())
+    }
+    fun read(c:Context,uri:Uri):Config {
+        val data=c.contentResolver.openInputStream(uri)?.use { input ->
+            val bytes=java.io.ByteArrayOutputStream()
+            val buf=ByteArray(4096)
+            while(true){val n=input.read(buf);if(n<0)break;check(bytes.size()+n<=65536);bytes.write(buf,0,n)}
+            bytes.toByteArray()
+        } ?: error("Unavailable profile")
+        try {
+            val cfg=Config.parse(data.inputStream())
+            val iface=cfg.getInterface()
+            val peer=cfg.peers.single()
+            val routes=peer.allowedIps.map{it.toString()}.toSet()
+            check(peer.endpoint.isPresent&&peer.persistentKeepalive.orElse(0)>0)
+            check("0.0.0.0/0" in routes && "::/0" in routes)
+            check(iface.dnsServers.isNotEmpty()&&iface.addresses.isNotEmpty())
+            check(iface.includedApplications.isEmpty()&&iface.excludedApplications.isEmpty())
+            return cfg
+        } finally {data.fill(0)}
+    }
+}
+internal data class GlobalVpnStatus(val country:VpnCountry?=null,val phase:String="idle",val attempt:Int=0) {
+    val active:Boolean get()=country!=null
+}
+class GlobalVpnControllerService:Service() {
+    companion object {
+        private const val CHANNEL="global_vpn"
+        private const val NOTIFICATION=7420
+        private const val START="global.start"
+        private const val STOP="global.stop"
+        private val mutable=MutableStateFlow(GlobalVpnStatus())
+        internal val status=mutable.asStateFlow()
+        internal fun notificationReady(c:Context):Boolean {
+            val nm=c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL,"Global VPN",NotificationManager.IMPORTANCE_LOW))
+            return nm.areNotificationsEnabled()&&nm.getNotificationChannel(CHANNEL)?.importance!=NotificationManager.IMPORTANCE_NONE &&
+                (Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
+        }
+        internal fun start(c:Context,country:VpnCountry) {
+            check(VpnService.prepare(c)==null)
+            check(CountryVpnProfiles.profiles.value[country]?.isNotEmpty()==true)
+            check(!readVpnPolicy(c).startupBlocked)
+            check(notificationReady(c))
+            c.startForegroundService(Intent(c,GlobalVpnControllerService::class.java).setAction(START).putExtra("country",country.name))
+        }
+        internal fun stop(c:Context){c.startService(Intent(c,GlobalVpnControllerService::class.java).setAction(STOP))}
+    }
+    private val stopping=AtomicBoolean(false)
+    private var worker:Thread?=null
+    private val nm get()=getSystemService(NotificationManager::class.java)
+    override fun onBind(intent:Intent?)=null
+    private fun notification(s:GlobalVpnStatus):Notification {
+        val bn=ExperiencePreferences.language(this)=="bn"
+        val title=(if(bn)"গ্লোবাল VPN" else "Global VPN")+" · "+(s.country?.label?:"")
+        val stop=PendingIntent.getService(this,7421,Intent(this,GlobalVpnControllerService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open=PendingIntent.getActivity(this,7422,Intent(this,MainActivity::class.java).putExtra("open_network_review",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock).setContentTitle(title)
+            .setContentText(globalVpnPhase(s.phase,bn)).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Disconnect",stop).build()).build()
+    }
+    private fun publish(s:GlobalVpnStatus){mutable.value=s;nm.notify(NOTIFICATION,notification(s))}
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
+        if(intent?.action==STOP){stopping.set(true);worker?.interrupt();if(worker==null)stopSelf();return START_NOT_STICKY}
+        if(intent?.action!=START){if(worker==null)stopSelf();return START_NOT_STICKY}
+        if(worker!=null)return START_NOT_STICKY
+        val country=runCatching{VpnCountry.valueOf(intent.getStringExtra("country").orEmpty())}.getOrNull()
+        val configs=country?.let{CountryVpnProfiles.profiles.value[it]}.orEmpty()
+        if(country==null||configs.isEmpty()||!notificationReady(this)||VpnService.prepare(this)!=null||readVpnPolicy(this).startupBlocked){
+            stopSelf();return START_NOT_STICKY
+        }
+        stopping.set(false)
+        val first=GlobalVpnStatus(country,"connecting")
+        mutable.value=first
+        try {
+            startForeground(NOTIFICATION,notification(first))
+            worker=Thread({runSession(country,configs)},"global-vpn").apply{start()}
+        }catch(_:Exception){mutable.value=GlobalVpnStatus(phase="failed");stopSelf()}
+        return START_NOT_STICKY
+    }
+    private fun runSession(country:VpnCountry,configs:List<Config>) {
+        var backend:GoBackend?=null
+        val tunnel=object:Tunnel {
+            override fun getName()="amar-global"
+            override fun onStateChange(newState:Tunnel.State){}
+        }
+        var result="stopped"
+        try {
+            val engine=GoBackend(applicationContext)
+            backend=engine
+            val retry=CountryVpnRetry(configs)
+            var attempt=0
+            while(!stopping.get()){
+                if(VpnService.prepare(this)!=null||!notificationReady(this)){result="revoked";break}
+                // Do not replace a different active VPN (including our separate local monitor).
+                if(readVpnPolicy(this).startupBlocked){result="conflict";break}
+                val config=retry.next()?:break
+                attempt=(attempt+1).coerceAtMost(Int.MAX_VALUE-1)
+                publish(GlobalVpnStatus(country,"connecting",attempt))
+                try {
+                    engine.setState(tunnel,Tunnel.State.UP,config)
+                    val began=System.currentTimeMillis()
+                    val deadline=SystemClock.elapsedRealtime()+25_000
+                    var verified=false
+                    while(!stopping.get()){
+                        if(VpnService.prepare(this)!=null||!notificationReady(this)){result="revoked";stopping.set(true);break}
+                        if(engine.getState(tunnel)!=Tunnel.State.UP)break
+                        val stats=engine.getStatistics(tunnel)
+                        val latest=stats.peers().maxOfOrNull{stats.peer(it)?.latestHandshakeEpochMillis()?:0L}?:0L
+                        val now=System.currentTimeMillis()
+                        val fresh=latest>0&&latest>=began-2000&&now-latest in -2000L..180_000L
+                        if(fresh&&!verified){verified=true;retry.connected();publish(GlobalVpnStatus(country,"connected",attempt))}
+                        if(!verified&&SystemClock.elapsedRealtime()>=deadline)break
+                        if(verified&&!fresh)break
+                        Thread.sleep(if(verified)5000 else 1000)
+                    }
+                }catch(_:InterruptedException){stopping.set(true)}
+                catch(_:Exception){/* No credentials or exception details in logs. */}
+                finally {
+                    // Never begin a new attempt if the old tunnel cannot be closed.
+                    if(runCatching{engine.setState(tunnel,Tunnel.State.DOWN,null);engine.getState(tunnel)==Tunnel.State.DOWN}.getOrDefault(false)==false){
+                        result="failed";stopping.set(true)
+                    }
+                }
+                if(!stopping.get()){
+                    publish(GlobalVpnStatus(country,"retrying",attempt))
+                    Thread.sleep(retry.failureDelayMs())
+                }
+            }
+        }catch(_:InterruptedException){}catch(_:Exception){result="failed"}
+        finally{
+            runCatching{backend?.setState(tunnel,Tunnel.State.DOWN,null)}
+            Handler(Looper.getMainLooper()).post{
+                mutable.value=GlobalVpnStatus(phase=result);worker=null
+                stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()
+            }
+        }
+    }
+    override fun onDestroy(){stopping.set(true);worker?.interrupt();super.onDestroy()}
+}
+internal fun globalVpnPhase(s:String,bn:Boolean):String=when(s){
+    "connecting"->if(bn)"সুরক্ষিত সংযোগের চেষ্টা চলছে" else "Establishing authenticated tunnel"
+    "connected"->if(bn)"WireGuard হ্যান্ডশেক নিশ্চিত" else "WireGuard handshake verified"
+    "retrying"->if(bn)"একই দেশের অন্য সার্ভার চেষ্টা চলছে" else "Retrying another server in the same country"
+    "revoked"->if(bn)"VPN বা নোটিফিকেশন অনুমতি নেই" else "VPN or notification permission revoked"
+    "conflict"->if(bn)"অন্য VPN সক্রিয় বা VPN অবস্থা অজানা" else "Another VPN is active or VPN state is unknown"
+    "failed"->if(bn)"VPN চালানো যায়নি" else "VPN unavailable"
+    else->if(bn)"সংযোগ বিচ্ছিন্ন" else "Disconnected"
+}

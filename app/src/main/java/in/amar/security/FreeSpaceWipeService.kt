@@ -143,6 +143,7 @@ class FreeSpaceWipeService : Service() {
             check(f.parentFile!!.isDirectory || f.parentFile!!.mkdirs())
             val total = StatFs(f.parentFile!!.path).totalBytes
             val available = StatFs(f.parentFile!!.path).availableBytes
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             val perPass = NativeCore.wipeBudget(total,available) ?: error("Native storage policy unavailable")
             check(perPass == FreeSpaceWipePolicy.budget(total,available))
             target = Math.multiplyExact(perPass, passes.toLong())
@@ -168,7 +169,7 @@ class FreeSpaceWipeService : Service() {
                             if(!notificationReady(this)) { outcome = "notification"; return }
                             nextSafetyCheck = tick + 1000
                         }
-                        if(paused.get()) { Thread.sleep(300); continue }
+                        if(paused.get()) { Thread.sleep(300); lastTime=SystemClock.elapsedRealtime();lastBytes=written;continue }
                         val availableNow = StatFs(f.parentFile!!.path).availableBytes
                         val nativeSize = NativeCore.wipeChunk(total,availableNow,perPass-inPass) ?: error("Native storage policy unavailable")
                         val size = FreeSpaceWipePolicy.nextWrite(total,availableNow,perPass-inPass)
@@ -180,7 +181,7 @@ class FreeSpaceWipeService : Service() {
                         random.nextBytes(buffer)
                         stream.write(buffer, 0, size)
                         inPass += size; written += size
-                        if (inPass % (64 * FreeSpaceWipePolicy.MIB) == 0L) stream.fd.sync()
+                        if (inPass % (64 * FreeSpaceWipePolicy.MIB) == 0L) { stream.fd.sync(); Thread.yield() }
                         val now = SystemClock.elapsedRealtime()
                         if(now - lastTime >= 1000) {
                             publish(WipeSnapshot(true, paused.get(), p, passes, written, target,
