@@ -170,6 +170,7 @@ class LocalFirewallService:VpnService() {
     override fun onDestroy(){
         if(active || tunnel!=null)finish("Stopped")
         else if(registered){runCatching{unregisterReceiver(packageChanges)};registered=false}
+        if(FirewallState.state.value.phase=="Starting")FirewallState.update("Stopped before establishment")
         super.onDestroy()
     }
 }
