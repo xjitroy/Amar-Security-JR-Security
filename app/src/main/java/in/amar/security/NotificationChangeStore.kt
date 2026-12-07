@@ -101,8 +101,9 @@ internal class NotificationChangeStore(context:Context){
             else->NotificationOutcome.UNCERTAIN
         }
     }
-    suspend fun undo(app:AppEntry):String=notificationMutex.withLock{
+    suspend fun undo(app:AppEntry,expectedRecord:String?=null):String=notificationMutex.withLock{
         val r=withContext(Dispatchers.IO){load(app.packageName)} ?: return@withLock "No notification recovery record"
+        if(expectedRecord!=null&&r.json().toString()!=expectedRecord)return@withLock "Recovery record changed; preview again"
         if(!r.matches(app))return@withLock "Installed identity changed; no automatic restore"
         val actual=current(app)
         if(actual==r.before){withContext(Dispatchers.IO){file(r.pkg).delete()};return@withLock "Original grant and flags already reported"}
