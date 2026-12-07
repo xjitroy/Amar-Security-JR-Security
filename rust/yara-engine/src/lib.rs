@@ -58,8 +58,9 @@ pub fn scan_apk<R:Read+Seek>(mut input:R)->i32{
     for i in 0..archive.len(){
         if start.elapsed()>Duration::from_secs(8){return -1;}
         let Ok(mut entry)=archive.by_index(i)else{return -1;};
-        if !dex_name(entry.name()){continue;}
-        if !names.insert(entry.name().to_owned())||entry.is_dir()||checked>=16{return -1;}
+        let Ok(name)=entry.name()else{return -1;};
+        if !dex_name(name.as_ref()){continue;}
+        if !names.insert(name.into_owned())||entry.is_dir()||checked>=16{return -1;}
         let len=entry.size();
         if !(8..=MAX_DEX).contains(&len)||total+len>MAX_TOTAL{return -1;}
         total+=len;
