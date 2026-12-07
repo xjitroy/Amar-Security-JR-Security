@@ -52,7 +52,7 @@ internal fun FirewallPanel(app:AppEntry) {
     LaunchedEffect(state.target,app.packageName){
         evidence=DiscardSnapshot(null,emptyList(),emptyList(),false);freshCount=0
         var seen=emptySet<String>()
-        if(state.target==app.packageName){
+        if(state.target==app.packageName&&DiscardEvidence.forApp(app.packageName).target==app.packageName){
             while(FirewallState.state.value.target==app.packageName){
                 val next=DiscardEvidence.forApp(app.packageName)
                 val addresses=next.ips.map{it.ip}.toSet()
@@ -85,7 +85,7 @@ internal fun FirewallPanel(app:AppEntry) {
     }
     Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Text("Local network control",style=MaterialTheme.typography.titleMedium)
-        Text("Routes only this selected app to a local discard tunnel. No remote server or packet logging. Other apps normally bypass it. Not yet device-certified.",style=MaterialTheme.typography.bodySmall)
+        Text("Routes the selected app to a local discard or bounded UDP forwarding session. No intermediary server or packet logging. Other apps normally bypass it. Not yet device-certified.",style=MaterialTheme.typography.bodySmall)
         if(!checked)Text("Checking app eligibility…")
         else if(!eligible)Text("Not eligible: system, protected, shared UID or identity evidence unavailable.")
         Row{Checkbox(checked=forwardUdp,onCheckedChange={forwardUdp=it;if(it){singleHost=true;observe=false;inspectDns=false;if(minutes==0)minutes=15}else {foregroundOnly=false;host=host.substringBefore(',').take(45)}},enabled=!pending&&state.target==null&&state.phase!="Starting");Text("Experimental IPv4/IPv6 UDP forwarding test")}
