@@ -29,3 +29,5 @@ pub mod netpolicy;
 pub mod special_access;
 
 pub mod endpoint;
+
+pub mod battery_evidence;
