@@ -130,3 +130,8 @@ pub extern "system" fn Java_in_amar_security_NativeCore_automationDecision(mut e
     let sample:String=match env.get_string(&sample){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::automation::evaluate(&rule,&sample).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_lifecycleCommand(env:JNIEnv,_obj:JObject,before:jint,after:jint)->jstring{
+    crate::lifecycle::command(before,after).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
