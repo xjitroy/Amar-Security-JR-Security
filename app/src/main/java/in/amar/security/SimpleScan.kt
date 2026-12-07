@@ -137,7 +137,7 @@ internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPr
     limits.add("Score uses local lock, security patch and observed app review indicators only; missing checks are not proof of safety.")
     if(findings.size==250)limits.add("Finding display capped at 250.")
     limits.add("No complete live endpoint or malware detection yet. Server country alone is not a threat verdict.")
-    limits.add("VirusTotal is an optional existing-hash report review; no APK upload or bundled API key.")
+    limits.add("VirusTotal in-app existing-report batch review requires authorized API access and consent; no APK upload or bundled key.")
     SimpleScanResult(localReviewScore(checks,reviewedRisk),reviewed,findings,limits)
 }
 

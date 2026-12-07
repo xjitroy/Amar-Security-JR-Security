@@ -162,7 +162,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                         Text(f.detail,style=MaterialTheme.typography.bodySmall)
                                         f.app?.let{a->
                                             TextButton(onClick={openAppSettings(c,a,false)}){Text(tr("Review app","অ্যাপ যাচাই"))}
-                                            TextButton(onClick={scope.launch{openVirusTotalReport(c,a)}}){Text("VirusTotal · SHA-256")}
+                                            TextButton(onClick={page=Page.VIRUSTOTAL}){Text("VirusTotal")}
                                         }
                                     }
                                 }
@@ -170,7 +170,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                             item{Text(tr("Coverage limits","পরীক্ষার সীমা"),style=MaterialTheme.typography.titleMedium);r.limits.forEach{Text("• "+it,style=MaterialTheme.typography.bodySmall)}}
                         }
                         item{
-                            SimpleTile("VirusTotal",tr("Check an installed APK's existing report","ইনস্টল করা APK-এর রিপোর্ট দেখুন")){page=Page.VIRUSTOTAL}
+                            SimpleTile("VirusTotal",tr("Review all installed APK reports","সব ইনস্টল করা APK-এর রিপোর্ট যাচাই")){page=Page.VIRUSTOTAL}
                             TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                             TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}}){Text(tr("Grant notification count access","নোটিফিকেশন গণনার অনুমতি দিন"))}
                         }

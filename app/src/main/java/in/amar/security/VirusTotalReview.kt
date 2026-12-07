@@ -1,69 +1,71 @@
 package `in`.amar.security
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 
-/** Supplemental existing-report review. No uploads, bundled keys or automated reputation verdicts. */
 @Composable internal fun VirusTotalReview(apps:List<AppEntry>?){
     val c=LocalContext.current
     val scope=rememberCoroutineScope()
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(en:String,b:String)=if(bn)b else en
-    var query by remember{mutableStateOf("")}
-    var picked by remember{mutableStateOf<AppEntry?>(null)}
-    var hash by remember{mutableStateOf<String?>(null)}
-    var busy by remember{mutableStateOf(false)}
+    var key by remember{mutableStateOf("")}
+    var consent by remember{mutableStateOf(false)}
+    var results by remember{mutableStateOf<List<VtAppResult>>(emptyList())}
+    var job by remember{mutableStateOf<Job?>(null)}
+    var total by remember{mutableIntStateOf(0)}
     var message by remember{mutableStateOf("")}
-    val visible=remember(apps,query){apps.orEmpty().filter{it.signatureSha256!=null&&(it.label.contains(query,true)||it.packageName.contains(query,true))}}
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text(tr("VirusTotal file report","VirusTotal ফাইল রিপোর্ট"),style=MaterialTheme.typography.titleLarge)
-        Text(tr("Choose an app. Its base APK SHA-256 is calculated locally. Only the hash is sent when you open the existing report. Split APKs and unknown reports are not certified safe.","অ্যাপ বাছুন। মূল APK-এর SHA-256 ফোনেই তৈরি হবে। রিপোর্ট খুললে শুধু hash পাঠানো হবে। Split APK বা অজানা রিপোর্টকে নিরাপদ বলা যাবে না।"),style=MaterialTheme.typography.bodySmall)
-        OutlinedTextField(query,{query=it},enabled=!busy,singleLine=true,label={Text(tr("Search installed apps","ইনস্টল করা অ্যাপ খুঁজুন"))},modifier=Modifier.fillMaxWidth())
-        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-        if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.error)
-        LazyColumn(Modifier.weight(1f)){
-            items(visible,key={it.packageName}){a->
-                OutlinedButton(onClick={
-                    picked=a;hash=null;message="";busy=true
-                    scope.launch{
-                        try{hash=installedApkHash(c,a);if(hash==null){message=tr("APK hash unavailable","APK hash পাওয়া যায়নি");picked=null}}
-                        catch(e:CancellationException){throw e}
-                        finally{busy=false}
-                    }
-                },enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),contentPadding=PaddingValues(12.dp)){
-                    Column(Modifier.fillMaxWidth()){
-                        Text(a.label)
-                        Text(a.packageName,style=MaterialTheme.typography.labelSmall)
+        Text(tr("VirusTotal reputation review","VirusTotal রিপোর্ট যাচাই"),style=MaterialTheme.typography.titleLarge)
+        Text(tr("Supplemental existing-report lookup. Authorized API access required. Public API cannot replace antivirus or be used commercially. Only base and split APK hashes are sent; no files uploaded.","সহায়ক রিপোর্ট যাচাই। অনুমোদিত API দরকার। Public API অ্যান্টিভাইরাসের বিকল্প বা বাণিজ্যিক কাজে ব্যবহারযোগ্য নয়। শুধু মূল ও split APK hash পাঠানো হয়।"),style=MaterialTheme.typography.bodySmall)
+        OutlinedTextField(key,{key=it.take(256)},enabled=job==null,singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text(tr("Authorized API key (session only)","অনুমোদিত API key (শুধু এই সেশন)"))},modifier=Modifier.fillMaxWidth())
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Checkbox(checked=consent,onCheckedChange={consent=it},enabled=job==null)
+            Text(tr("I have authorized access for this use and consent to sharing APK hashes.","এই ব্যবহারের অনুমোদন আছে এবং APK hash পাঠাতে সম্মত।"),style=MaterialTheme.typography.bodySmall)
+        }
+        Button(enabled=job==null&&consent&&key.length in 16..256&&apps!=null,onClick={
+            val targets=apps.orEmpty().toList();val credential=key
+            results=emptyList();total=targets.size;message=""
+            job=scope.launch{
+                try{
+                    scanVtReports(c,targets,credential){r->withContext(Dispatchers.Main.immediate){results=results+r}}
+                    message=tr("Report review finished","রিপোর্ট যাচাই শেষ")
+                }catch(e:CancellationException){message=tr("Stopped; remaining apps unverified","বন্ধ হয়েছে; বাকি অ্যাপ যাচাই হয়নি");throw e}
+                catch(e:VtStop){message=e.reason}
+                catch(_:Exception){message=tr("Lookup failed; remaining apps unverified","রিপোর্ট পাওয়া যায়নি; বাকি অ্যাপ যাচাই হয়নি")}
+                finally{job=null}
+            }
+        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Review all visible apps","সব দৃশ্যমান অ্যাপ যাচাই"))}
+        if(job!=null){
+            LinearProgressIndicator(progress={if(total>0)results.size.toFloat()/total else 0f},modifier=Modifier.fillMaxWidth())
+            TextButton(onClick={job?.cancel()}){Text(tr("Stop","বন্ধ করুন"))}
+        }
+        if(total>0){
+            Text(tr("Reviewed: ","যাচাই: ")+results.size+"/"+total+" · "+tr("Flagged: ","সতর্কতা: ")+results.count{it.flagged>0}+" · "+tr("Incomplete: ","অসম্পূর্ণ: ")+results.count{it.unknown>0})
+            Text(tr("Remaining: ","বাকি: ")+(total-results.size)+". "+tr("Existing reports may be old; no detections is not a safety guarantee. Quotas can stop a scan.","রিপোর্ট পুরনো হতে পারে; সতর্কতা না থাকলেও নিরাপত্তা নিশ্চিত নয়। কোটা শেষ হলে যাচাই থামবে।"),style=MaterialTheme.typography.bodySmall)
+        }
+        if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
+        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            items(results.filter{it.flagged>0||it.unknown>0},key={it.app.packageName}){r->
+                OutlinedCard(Modifier.fillMaxWidth()){
+                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        Text(r.app.label,style=MaterialTheme.typography.titleSmall,color=if(r.flagged>0)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        Text(r.app.packageName,style=MaterialTheme.typography.labelSmall)
+                        Text("Flagged APKs: "+r.flagged+" · Unknown: "+r.unknown+" · Reports: "+r.reviewed+"/"+r.files,style=MaterialTheme.typography.bodySmall)
+                        if(r.flagged>0)Text("Highest per-file engine count: malicious "+r.malicious+", suspicious "+r.suspicious+". Review before action.",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                        r.oldest?.let{date->Text(tr("Oldest report: ","পুরনো রিপোর্ট: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(date*1000)),style=MaterialTheme.typography.bodySmall)}
+                        TextButton(onClick={openAppSettings(c,r.app,false)}){Text(tr("Review app","অ্যাপ যাচাই"))}
                     }
                 }
-                Spacer(Modifier.height(4.dp))
             }
         }
     }
-    val report=hash
-    val app=picked
-    if(report!=null&&app!=null)AlertDialog(onDismissRequest={hash=null;picked=null},title={Text(app.label)},
-        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text("SHA-256")
-            Text(report,style=MaterialTheme.typography.bodySmall)
-            Text(tr("Opening VirusTotal shares this hash with the service. Existing detections need review; an absent or clean report is not a safety guarantee.","VirusTotal খুললে hash তাদের কাছে যাবে। রিপোর্ট যাচাই করুন; রিপোর্ট না থাকলে বা clean হলেও নিরাপত্তা নিশ্চিত নয়।"),style=MaterialTheme.typography.bodySmall)
-            TextButton(onClick={c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("APK SHA-256",report))}){Text(tr("Copy hash","Hash কপি করুন"))}
-        }},
-        confirmButton={TextButton(onClick={
-            runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.virustotal.com/gui/file/"+report)))}.onFailure{message=tr("Browser unavailable","ব্রাউজার পাওয়া যায়নি")}
-            hash=null;picked=null
-        }){Text(tr("Open VirusTotal","VirusTotal খুলুন"))}},
-        dismissButton={TextButton(onClick={hash=null;picked=null}){Text(tr("Cancel","বাতিল"))}})
 }
