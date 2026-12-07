@@ -153,3 +153,8 @@ Eight public DNS presets, first Home card, one-tap Shizuku Apply, separate confi
 - Run #89: Rust and feature registry passed; Android compile failed E0428 duplicate UDP reply JNI export. Removed obsolete IPv4-only export, keeping common byte-array dual-stack signature. Fresh CI required.
 - Reorganized selected app into eight on-demand detail sections with localized English/Bengali navigation. All existing detail tools preserved, list scroll separate from detail scroll, identity-dependent inspection state reset, storage/component inspection deferred until needed. Selected source evidence reads use IO dispatcher; inventory no longer restarts on Shizuku-only callbacks. App resume still refreshes inventory. No device timing measured; navigation and interrupted recovery require acceptance.
 - Feature registry unchanged: 181 RELATED_SOURCE / 2 UNMAPPED, device acceptance UNTESTED for all 183. OEM direct control, general forwarding/always-on/lockdown and other partial functionality remain blockers. No APK assembled.
+
+## Inventory and recovery fast path
+- Added cooperative UI inventory cancellation, per-scan actual UID lookup reuse, usage-query deduplication and memoized profile suggestions. No write-time security checks removed.
+- Fixed recovery entry navigation after the eight-section detail redesign: background/standby/system trial -> Power; notification -> Notifications; sensor -> Privacy; freeze -> App Manager.
+- Run #91 Rust and feature-map jobs passed; Android job was still in progress at implementation time. Fresh validation and device performance/recovery testing required. Registry unchanged at 181 related-source / 2 unmapped. Ad Block DNS integration preserved. No APK assembled.
