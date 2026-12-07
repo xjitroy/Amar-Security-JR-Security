@@ -1,5 +1,9 @@
 package `in`.amar.security
 object NativeCore {
+    private external fun freeSpaceBudget(total:Long,available:Long):Long
+    private external fun freeSpaceChunk(total:Long,available:Long,remaining:Long):Int
+    internal fun wipeBudget(total:Long,available:Long):Long? = if(loaded)runCatching{freeSpaceBudget(total,available)}.getOrNull()?.takeIf{it>=0}else null
+    internal fun wipeChunk(total:Long,available:Long,remaining:Long):Int? = if(loaded)runCatching{freeSpaceChunk(total,available,remaining)}.getOrNull()?.takeIf{it>=0}else null
     private external fun behaviorFlags(service:Long,bytes:Long,posts:Long,window:Long):Int
     fun observedBehavior(service:Long?,bytes:Long?,posts:Long?,window:Long?):Int? =
         if(loaded)runCatching{behaviorFlags(service?:-1L,bytes?:-1L,posts?:-1L,window?:-1L)}.getOrNull()else null

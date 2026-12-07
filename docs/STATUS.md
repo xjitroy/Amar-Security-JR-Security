@@ -233,3 +233,5 @@ A running network session should behave like an ordinary VPN foreground service 
 Added bounded private-file free-space overwrite prototype, localized dashboard/confirmation and dataSync foreground service, progress and stop/pause, safety policy tests. No physical erasure claim; source CI and disposable-device acceptance pending. See docs/PERMANENT-DELETE.md. Original registry unchanged. No APK assembled.
 
 Owner follow-up: Quick removed, Deep default and Advanced optional; clarified UI scope and capped active percentage, reduced safety polling to once per second. Source validation pending.
+
+X002 follow-up: shared dashboard theme/motion components, accessible full-row mode selection, native Rust write-budget/chunk cross-check, cleanup gate and speed/ETA presentation. Source validation and device acceptance pending. No APK assembled.

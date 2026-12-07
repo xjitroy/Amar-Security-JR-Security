@@ -6,6 +6,9 @@ import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -27,17 +30,18 @@ import kotlinx.coroutines.withContext
     var accepted by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var space by remember { mutableStateOf<Pair<Long,Long>?>(null) }
+    var cleanupOk by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if(!ok) error=tr("Enable notifications before starting.","শুরু করার আগে নোটিফিকেশন চালু করুন।")
     }
     LaunchedEffect(s.active) {
+        cleanupOk=if(s.active) false else withContext(Dispatchers.IO){ FreeSpaceWipeService.recover(c) }
         space=withContext(Dispatchers.IO) {
-            if(!s.active) FreeSpaceWipeService.recover(c)
             runCatching { StatFs(c.noBackupFilesDir.path).let { it.totalBytes to it.availableBytes } }.getOrNull()
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        ElevatedCard(Modifier.fillMaxWidth()) {
+        ElevatedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp),colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha=.9f))) {
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(tr("Permanent Delete","পার্মানেন্ট ডিলিট"),style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.error)
                 Text(tr("Previously deleted data only · Free space overwrite","শুধু আগে মোছা ডেটার জন্য · খালি স্টোরেজে লেখা"))
@@ -46,7 +50,7 @@ import kotlinx.coroutines.withContext
             }
         }
         space?.let {(total,available)->
-            OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(tr("Internal storage","ইন্টারনাল স্টোরেজ"),style=MaterialTheme.typography.titleMedium)
                 Text(formatWipeBytes(total),style=MaterialTheme.typography.headlineMedium)
                 LinearProgressIndicator(progress={(1f-available.toFloat()/total.coerceAtLeast(1)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
@@ -58,14 +62,20 @@ import kotlinx.coroutines.withContext
         if(!s.active) {
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 (2..3).forEach { n ->
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        RadioButton(selected=passes==n,onClick={passes=n})
-                        Text(if(n==2)tr("Deep · 2 passes","ডিপ · ২ ধাপ") else tr("Advanced · 3 passes","অ্যাডভান্সড · ৩ ধাপ"))
+                    Surface(shape=RoundedCornerShape(26.dp),color=if(passes==n)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier=Modifier.fillMaxWidth().selectable(selected=passes==n,onClick={passes=n},role=Role.RadioButton)) {
+                        Row(Modifier.padding(14.dp).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            RadioButton(selected=passes==n,onClick=null)
+                            Column(Modifier.weight(1f)) {
+                                Text(if(n==2)tr("Deep","ডিপ") else tr("Advanced","অ্যাডভান্সড"),style=MaterialTheme.typography.titleMedium)
+                                Text(if(n==2)tr("2 overwrite passes","২ বার ওভাররাইট") else tr("3 overwrite passes","৩ বার ওভাররাইট"),style=MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
                 Text(tr("Deep and Advanced differ in write passes, not guaranteed security. This is not a file cleaner, factory reset, or certified erase. Trash, backups, and inaccessible flash blocks are not erased.","ডিপ ও অ্যাডভান্সডে লেখার ধাপ আলাদা, নিরাপত্তার নিশ্চয়তা নয়। এটি ফাইল ক্লিনার, ফ্যাক্টরি রিসেট বা সার্টিফায়েড ইরেজ নয়। ট্র্যাশ, ব্যাকআপ ও অপ্রবেশযোগ্য ফ্ল্যাশ ব্লক মুছবে না।"),style=MaterialTheme.typography.bodySmall)
             }
-            Button(enabled=space?.let{FreeSpaceWipePolicy.budget(it.first,it.second)>0}==true,onClick={accepted=false;dialog=true;error=""},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,onContainerColor=MaterialTheme.colorScheme.onError)) {
+            MotionButton(enabled=cleanupOk&&space?.let{FreeSpaceWipePolicy.budget(it.first,it.second)>0}==true,onClick={accepted=false;dialog=true;error=""},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
                 Text(tr("Start Secure Wipe","সিকিউর ওয়াইপ শুরু করুন"))
             }
         } else {
@@ -74,12 +84,14 @@ import kotlinx.coroutines.withContext
             LinearProgressIndicator(progress={pct/100f},modifier=Modifier.fillMaxWidth())
             Text(formatWipeBytes(s.written)+" / "+formatWipeBytes(s.target))
             Text(tr("Writing speed: ","লেখার গতি: ")+String.format(java.util.Locale.getDefault(),"%.1f MB/s",s.bytesPerSecond/(1024.0*1024)))
+            if(s.bytesPerSecond>0&&!s.paused) Text(tr("Estimated remaining: ","আনুমানিক বাকি: ")+((s.target-s.written).coerceAtLeast(0)/s.bytesPerSecond/60+1)+tr(" min"," মিনিট"),style=MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick={FreeSpaceWipeService.control(c,true)}) { Text(if(s.paused)tr("Resume","চালু করুন") else tr("Pause","বিরতি")) }
-                OutlinedButton(onClick={FreeSpaceWipeService.control(c,false)}) { Text(tr("Stop","বন্ধ করুন")) }
+                MotionOutlinedButton(onClick={FreeSpaceWipeService.control(c,true)}) { Text(if(s.paused)tr("Resume","চালু করুন") else tr("Pause","বিরতি")) }
+                MotionOutlinedButton(onClick={FreeSpaceWipeService.control(c,false)}) { Text(tr("Stop","বন্ধ করুন")) }
             }
             Text(tr("Keep notification access enabled. Your phone may run slower during the operation.","নোটিফিকেশন চালু রাখুন। কাজ চলার সময় ফোন সাময়িকভাবে ধীর হতে পারে।"))
         }
+        if(!s.active && !cleanupOk && space!=null) Text(tr("Temporary file cleanup is unavailable. Reopen this page before starting.","অস্থায়ী ফাইল পরিষ্কার করা যায়নি। শুরু করার আগে পেজটি আবার খুলুন।"),color=MaterialTheme.colorScheme.error)
         if(!s.active && s.outcome!="idle") Text(outcomeText(s.outcome,bn)+" · "+formatWipeBytes(s.written))
         if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
         Text(tr("Private · Offline · Existing file protection","ব্যক্তিগত · অফলাইন · বর্তমান ফাইল সুরক্ষা"),style=MaterialTheme.typography.bodySmall)
@@ -91,12 +103,12 @@ import kotlinx.coroutines.withContext
             Text(tr("Your existing files will not be deleted by this tool. Only safely available unused space is targeted.","এই টুল আপনার বর্তমান কোনো ফাইল মুছবে না। শুধুমাত্র নিরাপদ খালি স্টোরেজে লেখা হবে।"))
             Text(tr("Modern flash storage prevents guaranteed physical erasure. This is not a certified secure erase.","আধুনিক ফ্ল্যাশ স্টোরেজে শতভাগ ফিজিক্যাল ইরেজের নিশ্চয়তা নেই। এটি সার্টিফায়েড সিকিউর ইরেজ নয়।"))
             Row(verticalAlignment=Alignment.CenterVertically){
-                Checkbox(checked=accepted,onCheckedChange={accepted=it})
+                MotionCheckbox(checked=accepted,onCheckedChange={accepted=it})
                 Text(tr("I have read and understood the notice and agree to continue.","আমি সতর্কবার্তাটি পড়েছি, বুঝেছি এবং সম্মতি দিচ্ছি।"))
             }
         }},
-        dismissButton={TextButton(onClick={dialog=false;accepted=false}){Text(tr("Cancel","বাতিল"))}},
-        confirmButton={Button(enabled=accepted,onClick={
+        dismissButton={MotionTextButton(onClick={dialog=false;accepted=false}){Text(tr("Cancel","বাতিল"))}},
+        confirmButton={MotionButton(enabled=accepted,onClick={
             dialog=false;accepted=false
             FreeSpaceWipeService.prepareChannel(c)
             if(!FreeSpaceWipeService.notificationReady(c)){

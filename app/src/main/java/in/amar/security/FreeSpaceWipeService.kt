@@ -103,10 +103,10 @@ class FreeSpaceWipeService : Service() {
         val percent = FreeSpaceWipePolicy.progress(s.written, s.target).let { if(s.active) it.coerceAtMost(99) else it }
         val title = if (s.active) tr("Permanent Delete in progress", "পার্মানেন্ট ডিলিট চলছে") else tr("Permanent Delete report", "পার্মানেন্ট ডিলিট রিপোর্ট")
         val detail = if (s.active) tr("Pass", "ধাপ") + " ${s.pass}/${s.passes} · $percent% · " + formatWipeBytes(s.written) +
-            if (s.paused) tr(" · Paused", " · বিরতি") else " · ${formatWipeBytes(s.bytesPerSecond)}/s"
+            if (s.paused) tr(" · Paused", " · বিরতি") else " · ${formatWipeRate(s.bytesPerSecond)}"
         else outcomeText(s.outcome, ExperiencePreferences.language(this) == "bn") + " · " + formatWipeBytes(s.written)
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_lock_lock)
-            .setContentTitle(title).setContentText(detail).setContentIntent(open).setOnlyAlertOnce(true)
+            .setContentTitle(title).setContentText(detail).setStyle(Notification.BigTextStyle().bigText(detail)).setContentIntent(open).setOnlyAlertOnce(true)
             .setOngoing(s.active).setAutoCancel(!s.active).apply {
                 if (s.active) {
                     setProgress(100, percent, s.target == 0L)
@@ -142,7 +142,9 @@ class FreeSpaceWipeService : Service() {
             check(!f.exists() || (f.isFile && f.delete()))
             check(f.parentFile!!.isDirectory || f.parentFile!!.mkdirs())
             val total = StatFs(f.parentFile!!.path).totalBytes
-            val perPass = FreeSpaceWipePolicy.budget(total, StatFs(f.parentFile!!.path).availableBytes)
+            val available = StatFs(f.parentFile!!.path).availableBytes
+            val perPass = NativeCore.wipeBudget(total,available) ?: error("Native storage policy unavailable")
+            check(perPass == FreeSpaceWipePolicy.budget(total,available))
             target = Math.multiplyExact(perPass, passes.toLong())
             if (perPass == 0L) { outcome = "no_space"; return }
             val random = SecureRandom()
@@ -167,7 +169,10 @@ class FreeSpaceWipeService : Service() {
                             nextSafetyCheck = tick + 1000
                         }
                         if(paused.get()) { Thread.sleep(300); continue }
-                        val size = FreeSpaceWipePolicy.nextWrite(total, StatFs(f.parentFile!!.path).availableBytes, perPass - inPass)
+                        val availableNow = StatFs(f.parentFile!!.path).availableBytes
+                        val nativeSize = NativeCore.wipeChunk(total,availableNow,perPass-inPass) ?: error("Native storage policy unavailable")
+                        val size = FreeSpaceWipePolicy.nextWrite(total,availableNow,perPass-inPass)
+                        check(nativeSize == size)
                         if(size == 0) {
                             if(rechecks++ < 2) { Thread.sleep(1500); continue }
                             limited = true; break
@@ -216,6 +221,7 @@ class FreeSpaceWipeService : Service() {
     }
 }
 internal fun formatWipeBytes(b: Long): String = java.lang.String.format(java.util.Locale.getDefault(), "%.2f GB", b / (1024.0*1024*1024))
+internal fun formatWipeRate(b: Long): String = java.lang.String.format(java.util.Locale.getDefault(), "%.1f MB/s", b / (1024.0*1024))
 internal fun outcomeText(value: String, bn: Boolean): String = when(value) {
     "complete" -> if(bn) "পরিকল্পিত লেখা সম্পন্ন; ফিজিক্যাল ইরেজ যাচাই হয়নি" else "Planned writes complete; physical erasure unverified"
     "limited" -> if(bn) "নিরাপদ সীমায় আংশিক সম্পন্ন" else "Partially completed at safe storage limit"

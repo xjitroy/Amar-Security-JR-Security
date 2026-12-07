@@ -333,3 +333,16 @@ pub extern "system" fn Java_in_amar_security_NativeCore_behaviorFlags(_env:JNIEn
 pub extern "system" fn Java_in_amar_security_NativeCore_batteryRate(_env:JNIEnv,_obj:JObject,mah:jni::sys::jdouble,window:jni::sys::jlong)->jni::sys::jdouble{
     crate::behavior::battery_rate(mah,window).unwrap_or(-1.0)
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_freeSpaceBudget(
+    _env: JNIEnv, _obj: JObject, total: jni::sys::jlong, available: jni::sys::jlong
+) -> jni::sys::jlong {
+    crate::free_space::budget(total,available)
+}
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_freeSpaceChunk(
+    _env: JNIEnv, _obj: JObject, total: jni::sys::jlong, available: jni::sys::jlong, remaining: jni::sys::jlong
+) -> jint {
+    crate::free_space::chunk(total,available,remaining)
+}

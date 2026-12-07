@@ -51,3 +51,5 @@ pub mod tcp_relay;
 pub mod tcp_bridge;
 
 pub mod behavior;
+
+pub mod free_space;
