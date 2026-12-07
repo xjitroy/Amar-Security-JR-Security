@@ -41,3 +41,20 @@ pub fn describe(d:Desired)-> &'static str {
     #[test] fn maximum_differs_from_balanced(){assert_eq!(advise(Profile::Balanced,"com.example.app",ordinary()).background,Some(Background::Smart));assert_eq!(advise(Profile::Maximum,"com.example.app",ordinary()).background,Some(Background::Restricted));}
     #[test] fn custom_has_no_automatic_policy(){assert_eq!(advise(Profile::Custom,"com.example.app",ordinary()),Desired::default());}
 }
+
+/// Convert only explicit allow/restrict advice to the supported AOSP
+/// operation. Smart Control is OEM-specific, never translated to ignore.
+pub fn aosp_target(d:Desired)->Option<&'static str>{
+    match d.background{
+        Some(Background::Allow)=>Some("allow"),
+        Some(Background::Restricted)=>Some("ignore"),
+        _=>None,
+    }
+}
+#[cfg(test)]
+mod aosp_tests{
+    use super::*;
+    #[test] fn smart_is_not_aosp_ignore(){assert_eq!(aosp_target(Desired{background:Some(Background::Smart),notification:None}),None);}
+    #[test] fn typed_restrict(){assert_eq!(aosp_target(Desired{background:Some(Background::Restricted),notification:None}),Some("ignore"));}
+    #[test] fn preserve(){assert_eq!(aosp_target(Desired::default()),None);}
+}
