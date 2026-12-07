@@ -27,7 +27,7 @@ internal class SnapshotStore(context: Context) {
             .put("apps",rows).toString().also { check(NativeCore.validSnapshot(it)) { "Snapshot validation unavailable" } }
     }
     @Synchronized fun read(): String? {
-        if(!file.baseFile.exists()) return null
+        if(!file.baseFile.exists()&&!File(file.baseFile.path+".bak").exists()&&!File(file.baseFile.path+".new").exists()) return null
         val raw=file.openRead().use { input ->
             val out=java.io.ByteArrayOutputStream()
             val b=ByteArray(8192)
