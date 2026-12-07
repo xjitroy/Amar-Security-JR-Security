@@ -276,3 +276,5 @@ Scope gate clarification: 181 active requirements, 2 explicit owner exclusions (
 User-requested false-positive acknowledgement: app identity/detection-bound local trust records, current scan/result and alert suppression, existing notification removal, separate Trusted apps actions and restore; scans continue and measured score unchanged. Unattributed network findings remain visible. CI/device pending. No APK.
 
 Native system role classification: expected native core permissions/activity excluded from routine heuristic findings, verified expected Google admin roles exempt from admin heuristic, unknown user admins separate review; system APK hash/pattern evidence separate urgent category, no fake removal or silent suppression, system settings and endpoint firewall guidance. Source/device validation pending. No APK.
+
+Threat-specific data actions: selected-app metered restriction via authorized Shizuku with recovery/readback and conservative nonessential system data-only eligibility; native app-info fallback. Full per-system-app Wi-Fi/mobile isolation and device verification remain incomplete. No APK.

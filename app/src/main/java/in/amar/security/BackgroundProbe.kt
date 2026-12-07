@@ -408,7 +408,7 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
     }
     // Fixed AOSP operations; never infer OEM equivalence or bypass protected roles.
     private fun simpleEligible(pkg:String,uid:Int,sig:String,updated:Long,kind:Int):Boolean =
-        kind in 0..1 && firewallEligible(context,pkg,uid,sig,updated) &&
+        kind in 0..1 && (if(kind==1)ThreatDataEligibility.allowed(context,pkg,uid,sig,updated) else firewallEligible(context,pkg,uid,sig,updated)) &&
         (kind!=0||singlePrimaryUser(runBounded(listOf("/system/bin/pm","list","users"),8192)))
     private fun simplePower(pkg:String,uid:Int):String? {
         val mode=command(pkg)?.let(NativeCore::writableBackgroundMode) ?: return null
@@ -493,7 +493,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(17)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(18)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}

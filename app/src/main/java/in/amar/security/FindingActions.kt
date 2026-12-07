@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
             }finally{busy=false}
         }
     },modifier=Modifier.heightIn(min=48.dp)){Text(if(dangerous&&a.system)tr("Open system app settings","সিস্টেম অ্যাপ সেটিংস খুলুন")else tr("Review / protect","যাচাই / সুরক্ষা"))}
-    if(dangerous&&a.system&&onNetwork!=null)MotionTextButton(onClick=onNetwork){Text(tr("Review endpoint firewall","এন্ডপয়েন্ট ফায়ারওয়াল দেখুন"))}
+    ThreatDataActions(f,a,bn,onNetwork)
     if(dangerous&&!a.system&&eligible)MotionButton(enabled=!busy,onClick={confirm=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Request uninstall","অ্যাপ অপসারণ করুন"))}
     if(allowTrust&&SystemThreatPolicy.canAcknowledge(f)&&TrustIdentity.of(a)!=null)MotionTextButton(enabled=!busy,onClick={confirmTrust=true},modifier=Modifier.heightIn(min=48.dp)){Text(tr("Mark as non-threat","নন-থ্রেট হিসেবে চিহ্নিত করুন"))}
     if(confirmTrust)AlertDialog(onDismissRequest={confirmTrust=false},
