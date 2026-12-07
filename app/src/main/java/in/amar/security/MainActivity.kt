@@ -37,6 +37,7 @@ import rikka.shizuku.Shizuku
 class MainActivity: ComponentActivity() {
     override fun attachBaseContext(newBase:Context) { super.attachBaseContext(ExperiencePreferences.localizedContext(newBase)) }
     private var revision by mutableIntStateOf(0)
+    private var inventoryRevision by mutableIntStateOf(0)
     private val binderReceived=Shizuku.OnBinderReceivedListener { runOnUiThread { revision++ } }
     private val binderDead=Shizuku.OnBinderDeadListener { runOnUiThread { revision++ } }
     private val permissionResult=Shizuku.OnRequestPermissionResultListener { _,_ -> runOnUiThread { revision++ } }
@@ -49,12 +50,12 @@ class MainActivity: ComponentActivity() {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
             SecurityTheme(theme) {
                 FastOpeningSurface {
-                    Screen(revision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
+                    Screen(revision,inventoryRevision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
                 }
             }
         }
     }
-    override fun onResume() { super.onResume(); revision++ }
+    override fun onResume() { super.onResume(); revision++; inventoryRevision++ }
     override fun onDestroy() {
         Shizuku.removeBinderReceivedListener(binderReceived)
         Shizuku.removeBinderDeadListener(binderDead)
@@ -67,7 +68,7 @@ class MainActivity: ComponentActivity() {
         else "Shizuku authorized · controls not yet verified"
     }.getOrDefault("Shizuku unavailable")
     @OptIn(ExperimentalLayoutApi::class)
-    @Composable private fun Screen(refresh: Int, theme:String, onTheme:(String)->Unit) {
+    @Composable private fun Screen(refresh: Int, inventoryRefresh:Int, theme:String, onTheme:(String)->Unit) {
         var page by remember { mutableStateOf("Home") }
         var filter by remember { mutableStateOf("All") }
         var query by remember { mutableStateOf("") }
@@ -104,7 +105,7 @@ class MainActivity: ComponentActivity() {
                 diagnostics=withContext(Dispatchers.IO) { readDeviceDiagnostics(this@MainActivity) }
             }
         }
-        LaunchedEffect(refresh) {
+        LaunchedEffect(inventoryRefresh) {
             // Render a usable Home frame before querying the full package inventory.
             withFrameNanos { }
             val result=withContext(Dispatchers.IO) { runCatching { inventory(this@MainActivity) } }
@@ -114,8 +115,16 @@ class MainActivity: ComponentActivity() {
             }.onFailure { list=null;selected=null;message="Inventory unavailable" }
         }
         val needsUsage=selected!=null||page in setOf("Apps","Background Activity","Power Saver","Monitor","Recovery Center")
-        LaunchedEffect(needsUsage,refresh){
+        LaunchedEffect(needsUsage,inventoryRefresh){
             if(needsUsage)usage=withContext(Dispatchers.IO){readUsageEvidence(this@MainActivity)}
+        }
+        // Reuse list filtering across unrelated state/animation updates.
+        val filtered=remember(list,filter,query,sort,selected,inventoryRefresh){
+            val matches=list.orEmpty().filter {
+                            (when(filter) {"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;"Reviewed"->it.system&&systemReviewStore.approved(it);"No launcher"->it.launcherDeclared==false;else->true}) &&
+                            (it.label.contains(query,true)||it.packageName.contains(query,true))
+                        }
+            if(sort=="Recent") matches.sortedByDescending { it.lastUpdated } else matches
         }
         val status=remember(refresh) { connection() }
         val setupState=remember(refresh) { ShizukuSetup.state(this@MainActivity) }
@@ -292,11 +301,6 @@ class MainActivity: ComponentActivity() {
                                 TextButton(onClick={sort=if(sort=="Name") "Recent" else "Name"}) { Text("Sort: $sort") }
                             }
                         }
-                        val matches=list.orEmpty().filter {
-                            (when(filter) {"System"->it.system;"User"->!it.system;"Disabled"->!it.enabled;"Reviewed"->it.system&&systemReviewStore.approved(it);"No launcher"->it.launcherDeclared==false;else->true}) &&
-                            (it.label.contains(query,true)||it.packageName.contains(query,true))
-                        }
-                        val filtered=if(sort=="Recent") matches.sortedByDescending { it.lastUpdated } else matches
                         if(page!="Apps") {
                             item {
                                 val targets=filtered.map { it.packageName }.toSet()
