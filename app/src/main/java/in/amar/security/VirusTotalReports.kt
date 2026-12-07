@@ -38,13 +38,13 @@ private suspend fun reserve(c:Context){
     check(p.edit().putString("day",day).putInt("count",count+1).putLong("last",System.currentTimeMillis()).commit())
 }
 @Suppress("DEPRECATION")
-private fun paths(c:Context,a:AppEntry):List<String>?=try{
+internal fun verifiedApkPaths(c:Context,a:AppEntry):List<String>?=try{
     val p=c.packageManager.getPackageInfo(a.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
     val info=p.applicationInfo ?: error("Unavailable")
     check(a.signatureSha256!=null&&currentUser(info.uid)&&info.uid==a.uid&&p.lastUpdateTime==a.lastUpdated&&signingDigest(p)==a.signatureSha256)
     (listOf(info.sourceDir)+info.splitSourceDirs.orEmpty()).distinct().also{check(it.size in 1..128)}
 }catch(_:Exception){null}
-private suspend fun hashFile(path:String):String?=try{
+internal suspend fun hashApkFile(path:String):String?=try{
     val f=File(path);val size=f.length();check(size in 1..MAX_APK_BYTES)
     val d=MessageDigest.getInstance("SHA-256")
     f.inputStream().use{input->
@@ -99,19 +99,19 @@ internal suspend fun scanVtReports(c:Context,apps:List<AppEntry>,key:String,onRe
         val cache=HashMap<String,VtReport>()
         for(a in apps){
             kotlin.coroutines.coroutineContext.ensureActive()
-            val files=paths(c,a)
+            val files=verifiedApkPaths(c,a)
             if(files==null){onResult(VtAppResult(a,0,0,1,0,0,0,null));continue}
             var reviewed=0;var unknown=0;var flagged=0;var malicious=0;var suspicious=0;var oldest:Long?=null
             for(path in files){
-                val hash=hashFile(path)
-                if(hash==null||paths(c,a)!=files){unknown++;continue}
+                val hash=hashApkFile(path)
+                if(hash==null||verifiedApkPaths(c,a)!=files){unknown++;continue}
                 val r=cache[hash]?:lookup(c,key,hash).also{cache[hash]=it}
                 if(r.state==VtState.UNKNOWN)unknown++ else{
                     reviewed++;oldest=minOf(oldest?:r.date,r.date)
                     if(r.state==VtState.DETECTED){flagged++;malicious=maxOf(malicious,r.malicious);suspicious=maxOf(suspicious,r.suspicious)}
                 }
             }
-            if(paths(c,a)!=files)onResult(VtAppResult(a,files.size,0,files.size,0,0,0,null))
+            if(verifiedApkPaths(c,a)!=files)onResult(VtAppResult(a,files.size,0,files.size,0,0,0,null))
             else onResult(VtAppResult(a,files.size,reviewed,unknown,flagged,malicious,suspicious,oldest))
         }
     }

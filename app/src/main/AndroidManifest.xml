@@ -4,7 +4,7 @@
     <!-- User-granted special Usage Access; checked via AppOps before any usage query. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <!-- Only user-initiated, selected-host UDP forwarding uses outbound sockets. -->
+    <!-- Public research database updates and explicitly authorized network review. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -27,6 +27,7 @@
         <service android:name=".SensorRecoveryJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".NotificationRecoveryJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".FreezeRecoveryJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:name=".IocUpdateJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".SimpleSecurityJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".PowerSampleJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.apkfiles" android:exported="false" android:grantUriPermissions="true">

@@ -38,6 +38,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
     fun tr(en:String,b:String)=if(bn)b else en
     val scope=rememberCoroutineScope()
     val access=rememberAccessState(refresh)
+    val dbStatus by OfflineIocDatabase.status.collectAsState()
     var page by remember{mutableStateOf(Page.HOME)}
     var apps by remember{mutableStateOf<List<AppEntry>?>(null)}
     var status by remember{mutableStateOf(ShizukuState.UNKNOWN)}
@@ -82,6 +83,18 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
             if(!fresh.isNullOrEmpty())startScan(fresh,false)
             else{scan=null;scanMessage=tr("App inventory unavailable","অ্যাপের তালিকা পাওয়া যায়নি")}
         }finally{loading=false}
+    }
+    var seenDatabase by remember{mutableStateOf("")}
+    LaunchedEffect(dbStatus.version){
+        val v=dbStatus.version
+        if(v.isNotEmpty()){
+            val changed=seenDatabase.isNotEmpty()&&seenDatabase!=v
+            seenDatabase=v
+            if(changed&&!apps.isNullOrEmpty()){
+                scanJob?.cancelAndJoin()
+                startScan(apps.orEmpty(),false)
+            }
+        }
     }
     fun shizuku(){
         val ok=when(status){
@@ -219,7 +232,20 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                 }
                             }
                             }
-                            item{Text(tr("Coverage limits","পরীক্ষার সীমা"),style=MaterialTheme.typography.titleMedium);r.limits.forEach{Text("• "+it,style=MaterialTheme.typography.bodySmall)}}
+                            item{
+                                Text(tr("Coverage limits","পরীক্ষার সীমা"),style=MaterialTheme.typography.titleMedium)
+                                r.limits.forEach{Text("• "+it,style=MaterialTheme.typography.bodySmall)}
+                                Text(tr("Offline threat database","অফলাইন থ্রেট ডেটাবেস"),style=MaterialTheme.typography.titleMedium)
+                                Text(if(dbStatus.running)tr("Checking all 3 sources…","তিনটি উৎস পরীক্ষা হচ্ছে…") else if(dbStatus.checked==0L)tr("Bundled snapshot; online check not completed","সংরক্ষিত ডেটাবেস; অনলাইন পরীক্ষা হয়নি") else tr("Last check: ","শেষ পরীক্ষা: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(dbStatus.checked))+" · "+dbStatus.updated+" updated · "+dbStatus.unavailable+" unavailable",style=MaterialTheme.typography.bodySmall)
+                                if(dbStatus.count>0)Text(dbStatus.count.toString()+" SHA-256 indicators")
+                                var showLicenses by remember{mutableStateOf(false)}
+                                MotionTextButton(onClick={showLicenses=!showLicenses}){Text(tr("Database sources & licenses","ডেটাবেস উৎস ও লাইসেন্স"))}
+                                if(showLicenses){
+                                    var notice by remember{mutableStateOf("")}
+                                    LaunchedEffect(Unit){notice=withContext(Dispatchers.IO){runCatching{c.assets.open("offline-ioc/NOTICE.txt").bufferedReader().use{it.readText()}}.getOrDefault("Unavailable")}}
+                                    Text(notice,style=MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
                         item{
                             SimpleTile("VirusTotal",tr("Review all installed APK reports","সব ইনস্টল করা APK-এর রিপোর্ট যাচাই")){page=Page.VIRUSTOTAL}

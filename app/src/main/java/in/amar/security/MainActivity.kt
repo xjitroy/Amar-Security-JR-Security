@@ -59,7 +59,7 @@ class MainActivity: ComponentActivity() {
             }
         }
     }
-    override fun onStart(){super.onStart();openRevision++}
+    override fun onStart(){super.onStart();openRevision++;IocUpdates.appOpened(applicationContext)}
     override fun onResume() { super.onResume(); revision++; inventoryRevision++ }
     override fun onDestroy() {
         Shizuku.removeBinderReceivedListener(binderReceived)

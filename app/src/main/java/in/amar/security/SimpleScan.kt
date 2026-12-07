@@ -127,6 +127,12 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
         }
         onProgress(reviewed)
     }
+    val offline=scanOfflineHashes(c,apps)
+    for(hit in offline.hits){
+        reviewedRisk++
+        add(hit.app.packageName+":offline-ioc",hit.app.label,"Exact APK SHA-256 research indicator: "+offlineSourceNames(hit.sources)+". Review source evidence; not proof of abuse.",hit.app,"Security",1000.0)
+    }
+    limits.add("Offline SHA-256: ${offline.complete}/${offline.total} visible apps checked, ${offline.count} unique indicators. Partial scans and nonmatches are not clean verdicts.")
     if(ready){
         // One service binding. Bound expensive charged-period dumps; never pretend unmeasured apps are clean.
         val candidates=apps.filter{it.uniqueUid&&it.signatureSha256!=null&&it.uid in 10000..99999}
@@ -152,7 +158,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     if(access==null||listeners==null||admins==null)limits.add("Some active role evidence unavailable.")
     limits.add("Score uses local lock, security patch and observed app review indicators only; missing checks are not proof of safety.")
     if(findings.size>250)limits.add("Finding display capped at 250, sorted within categories.")
-    limits.add("No complete live endpoint or malware detection yet. Server country alone is not a threat verdict.")
+    limits.add("No complete live endpoint or comprehensive malware detection yet. Server country alone is not a threat verdict.")
     limits.add("VirusTotal in-app existing-report batch review requires authorized API access and consent; no APK upload or bundled key.")
     SimpleScanResult(localReviewScore(checks,reviewedRisk),reviewed,findings.sortedWith(compareBy<SimpleFinding>{when(it.category){"Security"->0;"Suspicious activity"->1;"Background activity"->2;"Battery drain"->3;"Background data"->4;else->5}}.thenByDescending{it.weight}).take(250),limits)
 }

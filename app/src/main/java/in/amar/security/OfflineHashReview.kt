@@ -1,0 +1,52 @@
+package `in`.amar.security
+
+import android.content.Context
+import android.os.SystemClock
+import java.io.File
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal data class OfflineHit(val app:AppEntry,val sources:Int)
+internal data class OfflineHashReview(val hits:List<OfflineHit>,val complete:Int,val attempted:Int,val total:Int,val count:Int)
+private data class Stamp(val path:String,val size:Long,val modified:Long)
+private data class Identity(val pkg:String,val uid:Int,val signer:String,val updated:Long)
+private data class Cached(val stamps:List<Stamp>,val hashes:List<String>,val expires:Long)
+private val recent=object:LinkedHashMap<Identity,Cached>(512,.75f,true){
+    override fun removeEldestEntry(eldest:MutableMap.MutableEntry<Identity,Cached>?):Boolean=size>1024
+}
+private const val BUDGET=536870912L
+private fun stamps(paths:List<String>)=paths.map{val f=File(it);Stamp(it,f.length(),f.lastModified())}
+internal fun offlineSourceNames(bits:Int)=listOf("ESET Research","Amnesty Security Lab","Echap").filterIndexed{i,_->bits and (1 shl i)!=0}.joinToString(", ")
+/** Serialized by Smart Scan; immutable database snapshot, no network calls. */
+internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHashReview{
+    val db=OfflineIocDatabase.snapshot(c)
+    val hits=mutableListOf<OfflineHit>()
+    var left=BUDGET;var complete=0;var attempted=0
+    val deadline=SystemClock.elapsedRealtime()+20000L
+    for(a in apps.sortedByDescending{it.lastUpdated}){
+        kotlin.coroutines.coroutineContext.ensureActive()
+        val signer=a.signatureSha256?:continue
+        val key=Identity(a.packageName,a.uid,signer,a.lastUpdated)
+        val paths=verifiedApkPaths(c,a)?:continue
+        val before=stamps(paths)
+        if(before.any{it.size !in 1..BUDGET||it.modified<=0})continue
+        var hashes=recent[key]?.takeIf{it.expires>=SystemClock.elapsedRealtime()&&it.stamps==before}?.hashes
+        if(hashes==null){
+            val remaining=deadline-SystemClock.elapsedRealtime()
+            val size=before.sumOf{it.size}
+            if(remaining<=0||size>left)continue
+            attempted++;left-=size
+            hashes=withTimeoutOrNull(remaining){
+                val out=ArrayList<String>()
+                for(p in paths)out.add(hashApkFile(p)?:return@withTimeoutOrNull null)
+                out
+            }?:continue
+        }
+        if(verifiedApkPaths(c,a)!=paths||stamps(paths)!=before)continue
+        recent[key]=Cached(before,hashes,SystemClock.elapsedRealtime()+1800000L)
+        complete++
+        val bits=hashes.fold(0){acc,h->acc or (db.hashes[h]?:0)}
+        if(bits!=0)hits.add(OfflineHit(a,bits))
+    }
+    return OfflineHashReview(hits,complete,attempted,apps.size,db.hashes.size)
+}
