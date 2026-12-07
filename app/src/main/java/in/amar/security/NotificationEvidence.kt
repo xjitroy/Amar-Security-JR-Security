@@ -27,7 +27,7 @@ class NotificationEvidenceService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.user != android.os.Process.myUserHandle()) return
         val pkg = sbn.packageName
-        if (pkg != packageName) NotificationEvidence.posted(pkg)
+        if (pkg != packageName) NotificationEvidence.posted(pkg,sbn.notification.channelId)
     }
 }
 
@@ -38,25 +38,35 @@ internal object NotificationEvidence {
     private var active = false
     private var beganAt: Long? = null
     private val counts = HashMap<String, Long>()
+    private val channels=HashMap<String,MutableSet<String>>()
+    private var channelCount=0
     private fun resetIfNeeded() {
         val today = LocalDate.now()
         if (today != date) {
             date = today
-            counts.clear()
+            counts.clear();channels.clear();channelCount=0
             beganAt = if(active) System.currentTimeMillis() else null
         }
     }
     fun connected(value: Boolean) = synchronized(lock) {
         resetIfNeeded()
         active = value
-        counts.clear()
+        counts.clear();channels.clear();channelCount=0
         beganAt = if(value) System.currentTimeMillis() else null
     }
-    fun posted(pkg: String) = synchronized(lock) {
+    fun posted(pkg: String, channelId:String?) = synchronized(lock) {
         resetIfNeeded()
         if(active && pkg.length in 1..255 && (pkg in counts || counts.size < MAX_PACKAGES)) {
             counts[pkg] = ((counts[pkg] ?: 0L) + 1L).coerceAtMost(1_000_000_000L)
+            if(channelId!=null&&channelId.length in 1..128&&channelId.none{it.isISOControl()}&&channelCount<512){
+                val set=channels.getOrPut(pkg){linkedSetOf()}
+                if(set.size<16&&set.add(channelId))channelCount++
+            }
         }
+    }
+    fun channelsFor(pkg:String):List<String> = synchronized(lock){
+        resetIfNeeded()
+        if(active)channels[pkg]?.toList().orEmpty() else emptyList()
     }
     data class Snapshot(val active: Boolean, val beganAt: Long?, val counts: Map<String,Long>)
     fun snapshot(): Snapshot = synchronized(lock) {
