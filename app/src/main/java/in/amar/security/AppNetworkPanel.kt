@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 import kotlin.coroutines.coroutineContext
 
-private data class NetworkReading(val wifi:LongArray?,val mobile:LongArray?,val note:String)
+private data class NetworkReading(val wifi:LongArray?,val mobile:LongArray?,val note:String,val backgroundWifi:LongArray?=null,val backgroundMobile:LongArray?=null)
 @Suppress("DEPRECATION")
 private suspend fun readNetwork(context:Context,app:AppEntry,days:Int):NetworkReading {
     val granted=runCatching {
@@ -39,15 +39,15 @@ private suspend fun readNetwork(context:Context,app:AppEntry,days:Int):NetworkRe
         ?: return NetworkReading(null,null,"Network statistics service unavailable")
     val end=System.currentTimeMillis()
     val start=Calendar.getInstance().apply{add(Calendar.DAY_OF_YEAR,-days)}.timeInMillis
-    suspend fun query(type:Int):LongArray? {
+    suspend fun query(type:Int,background:Boolean=false):LongArray? {
         return try {
             val data=ArrayList<Long>()
-            val stats=manager.queryDetailsForUid(type,null,start,end,app.uid) ?: return null
+            val stats=(if(background)manager.queryDetailsForUidTagState(type,null,start,end,app.uid,NetworkStats.Bucket.TAG_NONE,NetworkStats.Bucket.STATE_DEFAULT) else manager.queryDetailsForUid(type,null,start,end,app.uid)) ?: return null
             try {
                 val bucket=NetworkStats.Bucket()
                 while(stats.hasNextBucket()){
                     coroutineContext.ensureActive()
-                    if(!stats.getNextBucket(bucket)||bucket.uid!=app.uid||data.size>=40000)return null
+                    if(!stats.getNextBucket(bucket)||bucket.uid!=app.uid||(background&&bucket.state!=NetworkStats.Bucket.STATE_DEFAULT)||data.size>=40000)return null
                     data.add(bucket.rxBytes);data.add(bucket.txBytes)
                 }
             }finally{stats.close()}
@@ -57,8 +57,10 @@ private suspend fun readNetwork(context:Context,app:AppEntry,days:Int):NetworkRe
     }
     val wifi=query(ConnectivityManager.TYPE_WIFI)
     val mobile=query(ConnectivityManager.TYPE_MOBILE)
+    val backgroundWifi=query(ConnectivityManager.TYPE_WIFI,true)
+    val backgroundMobile=query(ConnectivityManager.TYPE_MOBILE,true)
     if(!identityMatches())return NetworkReading(null,null,"Identity changed during query")
-    return NetworkReading(wifi,mobile,"OS UID history, requested previous $days day(s); not live traffic or endpoint evidence. Historical UID reuse and coarse buckets can affect attribution.")
+    return NetworkReading(wifi,mobile,"OS UID history, requested previous $days day(s); not live traffic or endpoint evidence. Historical UID reuse and coarse buckets can affect attribution.",backgroundWifi,backgroundMobile)
 }
 
 @Composable
@@ -89,6 +91,9 @@ internal fun AppNetworkPanel(app:AppEntry) {
                 else "$name · Download ${Formatter.formatFileSize(context,v[0])} · Upload ${Formatter.formatFileSize(context,v[1])}"
             Text(label("Wi-Fi",r.wifi))
             Text(label("Mobile",r.mobile))
+            Text(label("Wi-Fi OS default-state",r.backgroundWifi))
+            Text(label("Mobile OS default-state",r.backgroundMobile))
+            Text("Default-state traffic is an Android accounting category, not direct screen-off or process duration evidence.",style=MaterialTheme.typography.bodySmall)
             Text(r.note,style=MaterialTheme.typography.bodySmall)
         }
     }
