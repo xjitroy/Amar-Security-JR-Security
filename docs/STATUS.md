@@ -163,3 +163,8 @@ Eight public DNS presets, first Home card, one-tap Shizuku Apply, separate confi
 - Expanded experimental selected-app UDP forwarding to one through eight user-entered numeric IPv4/IPv6 hosts, canonical unique route validation, per-destination flow keys, explicit routes only and existing global 16-socket limit. Single-IP and whole-app discard paths unchanged. No general TCP/UDP forwarding or always-on/lockdown.
 - Adaptive idle polling and reused poll array; skip disabled UI sampling, check expiry and forwarding evidence after poll. Actual performance and network acceptance untested.
 - Run #91 Rust/feature-map passed and Android canceled by newer run; #92 Rust/feature-map passed and Android in progress when checked. Fresh CI required. Registry remains 181 RELATED_SOURCE / 2 UNMAPPED, original device acceptance remains UNTESTED. No APK assembled.
+
+## TCP qualification foundation
+- Added bounded structural dual-family TCP header classification and separate recognized unsupported-TCP drop counter to the existing UDP test. JNI request validation now uses fixed-size stack buffers rather than per-packet heap allocations. No TCP forwarding yet.
+- Added host-only smoltcp evaluation crate with pinned version and dual-family synthetic bidirectional bounded-buffer tests, wired into CI. No production dependency or APK size increase from the lab. Test execution pending; actual network/device and performance qualification still required.
+- Run #93 Rust and feature-map passed; Android job was in progress at last check. Registry remains 181 RELATED_SOURCE / 2 UNMAPPED; all original device acceptance UNTESTED. No APK assembled.
