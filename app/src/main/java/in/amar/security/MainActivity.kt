@@ -199,6 +199,7 @@ class MainActivity: ComponentActivity() {
                             PermissionAuditPanel(a)
                             SpecialAccessPanel(a,setupState==ShizukuState.READY)
                             ActivityHistoryPanel(a)
+                            UsageReviewPanel(a)
                             SystemReviewPanel(a)
                             AppLifecyclePanel(a)
                             FreezePanel(a,setupState==ShizukuState.READY)
@@ -248,7 +249,7 @@ class MainActivity: ComponentActivity() {
                             if(page!="Apps") Text("Scoped AOSP background control is available for eligible targets; device support remains unverified. Native settings remain available.")
                             if(page=="Power Saver") {
                                 Text("Profile preview",style=MaterialTheme.typography.titleMedium)
-                                listOf(listOf("Balanced","Intelligent"),listOf("Maximum","Custom")).forEach { group ->
+                                listOf(listOf("Balanced","Intelligent"),listOf("Maximum","Custom"),listOf("Gaming","Work","Night")).forEach { group ->
                                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                         group.forEach { p -> FilterChip(selected=powerProfile==p,onClick={powerProfile=p},label={Text(p)}) }
                                     }
