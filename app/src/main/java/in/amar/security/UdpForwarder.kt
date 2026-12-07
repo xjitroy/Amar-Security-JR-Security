@@ -15,7 +15,7 @@ import java.nio.channels.DatagramChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long,val foregroundAllowed:Boolean?=null,val sentPayloadBytes:Long=0,val replyPayloadBytes:Long=0)
+internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long,val foregroundAllowed:Boolean?=null,val sentPayloadBytes:Long=0,val replyPayloadBytes:Long=0,val unsupportedTcp:Long=0)
 internal object UdpEvidence{
     private val mutable=MutableStateFlow<UdpReport?>(null)
     val state=mutable.asStateFlow()
@@ -47,6 +47,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
     private var sent=0L
     private var received=0L
     private var dropped=0L
+    private var unsupportedTcp=0L
     private var sentPayloadBytes=0L
     private var replyPayloadBytes=0L
     private var nextReport=0L
@@ -70,6 +71,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
     fun submit(data:ByteArray,length:Int){
         if(foregroundOnly&&!foregroundAllowed){drop();return}
         val dest=NativeCore.udpPort(data,length)
+        if(dest<0){if(unsupportedTcp<Long.MAX_VALUE)unsupportedTcp++;drop();return}
         if(dest==0){drop();return}
         val version=(data[0].toInt() and 255) shr 4
         val index=destinations.indexOfFirst{h->length>=h.payloadOffset&&version==(if(h.ipv6)6 else 4)&&h.bytes.indices.all{data[h.destinationOffset+it]==h.bytes[it]}}
@@ -130,7 +132,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
         }
         if(now>=nextReport){
             nextReport=now+1000L
-            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped,if(foregroundOnly)foregroundAllowed else null,sentPayloadBytes,replyPayloadBytes))
+            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped,if(foregroundOnly)foregroundAllowed else null,sentPayloadBytes,replyPayloadBytes,unsupportedTcp))
         }
     }
     override fun close(){
