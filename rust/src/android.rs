@@ -230,12 +230,13 @@ pub extern "system" fn Java_in_amar_security_NativeCore_udpRequest(env:JNIEnv,_o
     if length>size{return 0;}
     let mut b=vec![0i8;length as usize];
     if env.get_byte_array_region(&raw,0,&mut b).is_err(){return 0;}
-    let data:Vec<u8>=b.iter().map(|x|*x as u8).collect();
-    if data[0]>>4==6{
+    let mut data:Vec<u8>=b.iter().map(|x|*x as u8).collect();
+    let port=if data[0]>>4==6{
         crate::udp_forward::request6(&data).filter(|r|r.source==crate::udp_forward::LOCAL_V6).map_or(0,|r|r.destination_port as jint)
     }else{
         crate::udp_forward::request(&data).filter(|r|r.source==[198,18,0,1]).map_or(0,|r|r.destination_port as jint)
-    }
+    };
+    b.fill(0);data.fill(0);port
 }
 #[no_mangle]
 pub extern "system" fn Java_in_amar_security_NativeCore_udpReply(env:JNIEnv,_obj:JObject,remote:jni::objects::JByteArray,source_port:jint,dest_port:jint,raw:jni::objects::JByteArray,length:jint)->jni::sys::jbyteArray{
