@@ -114,7 +114,7 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
             val activeAdmin=admins?.contains(a.packageName)==true
             val expectedAdmin=activeAdmin&&SystemThreatPolicy.expectedAdmin(c,a,adminComponents.orEmpty())
             // OS-integrated roles are not malware evidence. User admin remains reviewable.
-            val risk=if(!core&&access!=null&&listeners!=null&&admins!=null)NativeCore.reviewPrivacy(a.granted.toList(),a.packageName in access,activeAdmin&&!expectedAdmin,a.packageName in listeners)else null
+            val risk=if(!core&&access!=null&&listeners!=null&&admins!=null)NativeCore.reviewPrivacy(SystemThreatPolicy.reviewGrants(a.granted.toList(),expectedAdmin),a.packageName in access,activeAdmin&&!expectedAdmin,a.packageName in listeners)else null
             if(!a.system&&activeAdmin&&!expectedAdmin)add(a.packageName+":device-admin",a.label,"Active Device Admin: may restrict removal or permission changes. Review the app and its purpose; admin access alone is not malware.",a,SystemThreatPolicy.ADMIN_REVIEW)
             if(!risk.isNullOrBlank()){
                 reviewedRisk++

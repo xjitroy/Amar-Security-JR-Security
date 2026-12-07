@@ -17,6 +17,11 @@ class SystemThreatPolicyTest{
         assertFalse(SystemThreatPolicy.knownGoogleRole(pkg,true,role+"unknown.Admin"))
         assertFalse(SystemThreatPolicy.knownGoogleRole("example.user",true,role))
     }
+    @Test fun expectedLocationDoesNotHideOtherSensitiveGrants(){
+        val grants=listOf("android.permission.ACCESS_BACKGROUND_LOCATION","android.permission.ACCESS_FINE_LOCATION","android.permission.CAMERA")
+        assertEquals(grants,SystemThreatPolicy.reviewGrants(grants,false))
+        assertEquals(grants.drop(1),SystemThreatPolicy.reviewGrants(grants,true))
+    }
     @Test fun evidenceIsSeparate(){
         assertTrue(SystemThreatPolicy.malwareKey("example:offline-ioc"))
         assertTrue(SystemThreatPolicy.malwareKey("example:yara-ioc"))

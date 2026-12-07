@@ -37,6 +37,8 @@ internal object SystemThreatPolicy {
         if(current.applicationInfo?.uid!=a.uid||current.lastUpdateTime!=a.lastUpdated||a.signatureSha256==null||signingDigest(current)!=a.signatureSha256)return false
         knownGoogleRole(a.packageName,anchor&&same,components.filter{it.packageName==a.packageName}.map{it.className}.toSet())
     }.getOrDefault(false)
+    fun reviewGrants(grants:List<String>,expectedAdmin:Boolean):List<String> =
+        if(expectedAdmin)grants.filterNot{it=="android.permission.ACCESS_BACKGROUND_LOCATION"} else grants
     fun malwareKey(key:String)=key.endsWith(":offline-ioc")||key.endsWith(":yara-ioc")
     fun malwareCategory(a:AppEntry)=if(a.system)SYSTEM_MATCH else "Security"
     fun canAcknowledge(f:SimpleFinding)=!(f.app?.system==true&&malwareKey(f.key))

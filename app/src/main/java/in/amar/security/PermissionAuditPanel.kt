@@ -58,7 +58,7 @@ private fun scanPermissions(context:Context,app:AppEntry):AccessEvidence?=runCat
     val activeAdmins=runCatching{context.getSystemService(DevicePolicyManager::class.java)?.activeAdmins.orEmpty()}.getOrDefault(emptyList())
     val core=SystemThreatPolicy.core(context,app)
     val expectedAdmin=admin==true&&SystemThreatPolicy.expectedAdmin(context,app,activeAdmins)
-    val indicators=if(core)"" else NativeCore.reviewPrivacy(rows.filter{it.granted&&it.protection=="Dangerous / runtime"}.map{it.name},accessibility==true,admin==true&&!expectedAdmin,listener==true)
+    val indicators=if(core)"" else NativeCore.reviewPrivacy(SystemThreatPolicy.reviewGrants(rows.filter{it.granted&&it.protection=="Dangerous / runtime"}.map{it.name},expectedAdmin),accessibility==true,admin==true&&!expectedAdmin,listener==true)
     AccessEvidence(rows,accessibility,admin,listener,special,indicators)
 }.getOrNull()
 
