@@ -147,6 +147,7 @@ class MainActivity: ComponentActivity() {
                         Text("Updated: ${dateFormat.format(java.util.Date(a.lastUpdated))}")
                         Text("Installer: ${a.installer ?: "Unknown"}")
                         Text("Foreground use (OS daily usage buckets): ${formatUsage(usage.foregroundMs?.get(a.packageName))}")
+                        Text("Last used: ${usage.lastUsedMs?.get(a.packageName)?.takeIf{it>0}?.let{dateFormat.format(java.util.Date(it))} ?: "Unavailable"}")
                         val exemption=remember(a.packageName,refresh) { batteryExemption(this@MainActivity,a.packageName) }
                         Text("Battery optimization exemption: ${when(exemption){true->"Exempt";false->"Not exempt";null->"Unavailable"}}")
                         Text("Actual OEM background restriction: not verified")
@@ -173,7 +174,12 @@ class MainActivity: ComponentActivity() {
                         Text("OS app storage: ${storageSize(inspection?.storageAppBytes)}")
                         Text("OS data size (includes cache): ${storageSize(inspection?.storageDataBytes)}")
                         Text("OS cache: ${storageSize(inspection?.storageCacheBytes)}")
-                        key(a.packageName,a.lastUpdated) { ApkExportPanel(a); FirewallPanel(a) }
+                        key(a.packageName,a.lastUpdated) {
+                            ApkExportPanel(a)
+                            FirewallPanel(a)
+                            AppNetworkPanel(a)
+                            PermissionAuditPanel(a)
+                        }
                         if(notificationAccess && notificationCounts.active) {
                             val count=notificationCounts.counts[a.packageName] ?: 0
                             Text("Observed notification post events: $count")
