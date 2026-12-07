@@ -192,3 +192,15 @@ pub extern "system" fn Java_in_amar_security_NativeCore_hostRoute(mut env:JNIEnv
     let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::endpoint::host_route(&raw).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_dnsQuestion(env:JNIEnv,_obj:JObject,raw:jni::objects::JByteArray,length:jint)->jstring{
+    let Ok(size)=env.get_array_length(&raw) else{return std::ptr::null_mut()};
+    if !(28..=4096).contains(&length)||length>size{return std::ptr::null_mut();}
+    let mut data=vec![0i8;length as usize];
+    if env.get_byte_array_region(&raw,0,&mut data).is_err(){return std::ptr::null_mut();}
+    let mut bytes:Vec<u8>=data.iter().map(|v|*v as u8).collect();
+    let result=crate::dns_metadata::question(&bytes);
+    bytes.fill(0);data.fill(0);
+    result.and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
