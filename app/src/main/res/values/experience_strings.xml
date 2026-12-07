@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exp_home">Home</string>
+    <string name="exp_apps">Apps</string>
+    <string name="exp_monitor">Monitor</string>
+    <string name="exp_security">Security</string>
+    <string name="exp_settings">Settings</string>
+    <string name="exp_background">Background Activity</string>
+    <string name="exp_background_detail">Review and control eligible apps</string>
+    <string name="exp_notifications">Notifications</string>
+    <string name="exp_notifications_detail">Review notification grants</string>
+    <string name="exp_power_saver">Smart Power Saver</string>
+    <string name="exp_power_detail">Preview and confirm supported profile changes</string>
+    <string name="exp_advanced">Advanced tools</string>
+    <string name="exp_preferences">Appearance and language</string>
+    <string name="exp_language">App language</string>
+    <string name="exp_language_scope">Main navigation and key screens are translated. Some advanced evidence and controls remain in English.</string>
+    <string name="exp_theme">Theme</string>
+    <string name="exp_system">System</string>
+    <string name="exp_light">Light</string>
+    <string name="exp_dark">Dark</string>
+    <string name="exp_amoled">AMOLED</string>
+    <string name="exp_dynamic">Dynamic color</string>
+    <string name="exp_dynamic_unavailable">Dynamic color requires Android 12 or later.</string>
+    <string name="exp_search">Search apps</string>
+    <string name="exp_back">Back</string>
+    <string name="exp_security_detail">Local security evidence</string>
+    <string name="exp_time_machine">Time Machine</string>
+    <string name="exp_time_machine_detail">Private configuration snapshot and diff</string>
+    <string name="exp_recovery">Recovery Center</string>
+    <string name="exp_recovery_detail">Saved background change records</string>
+    <string name="exp_network_power">Network and power</string>
+    <string name="exp_network_power_detail">Device counters and app history</string>
+    <string name="exp_power_history">Power history and automation</string>
+    <string name="exp_power_history_detail">Opt-in battery checks and suggestions</string>
+    <string name="exp_shizuku_missing">Install to enable advanced controls</string>
+    <string name="exp_shizuku_stopped">Installed · start Shizuku</string>
+    <string name="exp_shizuku_consent">Permission required</string>
+    <string name="exp_shizuku_ready">Authorized · support varies</string>
+    <string name="exp_shizuku_unknown">Connection unavailable</string>
+    <string name="exp_download">Download</string>
+    <string name="exp_open">Open</string>
+    <string name="exp_authorize">Authorize</string>
+    <string name="exp_manage">Manage</string>
+    <string name="exp_setup">Setup</string>
+    <string name="exp_setup_guide">Setup guide</string>
+</resources>
