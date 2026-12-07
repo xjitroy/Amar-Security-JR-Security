@@ -204,3 +204,13 @@ pub extern "system" fn Java_in_amar_security_NativeCore_dnsQuestion(env:JNIEnv,_
     bytes.fill(0);data.fill(0);
     result.and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_standbyBucket(mut env:JNIEnv,_obj:JObject,raw:JString)->jint{
+    let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return -1};
+    crate::standby::reported(&raw).unwrap_or(-1)
+}
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_standbyTransition(env:JNIEnv,_obj:JObject,before:jint,after:jint)->jstring{
+    crate::standby::transition(before,after).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
