@@ -52,8 +52,10 @@ private fun packageEvidence(c:Context,app:AppEntry):String{
     val components=inspectApp(c,app.packageName).components ?: error("Component evidence unavailable")
     check(components.size<=2000)
     identity()
-    val ips=if(FirewallState.state.value.target==app.packageName&&DiscardEvidence.isEnabled())DiscardEvidence.snapshot().map{it.ip}else emptyList()
-    return JSONObject().put("signer",digest(signer.toByteArray())).put("components",JSONArray(components.map{it.name}.distinct())).put("ips",JSONArray(ips)).toString()
+    val session=DiscardEvidence.forApp(app.packageName)
+    return JSONObject().put("signer",digest(signer.toByteArray())).put("components",JSONArray(components.map{it.name}.distinct()))
+        .put("ips",JSONArray(session.ips.map{it.ip}.filter{NativeCore.numericHostRoute(it)!=null}))
+        .put("domains",JSONArray(session.dns.map{it.name})).toString()
 }
 @Composable internal fun IndicatorReviewPanel(app:AppEntry){
     val c=LocalContext.current
@@ -83,7 +85,7 @@ private fun packageEvidence(c:Context,app:AppEntry):String{
     }
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
         Text("Offline indicator review",style=MaterialTheme.typography.titleMedium)
-        Text("Use a JSON list from a trusted source with independently obtained SHA-256. No list is bundled. Exact signing certificate, declared component or currently sampled blocked IP matches are leads for manual review, not proof of malicious behavior. The list is not retained.",style=MaterialTheme.typography.bodySmall)
+        Text("Use a JSON list from a trusted source with independently obtained SHA-256. No list is bundled. Exact signing certificate, declared component or currently sampled blocked IP / opt-in DNS question matches are leads for manual review, not proof of malicious behavior. The list is not retained.",style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(value=expected,onValueChange={expected=it.take(64);result=null},enabled=!busy,singleLine=true,label={Text("Expected list SHA-256")})
         OutlinedButton(enabled=!busy&&expected.trim().matches(Regex("[0-9a-fA-F]{64}")),onClick={picker.launch(arrayOf("application/json","application/octet-stream"))}){Text("Select and compare local list")}
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -96,7 +98,7 @@ private fun packageEvidence(c:Context,app:AppEntry):String{
                 val row=matches.getJSONObject(i)
                 Text(row.getString("kind")+" · "+row.getString("label"),style=MaterialTheme.typography.bodySmall)
             }
-            Text("IP matching uses only optional blocked-packet samples, not successful connections or domain reputation. No match does not mean safe. Component lists do not cover all SDK code; source claims are not authenticated by a checksum alone.",style=MaterialTheme.typography.bodySmall)
+            Text("IP and domain matching uses only optional blocked-packet samples, not successful connections or domain reputation. No match does not mean safe. Component lists do not cover all SDK code; source claims are not authenticated by a checksum alone.",style=MaterialTheme.typography.bodySmall)
         }
         TextButton(enabled=!busy,onClick={result=null;expected="";message="Review cleared"}){Text("Clear review")}
         if(message.isNotBlank())Text(message)
