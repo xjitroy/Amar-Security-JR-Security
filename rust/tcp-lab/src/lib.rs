@@ -17,6 +17,9 @@ mod tests {
         queue: std::collections::VecDeque<Vec<u8>>,
         inject: bool,
         dropped: [bool; 3],
+        reorder: bool,
+        held: [Option<(u32, Vec<u8>)>; 2],
+        reordered: [bool; 2],
     }
 
     struct LabRx(Vec<u8>);
@@ -38,6 +41,30 @@ mod tests {
                     if !link.dropped[index] {
                         link.dropped[index] = true;
                         return result;
+                    }
+                }
+            }
+            if link.reorder {
+                if let Some((direction, seq)) = data_segment(&packet) {
+                    if !link.reordered[direction] {
+                        match link.held[direction].take() {
+                            None => {
+                                link.held[direction] = Some((seq, packet));
+                                return result;
+                            }
+                            Some((old_seq, old)) if old_seq != seq => {
+                                assert!(link.queue.len() <= 62);
+                                link.queue.push_back(packet);
+                                link.queue.push_back(old);
+                                link.reordered[direction] = true;
+                                return result;
+                            }
+                            Some(old) => {
+                                // A retransmission of the held segment is not reordering.
+                                link.held[direction] = Some(old);
+                                return result;
+                            }
+                        }
                     }
                 }
             }
@@ -71,6 +98,17 @@ mod tests {
         }
     }
 
+    fn data_segment(packet: &[u8]) -> Option<(usize, u32)> {
+        let direction = match loss_class(packet)? {
+            1 => 0,
+            2 => 1,
+            _ => return None,
+        };
+        let offset = if packet[0] >> 4 == 4 { usize::from(packet[0] & 15) * 4 } else { 40 };
+        let seq = u32::from_be_bytes(packet.get(offset + 4..offset + 8)?.try_into().ok()?);
+        Some((direction, seq))
+    }
+
     impl smoltcp::phy::Device for LossLink {
         type RxToken<'a> = LabRx;
         type TxToken<'a> = LabTx<'a>;
@@ -91,10 +129,11 @@ mod tests {
 
     // Synthetic bytes only. Exercise the mature TCP state machine rather than
     // building an ad-hoc handshake in the Android VPN worker.
-    fn exchange(address: IpAddress, prefix: u8, half_close: bool, loss: bool) {
+    fn exchange(address: IpAddress, prefix: u8, half_close: bool, loss: bool, reorder: bool, pause_reader: bool) {
         const SIZE: usize = 8192;
-        const BUFFER: usize = 1024;
-        let mut device = LossLink { inject: loss, ..LossLink::default() };
+        let buffer = if reorder { 4096 } else { 1024 };
+        assert!(!(loss && reorder), "keep individual fault cases attributable");
+        let mut device = LossLink { inject: loss, reorder, ..LossLink::default() };
         let mut config = Config::new(HardwareAddress::Ip);
         config.random_seed = 0x4153_5443; // Deterministic test only.
         let mut iface = Interface::new(config, &mut device, Instant::from_millis(0));
@@ -103,8 +142,8 @@ mod tests {
         });
         let socket = || {
             tcp::Socket::new(
-                tcp::SocketBuffer::new(vec![0; BUFFER]),
-                tcp::SocketBuffer::new(vec![0; BUFFER]),
+                tcp::SocketBuffer::new(vec![0; buffer]),
+                tcp::SocketBuffer::new(vec![0; buffer]),
             )
         };
         let mut sockets = SocketSet::new(Vec::new());
@@ -123,6 +162,7 @@ mod tests {
         let mut client_closed = false;
         let mut server_closed = false;
         let mut last_poll = 0;
+        let mut saw_backpressure = false;
         // Simulated monotonic time, fixed upper bound, no actual sleeping.
         for millis in (0..30_000).step_by(5) {
             last_poll = millis;
@@ -144,7 +184,10 @@ mod tests {
             }
             {
                 let s = sockets.get_mut::<tcp::Socket>(server);
-                if s.can_recv() {
+                if pause_reader && millis < 500 && s.recv_queue() == buffer {
+                    saw_backpressure = true;
+                }
+                if (!pause_reader || millis >= 500) && s.can_recv() {
                     let n = s.recv_slice(&mut buf).unwrap();
                     received.extend_from_slice(&buf[..n]);
                     assert!(received.len() <= SIZE);
@@ -167,6 +210,9 @@ mod tests {
         assert_eq!(received, input, "client-to-server bytes changed");
         assert_eq!(echoed, response, "server-to-client bytes changed");
         assert_eq!(device.dropped, [loss; 3], "all requested fault classes must occur");
+        assert_eq!(device.reordered, [reorder; 2], "both requested reorder events must occur");
+        assert!(device.held.iter().all(Option::is_none));
+        if pause_reader { assert!(saw_backpressure, "receiver buffer was never full"); }
 
         if half_close {
             assert!(client_closed && server_closed);
@@ -186,31 +232,51 @@ mod tests {
 
     #[test]
     fn ipv4_bidirectional_bounded_buffers() {
-        exchange(IpAddress::v4(127, 0, 0, 1), 8, false, false);
+        exchange(IpAddress::v4(127, 0, 0, 1), 8, false, false, false, false);
     }
 
     #[test]
     fn ipv4_half_close_keeps_reverse_stream_open() {
-        exchange(IpAddress::v4(127, 0, 0, 1), 8, true, false);
+        exchange(IpAddress::v4(127, 0, 0, 1), 8, true, false, false, false);
     }
 
     #[test]
     fn ipv6_half_close_keeps_reverse_stream_open() {
-        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, true, false);
+        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, true, false, false, false);
     }
 
     #[test]
     fn ipv4_recovers_lost_syn_and_data_in_both_directions() {
-        exchange(IpAddress::v4(127, 0, 0, 1), 8, true, true);
+        exchange(IpAddress::v4(127, 0, 0, 1), 8, true, true, false, false);
     }
 
     #[test]
     fn ipv6_recovers_lost_syn_and_data_in_both_directions() {
-        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, true, true);
+        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, true, true, false, false);
+    }
+
+    #[test]
+    fn ipv4_reordered_segments_reassemble_exactly() {
+        exchange(IpAddress::v4(127, 0, 0, 1), 8, true, false, true, false);
+    }
+
+    #[test]
+    fn ipv6_reordered_segments_reassemble_exactly() {
+        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, true, false, true, false);
+    }
+
+    #[test]
+    fn ipv4_full_receiver_buffer_recovers() {
+        exchange(IpAddress::v4(127, 0, 0, 1), 8, true, false, false, true);
+    }
+
+    #[test]
+    fn ipv6_full_receiver_buffer_recovers() {
+        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, true, false, false, true);
     }
 
     #[test]
     fn ipv6_bidirectional_bounded_buffers() {
-        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, false, false);
+        exchange(IpAddress::v6(0, 0, 0, 0, 0, 0, 0, 1), 128, false, false, false, false);
     }
 }
