@@ -1,0 +1,167 @@
+package `in`.amar.security
+
+import android.app.KeyguardManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import java.io.File
+import java.security.MessageDigest
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+internal data class SimpleFinding(val key:String,val label:String,val detail:String,val app:AppEntry?=null)
+internal data class SimpleScanResult(val score:Int?,val checked:Int,val findings:List<SimpleFinding>,val limits:List<String>)
+
+internal fun localReviewScore(checks:List<Boolean?>,appReviews:Int):Int?{
+    val known=checks.filterNotNull()
+    if(known.isEmpty())return null
+    // An advisory score for observed checks only, not probability of being malware-free.
+    return (100-known.count{!it}*15-appReviews.coerceIn(0,10)*4).coerceIn(1,100)
+}
+internal fun excessiveNotifications(count:Long,elapsed:Long):Boolean =
+    elapsed>=3600000L&&count>=20&&count.toDouble()*3600000.0/elapsed>=20.0
+
+private suspend fun dataReview(c:Context,apps:List<AppEntry>,now:Long):Map<Int,Long>?{
+    val manager=c.getSystemService(NetworkStatsManager::class.java) ?: return null
+    val start=now-86400000L
+    val allowed=apps.filter{it.uniqueUid&&currentUser(it.uid)&&it.lastUpdated<=start&&it.signatureSha256!=null}.map{it.uid}.toSet()
+    return try{
+        val totals=HashMap<Int,Long>()
+        var buckets=0
+        for(type in listOf(ConnectivityManager.TYPE_WIFI,ConnectivityManager.TYPE_MOBILE)){
+            val stats=manager.querySummary(type,null,start,now) ?: return null
+            try{
+                val b=NetworkStats.Bucket()
+                while(stats.hasNextBucket()){
+                    kotlin.coroutines.coroutineContext.ensureActive()
+                    if(++buckets>100000||!stats.getNextBucket(b))return null
+                    if(b.uid !in allowed||b.state!=NetworkStats.Bucket.STATE_DEFAULT)continue
+                    if(b.rxBytes<0||b.txBytes<0)return null
+                    totals[b.uid]=Math.addExact(totals[b.uid]?:0,Math.addExact(b.rxBytes,b.txBytes))
+                }
+            }finally{stats.close()}
+        }
+        totals
+    }catch(e:CancellationException){throw e}catch(_:Exception){null}
+}
+
+@Suppress("DEPRECATION")
+internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onProgress:suspend (Int)->Unit):SimpleScanResult=withContext(Dispatchers.IO){
+    val now=System.currentTimeMillis()
+    val findings=mutableListOf<SimpleFinding>()
+    val limits=mutableListOf<String>()
+    val checks=mutableListOf<Boolean?>()
+    var reviewed=0
+    var reviewedRisk=0
+    fun add(key:String,label:String,detail:String,app:AppEntry?=null){if(findings.size<250)findings.add(SimpleFinding(key,label,detail,app))}
+    val lock=runCatching{c.getSystemService(KeyguardManager::class.java)?.isDeviceSecure}.getOrNull()
+    checks.add(lock)
+    if(lock==false)add("lock","Screen lock missing","No secure PIN, password or pattern reported.")
+    val patch=runCatching{LocalDate.parse(Build.VERSION.SECURITY_PATCH)}.getOrNull()
+    val age=patch?.let{java.time.temporal.ChronoUnit.DAYS.between(it,LocalDate.now())}?.takeIf{it>=0}
+    checks.add(age?.let{it<=180})
+    if(age!=null&&age>180)add("patch","Old security patch","Reported Android patch is $age days old.")
+    if(lock==null||age==null)limits.add("Some device security evidence unavailable.")
+    fun components(key:String)=runCatching{
+        Settings.Secure.getString(c.contentResolver,key).orEmpty().split(':').filter{it.isNotBlank()}
+            .mapNotNull{android.content.ComponentName.unflattenFromString(it)?.packageName}.toSet()
+    }.getOrNull()
+    val access=components("enabled_accessibility_services")
+    val listeners=components("enabled_notification_listeners")
+    val admins=runCatching{c.getSystemService(android.app.admin.DevicePolicyManager::class.java)?.activeAdmins.orEmpty().map{it.packageName}.toSet()}.getOrNull()
+    val notification=NotificationEvidence.snapshot()
+    val elapsed=notification.beganAt?.let{now-it}?:0
+    if(!notification.active||elapsed<3600000L)limits.add("Notification rate requires permission and at least one hour of observations.")
+    val usage=readUsageEvidence(c)
+    val data=if(usage.accessGranted)dataReview(c,apps,now)else null
+    if(data==null)limits.add("Background data history unavailable or incomplete; grant Usage Access.")
+    else limits.add("Data: reported OS default-state UID totals, past 24 hours; not live connections.")
+    val pm=c.packageManager
+    for(a in apps){
+        kotlin.coroutines.coroutineContext.ensureActive()
+        val valid=runCatching{
+            val p=pm.getPackageInfo(a.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
+            a.signatureSha256!=null&&p.applicationInfo?.uid==a.uid&&p.lastUpdateTime==a.lastUpdated&&signingDigest(p)==a.signatureSha256
+        }.getOrDefault(false)
+        if(valid){
+            reviewed++
+            val risk=if(access!=null&&listeners!=null&&admins!=null)NativeCore.reviewPrivacy(a.granted.toList(),a.packageName in access,a.packageName in admins,a.packageName in listeners)else null
+            if(!risk.isNullOrBlank()){
+                reviewedRisk++
+                add(a.packageName+":privacy",a.label,risk,a)
+            }
+            if(!a.system&&a.targetSdk in 1..28){
+                reviewedRisk++
+                add(a.packageName+":sdk",a.label,"Targets an older Android API (${a.targetSdk}); review updates.",a)
+            }
+            val n=notification.counts[a.packageName]?:0
+            if(notification.active&&excessiveNotifications(n,elapsed))add(a.packageName+":notify",a.label,"High notification rate: $n posted events in ${elapsed/60000} observed minutes. Updates may count.",a)
+            val bytes=data?.get(a.uid)
+            if(bytes!=null&&a.uniqueUid&&a.lastUpdated<=now-86400000L&&bytes>=100L*1024*1024)
+                add(a.packageName+":data",a.label,"High background-state data: "+android.text.format.Formatter.formatFileSize(c,bytes)+" in the requested 24-hour window; review expected usage.",a)
+        }
+        onProgress(reviewed)
+    }
+    if(ready){
+        // One service binding. Bound expensive charged-period dumps; never pretend unmeasured apps are clean.
+        val candidates=apps.filter{it.uniqueUid&&it.signatureSha256!=null&&it.uid in 10000..99999}
+        val selected=candidates.sortedByDescending{data?.get(it.uid)?:0L}.take(20)
+        var measured=0
+        withBackgroundService(c){svc->
+            for(a in selected){
+                kotlin.coroutines.coroutineContext.ensureActive()
+                val raw=svc.readBatteryEvidence(a.packageName,a.uid,a.signatureSha256!!,a.lastUpdated)
+                val result=runCatching{JSONObject(raw ?: error("No evidence"))}.getOrNull()
+                val start=result?.optLong("observation_start_ms",-1)?:-1
+                val mah=result?.optDouble("estimated_mah",Double.NaN)?:Double.NaN
+                if(start in a.lastUpdated..now&&mah.isFinite()&&mah>=0){
+                    measured++
+                    if(mah>=100.0)add(a.packageName+":battery",a.label,"High reported UID energy estimate: ${"%.1f".format(mah)} mAh since "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(start))+". Total estimated usage, not background-only.",a)
+                }
+            }
+        }
+        limits.add("Battery estimate: $measured/${candidates.size} eligible apps measured (max 20 prioritized per scan).")
+    }else limits.add("Battery attribution needs an authorized foreground Shizuku scan.")
+    if(reviewed!=apps.size)limits.add("Verified current identity for $reviewed/${apps.size} visible apps.")
+    if(findings.size==250)limits.add("Finding display capped at 250.")
+    limits.add("No complete live endpoint or malware detection yet. Server country alone is not a threat verdict.")
+    limits.add("VirusTotal is an optional existing-hash report review; no APK upload or bundled API key.")
+    SimpleScanResult(localReviewScore(checks,reviewedRisk),reviewed,findings,limits)
+}
+
+/** The user's explicit report tap sends only the calculated base-APK hash, not a file. */
+@Suppress("DEPRECATION")
+internal suspend fun openVirusTotalReport(c:Context,a:AppEntry){
+    val hash=withContext(Dispatchers.IO){
+        runCatching{
+            val pm=c.packageManager
+            fun info()=pm.getPackageInfo(a.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
+            fun matches(p:android.content.pm.PackageInfo)=a.signatureSha256!=null&&p.applicationInfo?.uid==a.uid&&p.lastUpdateTime==a.lastUpdated&&signingDigest(p)==a.signatureSha256
+            val p=info();check(matches(p))
+            val f=File(p.applicationInfo?.sourceDir ?: error("No APK"))
+            check(f.length() in 1..536870912L)
+            val digest=MessageDigest.getInstance("SHA-256")
+            f.inputStream().use{input->
+                val bytes=ByteArray(65536);var total=0L
+                while(true){
+                    kotlin.coroutines.coroutineContext.ensureActive()
+                    val n=input.read(bytes);if(n<0)break;total+=n;check(total<=536870912L);digest.update(bytes,0,n)
+                }
+            }
+            check(matches(info()))
+            digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}
+        }.getOrNull()
+    }
+    if(hash!=null)runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.virustotal.com/gui/file/"+hash)))}
+    else android.widget.Toast.makeText(c,"APK hash unavailable",android.widget.Toast.LENGTH_SHORT).show()
+}
