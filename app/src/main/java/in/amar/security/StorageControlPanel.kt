@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
                     eligible=withContext(Dispatchers.IO){firewallEligible(c,app)}
                     val sig=app.signatureSha256
                     if(!eligible||sig==null){message="Target identity or eligibility changed";return@work}
-                    if(isData&&(BackgroundChangeStore(c).read(app)!=null||NotificationChangeStore(c).read(app)!=null||FreezeStore(c).record(app)!=null||StandbyStore(c).record(app)!=null)){
+                    if(isData&&(BackgroundChangeStore(c).read(app)!=null||NotificationChangeStore(c).read(app)!=null||FreezeStore(c).record(app)!=null||StandbyStore(c).record(app)!=null||SensorPermissionStore(c).record(app)!=null)){
                         message="Resolve existing recovery records before deleting private data";return@work
                     }
                     before=inspect()
