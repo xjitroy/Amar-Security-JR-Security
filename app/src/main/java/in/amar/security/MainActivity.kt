@@ -367,6 +367,7 @@ class MainActivity: ComponentActivity() {
                     "Time Machine" -> { item { SnapshotPanel() } }
                     "Capabilities" -> { item { CapabilityPanel() } }
                     "Settings" -> {
+                        item { NotificationTestPanel() }
                         item { ExperienceSettingsPanel(theme,onTheme,onLanguage={ lang -> if(ExperiencePreferences.setLanguage(this@MainActivity,lang)) recreate() }) }
                         item { Text("Shizuku authorization",style=MaterialTheme.typography.titleLarge);Text(status)
                             OutlinedButton(onClick={page="Capabilities"}) { Text("Device capability scanner") }
