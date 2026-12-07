@@ -23,6 +23,9 @@ object NativeCore {
     private external fun powerAnalysis(current:String,previous:String?):String?
     fun analyzePower(current:String,previous:String?):String? =
         if(loaded)runCatching{powerAnalysis(current,previous)}.getOrNull() else null
+    private external fun profileTarget(profile:String,packageName:String,protectedRole:Boolean,system:Boolean,useMs:Long):String?
+    fun profileAospMode(profile:String,app:AppEntry,useMs:Long?):String? =
+        if(loaded)runCatching{profileTarget(profile,app.packageName,app.protectionStatus?.startsWith("Protected")!=false,app.system,useMs ?: -1L)}.getOrNull() else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
