@@ -33,17 +33,19 @@ jobs:
         run: python3 scripts/check-feature-map.py --release
   rust:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable && rustup default stable
       - run: cargo test --manifest-path rust/Cargo.toml --all-targets
       - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+      - name: Local YARA-X curated rule and archive safety tests
+        run: cargo test --manifest-path rust/yara-engine/Cargo.toml --all-targets
       - name: Isolated dual-stack TCP qualification (host only)
         run: cargo test --manifest-path rust/tcp-lab/Cargo.toml --all-targets
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

@@ -133,6 +133,12 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
         add(hit.app.packageName+":offline-ioc",hit.app.label,"Exact APK SHA-256 research indicator: "+offlineSourceNames(hit.sources)+". Review source evidence; not proof of abuse.",hit.app,"Security",1000.0)
     }
     limits.add("Offline SHA-256: ${offline.complete}/${offline.total} visible apps checked, ${offline.count} unique indicators. Partial scans and nonmatches are not clean verdicts.")
+    val pattern=scanLocalPatterns(c,apps)
+    for(a in pattern.hits){
+        reviewedRisk++
+        add(a.packageName+":yara-ioc",a.label,"Local YARA-X pattern matched Amnesty Security Lab NoviSpy research. Investigate; pattern match alone is not proof of infection.",a,"Security",900.0)
+    }
+    limits.add("YARA-X: ${pattern.checked}/${pattern.total} non-system apps reviewed with two curated NoviSpy DEX rules. Unreadable, skipped or unsupported APKs remain unknown."+if(pattern.unavailable)" Isolated engine unavailable." else "")
     if(ready){
         // One service binding. Bound expensive charged-period dumps; never pretend unmeasured apps are clean.
         val candidates=apps.filter{it.uniqueUid&&it.signatureSha256!=null&&it.uid in 10000..99999}

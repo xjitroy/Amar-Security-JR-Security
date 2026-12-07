@@ -1,0 +1,15 @@
+[package]
+name = "amar_yara"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[lib]
+crate-type = ["rlib","cdylib"]
+[dependencies]
+yara-x = { version = "=1.25.0", default-features = false, features = ["constant-folding","exact-atoms","fast-regexp","pulley"] }
+zip = { version = "=9.8.2", default-features = false, features = ["deflate"] }
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.21.1"
+libc = "0.2"
+[profile.release]
+strip = true

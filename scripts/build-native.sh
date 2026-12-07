@@ -8,3 +8,6 @@ export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
 test -d "$ANDROID_NDK_HOME"
 cd rust
 cargo ndk -t arm64-v8a -t x86_64 -p 30 -o ../app/src/main/jniLibs build --release
+
+cd yara-engine
+cargo ndk -t arm64-v8a -t x86_64 -p 30 -o ../../app/src/main/jniLibs build --release --lib

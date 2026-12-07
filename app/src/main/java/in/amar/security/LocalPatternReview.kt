@@ -1,0 +1,88 @@
+package `in`.amar.security
+
+import android.content.*
+import android.os.*
+import java.io.File
+import kotlinx.coroutines.*
+
+internal data class PatternReview(val hits:List<AppEntry>,val checked:Int,val total:Int,val unavailable:Boolean)
+private const val PATTERN_BUDGET=512L*1024*1024
+private const val PATTERN_WINDOW=25000L
+private class PatternConnection:ServiceConnection{
+    val ready=CompletableDeferred<Messenger?>()
+    override fun onServiceConnected(name:ComponentName?,service:IBinder?){ready.complete(service?.let{Messenger(it)})}
+    override fun onServiceDisconnected(name:ComponentName?){ready.complete(null)}
+    override fun onNullBinding(name:ComponentName?){ready.complete(null)}
+    override fun onBindingDied(name:ComponentName?){ready.complete(null)}
+}
+private suspend fun requestPattern(endpoint:Messenger,path:String,timeout:Long):Int{
+    val answer=CompletableDeferred<Int>()
+    val reply=Messenger(Handler(Looper.getMainLooper()){m->
+        if(m.what==2&&m.arg2==1)answer.complete(m.arg1)
+        true
+    })
+    return try{
+        ParcelFileDescriptor.open(File(path),ParcelFileDescriptor.MODE_READ_ONLY).use{fd->
+            val msg=Message.obtain(null,1,0,1)
+            msg.replyTo=reply;msg.data=Bundle().apply{putParcelable("apk",fd)}
+            endpoint.send(msg)
+        }
+        withTimeoutOrNull(timeout){answer.await()}?:-1
+    }catch(e:CancellationException){throw e}catch(_:Exception){-1}
+}
+private data class PatternKey(val pkg:String,val uid:Int,val signer:String,val updated:Long,val stamps:List<String>)
+private data class PatternCache(val result:Int,val expires:Long)
+// Only serialized Smart Scan uses this process-local cache; rule version fixed in APK.
+private val patternCache=object:LinkedHashMap<PatternKey,PatternCache>(512,.75f,true){
+    override fun removeEldestEntry(eldest:MutableMap.MutableEntry<PatternKey,PatternCache>?):Boolean=size>1024
+}
+private fun stamps(paths:List<String>)=paths.map{val f=File(it);"$it|${f.length()}|${f.lastModified()}"}
+internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):PatternReview{
+    val c=context.applicationContext;val connection=PatternConnection()
+    val candidates=apps.filter{!it.system}.sortedByDescending{it.lastUpdated}
+    if(candidates.isEmpty())return PatternReview(emptyList(),0,0,false)
+    val bound=withContext(Dispatchers.Main.immediate){runCatching{c.bindService(Intent(c,YaraScanService::class.java),connection,Context.BIND_AUTO_CREATE)}.getOrDefault(false)}
+    if(!bound)return PatternReview(emptyList(),0,candidates.size,true)
+    try{
+        val endpoint=withTimeoutOrNull(6000){connection.ready.await()}?:return PatternReview(emptyList(),0,candidates.size,true)
+        val hits=mutableListOf<AppEntry>();var checked=0;var left=PATTERN_BUDGET
+        val deadline=SystemClock.elapsedRealtime()+PATTERN_WINDOW
+        for(a in candidates){
+            kotlin.coroutines.coroutineContext.ensureActive()
+            val signer=a.signatureSha256?:continue
+            val paths=verifiedApkPaths(c,a)?:continue
+            val before=stamps(paths)
+            val key=PatternKey(a.packageName,a.uid,signer,a.lastUpdated,before)
+            var result=patternCache[key]?.takeIf{it.expires>=SystemClock.elapsedRealtime()}?.result
+            if(result==null){
+                val size=paths.sumOf{File(it).length()}
+                if(size<=0||size>left||SystemClock.elapsedRealtime()>=deadline)continue
+                left-=size
+                var scanned=false;var partial=false;var match=false
+                for(path in paths){
+                    val remaining=deadline-SystemClock.elapsedRealtime()
+                    if(remaining<=0){partial=true;break}
+                    when(requestPattern(endpoint,path,minOf(remaining,12000L))){
+                        1->{match=true;break}
+                        0->scanned=true
+                        else->partial=true
+                    }
+                    // An unavailable or timed-out request must not queue further work in this service.
+                    if(partial)break
+                }
+                result=if(match)1 else if(scanned&&!partial)0 else -1
+                if(partial&&!match){
+                    // Stop this session rather than pile up work after possible native timeout.
+                    if(verifiedApkPaths(c,a)!=paths||stamps(paths)!=before)continue
+                    break
+                }
+                if(result>=0)patternCache[key]=PatternCache(result,SystemClock.elapsedRealtime()+1800000L)
+            }
+            if(verifiedApkPaths(c,a)!=paths||stamps(paths)!=before)continue
+            if(result>=0){checked++;if(result==1)hits.add(a)}
+        }
+        return PatternReview(hits,checked,candidates.size,false)
+    }finally{
+        withContext(NonCancellable+Dispatchers.Main.immediate){runCatching{c.unbindService(connection)}}
+    }
+}

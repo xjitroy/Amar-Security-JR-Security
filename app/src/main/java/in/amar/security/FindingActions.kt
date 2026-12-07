@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
     val c=LocalContext.current
     fun tr(en:String,b:String)=if(bn)b else en
     val scope=rememberCoroutineScope()
-    val dangerous=f.key.endsWith(":offline-ioc")
+    val dangerous=f.key.endsWith(":offline-ioc")||f.key.endsWith(":yara-ioc")
     var eligible by remember(a.packageName,a.lastUpdated){mutableStateOf(false)}
     var confirm by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("")}
