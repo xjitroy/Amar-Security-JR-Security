@@ -1,0 +1,184 @@
+feature_id	original_priority	original_module	original_feature	original_test_ids	workstream	dependency_checkpoints	source_status	acceptance_status	evidence	blocker
+F001	P0	Core	App inventory	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F002	P0	Core	User/system/disabled/hidden filter	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F003	P0	Core	Search and sort	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F004	P0	Core	Select all filtered/eligible	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F005	P0	Core	Individual/bulk selection	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F006	P0	Core	Background Always Allow	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F007	P0	Core	Background Smart Control	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F008	P0	Core	Background Restricted	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F009	P0	Core	Notification app On/Off	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F010	P0	Core	Keep unchanged	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F011	P0	Core	Preview exclusions	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F012	P0	Core	Per-app results and readback	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F013	P0	Core	Undo supported settings	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F014	P0	Core	Shizuku onboarding/reconnect	T01–T06	S1-Core	F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F015	P0	Core	Capability scanner	T01–T06	S1-Core	F014,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F016	P0	Core	Native settings fallback	T01–T06	S1-Core	F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F017	P1	App info	Version and package name	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F018	P1	App info	Install/update timestamp	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F019	P1	App info	Install source	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F020	P1	App info	SDK version	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F021	P1	App info	App size/storage	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F022	P1	App info	Declared and granted permissions	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F023	P1	App info	Signing certificate	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F024	P1	App info	Activities/services/receivers/providers	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F025	P1	App info	App detail and usage	T01,T24	S2-AppManager	F001,F015	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F026	P1	Power saver	Balanced/Intelligent/Maximum/Custom profiles	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F027	P1	Power saver	WhatsApp protected background	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F028	P1	Power saver	Messenger restricted background notifications ON	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F029	P1	Power saver	Essential role and push protection	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F030	P1	Power saver	Adaptive usage learning	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F031	P1	Power saver	Deep sleep restrictions	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F032	P1	Power saver	Screen-off optimization	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F033	P1	Power saver	Automatic wake-up suggestion	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F034	P1	Power saver	Overnight mode	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F035	P1	Power saver	Charging mode	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F036	P1	Power saver	Thermal protection	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F037	P1	Power saver	Low battery emergency	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F038	P1	Power saver	Gaming/work/night profiles	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F039	P1	Power saver	Idle drain comparison	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F040	P1	Power saver	Self power monitor	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F041	P1	Power saver	Personalized suggestions	T07,T08,T18	S4-PowerAutomation	F006,F007,F008,F012,F013,F029,F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F042	P1	Power monitor	Process status	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F043	P1	Power monitor	Background duration	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F044	P1	Power monitor	CPU/RAM usage	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F045	P1	Power monitor	Estimated app battery/mAh	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F046	P1	Power monitor	Wake locks	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F047	P1	Power monitor	Background/foreground services	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F048	P1	Power monitor	Scheduled jobs	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F049	P1	Power monitor	Wake-up alarms	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F050	P1	Power monitor	Background data	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F051	P1	Power monitor	Battery drain ranking	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F052	P1	Power monitor	Activity timeline	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F053	P1	Power monitor	Standby bucket	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F054	P1	Power monitor	Battery health/cycles/capacity if available	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F055	P1	Power monitor	Voltage/current/temperature	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F056	P1	Power monitor	Charging history/speed	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F057	P1	Power monitor	Screen-on and idle drain	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F058	P1	Power monitor	Battery life estimate	T17,T18,T23	S4-PowerAutomation	F015,F022,F103	UNMAPPED	UNTESTED		Implement or review against original requirement
+F059	P2	Runtime permissions	Camera	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F060	P2	Runtime permissions	Microphone	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F061	P2	Runtime permissions	Contacts	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F062	P2	Runtime permissions	Location	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F063	P2	Runtime permissions	Background location	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F064	P2	Runtime permissions	Call logs	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F065	P2	Runtime permissions	SMS	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F066	P2	Runtime permissions	Phone	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F067	P2	Runtime permissions	Calendar	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F068	P2	Runtime permissions	Photos/videos	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F069	P2	Runtime permissions	Music/audio	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F070	P2	Runtime permissions	Nearby devices/Bluetooth	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F071	P2	Runtime permissions	Physical activity	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F072	P2	Runtime permissions	Body sensors	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F073	P2	Runtime permissions	Storage version-specific	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F022,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F074	P2	Special access	AppOps list/read/write	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F075	P2	Special access	Overlay	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F076	P2	Special access	Picture-in-picture	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F077	P2	Special access	Usage access	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F078	P2	Special access	Unknown app install	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F079	P2	Special access	Exact alarms	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F080	P2	Special access	All files access	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F081	P2	Special access	Modify system settings	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F082	P2	Special access	Auto start OEM	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F083	P2	Special access	Notification channels	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F084	P2	Special access	Accessibility audit	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F085	P2	Special access	Admin audit	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F086	P2	Special access	Notification listener audit	T09	S3-SecurityPrivacy	F012,F013,F014,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F087	P2	App manager	Force stop individual/bulk	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F088	P2	App manager	Freeze/disable	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F089	P2	App manager	Unfreeze/enable	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F090	P2	App manager	Temporary freeze	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F091	P2	App manager	Unused app hibernation	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F092	P2	App manager	Bloatware review/current user uninstall	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F093	P2	App manager	Restore preinstalled apps	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F094	P2	App manager	Manual uninstall individual/bulk	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F095	P2	App manager	Clear data	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F096	P2	App manager	Cache-only when supported	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F097	P2	App manager	Base/split APK extraction	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F098	P2	App manager	APK install	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F099	P2	App manager	App component control	T10,T11	S2-AppManager	F012,F013,F014,F015,F023,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F100	P2	Network policy	Metered background restriction	T09,T14	S5-Network	F012,F013,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F101	P2	Network policy	Data Saver exemption	T09,T14	S5-Network	F012,F013,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F102	P2	Network policy	Network policy monitor	T09,T14	S5-Network	F012,F013,F015,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F103	P2	Network policy	Wi-Fi/mobile usage totals where visible	T09,T14	S5-Network	F012,F013,F015,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F104	P3	Network intelligence	Live connections	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F105	P3	Network intelligence	Server IP/domain visible	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F106	P3	Network intelligence	Upload/download counters	T12–T15	S5-Network	F015,F023,F103,F120,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F107	P3	Network intelligence	Background/screen-off traffic	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F108	P3	Network intelligence	Connection frequency/history	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F109	P3	Network intelligence	First connection alert	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F110	P3	Network intelligence	Unknown endpoint review	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F111	P3	Network intelligence	Reputation/known malicious list	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F112	P3	Network intelligence	Tracker detection	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F113	P3	Network intelligence	Offline GeoIP optional	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F114	P3	Network intelligence	DNS history when visible	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F115	P3	Network intelligence	Upload anomaly	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F116	P3	Network intelligence	App firewall	T12–T15	S5-Network	F015,F023,F103,F120,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F117	P3	Network intelligence	Domain/IP allow/block rules	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F118	P3	Network intelligence	Foreground-only internet approximate	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F119	P3	Network intelligence	Temporary access	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F120	P3	Network intelligence	IPv4/IPv6 TCP/UDP	T12–T15	S5-Network	F015,F023,F103,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F121	P3	Network intelligence	Wi-Fi/mobile policy	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F122	P3	Network intelligence	Encrypted DNS optional	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F123	P3	Network intelligence	Always-on/lockdown opt-in	T12–T15	S5-Network	F015,F023,F103,F120,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F124	P3	Security/privacy	Dangerous/excessive permission audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F125	P3	Security/privacy	Hidden apps	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F126	P3	Security/privacy	SDK/tracker fingerprints	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F127	P3	Security/privacy	Signature and hash integrity	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F128	P3	Security/privacy	Debuggable apps	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F129	P3	Security/privacy	Exported components	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F130	P3	Security/privacy	Outdated SDK	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F131	P3	Security/privacy	Sideload source	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F132	P3	Security/privacy	Overlay/accessibility/admin/listener audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F133	P3	Security/privacy	Unknown installer audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F134	P3	Security/privacy	Camera/mic access audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F135	P3	Security/privacy	Clipboard access when visible	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F136	P3	Security/privacy	Root/bootloader/verified boot indicators	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F137	P3	Security/privacy	Patch check	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F138	P3	Security/privacy	ADB security	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F139	P3	Security/privacy	Certificate audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F140	P3	Security/privacy	VPN/proxy audit	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F141	P3	Security/privacy	Known malware indicators	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F142	P3	Security/privacy	Spyware risk indicators	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F143	P3	Security/privacy	App install/update diff	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F144	P3	Security/privacy	Permission/configuration drift	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F145	P3	Security/privacy	Temporary permissions	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F146	P3	Security/privacy	Unused permission review	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	UNMAPPED	UNTESTED		Implement or review against original requirement
+F147	P3	Security/privacy	Security report and alerts	T15,T16,T21,T22,T24	S3-SecurityPrivacy	F001,F015,F022,F023,F024	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F148	P3	Notifications	Frequency counts	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F149	P3	Notifications	Spam indicators	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
+F150	P3	Notifications	Channel management if supported	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
+F151	P3	Notifications	Important app protection	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F152	P3	Notifications	Time-based policy	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
+F153	P3	Notifications	Delivery test	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
+F154	P3	Notifications	Smart suggestions	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F155	P3	Notifications	No message storage	T04,T07,T22	S4-PowerAutomation	F009,F012,F013,F029	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F156	P4	Automation	Trigger screen/battery/charging/thermal/time/package changes	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F157	P4	Automation	Anomaly-triggered suggestion	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F158	P4	Automation	Conditions and cooldown	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F159	P4	Automation	Rule preview/enable/disable	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F160	P4	Automation	Reversible actions	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F161	P4	Automation	Restore on end	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	UNMAPPED	UNTESTED		Implement or review against original requirement
+F162	P4	Automation	Conflict handling	T19	S4-PowerAutomation	F012,F013,F015,F029,F163,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F163	P4	Automation	No destructive unattended changes	T19	S4-PowerAutomation	F012,F013,F015,F029,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F164	P4	Time machine	Individual/bulk undo	T06,T22	S1-Core	F012,F013,F023	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F165	P4	Time machine	Snapshots	T06,T22	S1-Core	F012,F013,F023	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F166	P4	Time machine	Configuration diff	T06,T22	S1-Core	F012,F013,F023	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F167	P4	Time machine	Restore verified fields	T06,T22	S1-Core	F012,F013,F023	UNMAPPED	UNTESTED		Implement or review against original requirement
+F168	P4	Time machine	Export and retention controls	T06,T22	S1-Core	F012,F013,F023	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F169	P4	Time machine	Interrupted batch reconciliation	T06,T22	S1-Core	F012,F013,F023	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F170	P4	Experience	Minimal home and advanced tools	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F171	P4	Experience	English/Bengali	T20,T25	S0-Experience		UNMAPPED	UNTESTED		Implement or review against original requirement
+F172	P4	Experience	Light/dark/AMOLED/dynamic color	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F173	P4	Experience	Accessible controls	T20,T25	S0-Experience		UNMAPPED	UNTESTED		Implement or review against original requirement
+F174	P4	Experience	Responsive layout	T20,T25	S0-Experience		UNMAPPED	UNTESTED		Implement or review against original requirement
+F175	P4	Experience	Smooth reduced-motion transitions	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F176	P4	Experience	Offline no ads/telemetry	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F177	P4	Experience	Capability/evidence labels	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F178	P4	Experience	Self diagnostics	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F179	P4	Experience	Release/source documentation	T20,T25	S0-Experience		RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F180	P0	Core	Reviewed non-essential system and updated-system background control	T26	S1-Core	F012,F013,F015,F023,F029	UNMAPPED	UNTESTED		Implement or review against original requirement
+F181	P0	Core	System app criticality and dependency classification	T26	S1-Core	F012,F013,F015,F023,F029	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
+F182	P0	Power Saver	Approved non-essential system app inclusion	T26	S1-Core	F180,F181,F026	UNMAPPED	UNTESTED		Implement or review against original requirement
+F183	P0	Core	Non-essential system app filter and exclusion reasons	T26	S1-Core	F180,F181	RELATED_SOURCE	UNTESTED	docs/FEATURE-COVERAGE.md; docs/STATUS.md	Partial or complete source not individually certified
