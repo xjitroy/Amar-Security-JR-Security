@@ -135,3 +135,11 @@ pub extern "system" fn Java_in_amar_security_NativeCore_automationDecision(mut e
 pub extern "system" fn Java_in_amar_security_NativeCore_lifecycleCommand(env:JNIEnv,_obj:JObject,before:jint,after:jint)->jstring{
     crate::lifecycle::command(before,after).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_networkPolicy(mut env:JNIEnv,_obj:JObject,global:JString,allow:JString,deny:JString,uid:jint)->jstring{
+    let global:String=match env.get_string(&global){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let allow:String=match env.get_string(&allow){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let deny:String=match env.get_string(&deny){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::netpolicy::describe(&global,&allow,&deny,uid).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
