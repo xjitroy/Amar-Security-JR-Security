@@ -19,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import rikka.shizuku.Shizuku
 class MainActivity: ComponentActivity() {
     override fun attachBaseContext(newBase:Context) { super.attachBaseContext(ExperiencePreferences.localizedContext(newBase)) }
     private var revision by mutableIntStateOf(0)
+    private var inventoryRevision by mutableIntStateOf(0)
     private val binderReceived=Shizuku.OnBinderReceivedListener { runOnUiThread { revision++ } }
     private val binderDead=Shizuku.OnBinderDeadListener { runOnUiThread { revision++ } }
     private val permissionResult=Shizuku.OnRequestPermissionResultListener { _,_ -> runOnUiThread { revision++ } }
@@ -49,12 +51,12 @@ class MainActivity: ComponentActivity() {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
             SecurityTheme(theme) {
                 QuickEntrance {
-                    Screen(revision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
+                    Screen(revision,inventoryRevision,theme,{ mode -> if(ExperiencePreferences.setTheme(this@MainActivity,mode)) theme=mode })
                 }
             }
         }
     }
-    override fun onResume() { super.onResume(); revision++ }
+    override fun onResume() { super.onResume(); revision++; inventoryRevision++ }
     override fun onDestroy() {
         Shizuku.removeBinderReceivedListener(binderReceived)
         Shizuku.removeBinderDeadListener(binderDead)
@@ -67,7 +69,7 @@ class MainActivity: ComponentActivity() {
         else "Shizuku authorized · controls not yet verified"
     }.getOrDefault("Shizuku unavailable")
     @OptIn(ExperimentalLayoutApi::class)
-    @Composable private fun Screen(refresh: Int, theme:String, onTheme:(String)->Unit) {
+    @Composable private fun Screen(refresh: Int, inventoryRefresh:Int, theme:String, onTheme:(String)->Unit) {
         var page by remember { mutableStateOf("Home") }
         var filter by remember { mutableStateOf("All") }
         var query by remember { mutableStateOf("") }
@@ -80,9 +82,9 @@ class MainActivity: ComponentActivity() {
         }
         val detailSections=remember{listOf("overview" to R.string.detail_overview,"power" to R.string.detail_power,"notifications" to R.string.detail_notifications,"network" to R.string.detail_network,"privacy" to R.string.detail_privacy,"manager" to R.string.detail_manager,"activity" to R.string.detail_activity,"components" to R.string.detail_components)}
         val scope=rememberCoroutineScope()
-        var backgroundEvidence by remember(selected?.packageName, refresh) { mutableStateOf<String?>(null) }
+        var backgroundEvidence by remember(selected?.packageName,selected?.lastUpdated, refresh) { mutableStateOf<String?>(null) }
         var probing by remember { mutableStateOf(false) }
-        var inspection by remember { mutableStateOf<AppInspection?>(null) }
+        var inspection by remember(selected?.packageName,selected?.lastUpdated,detailSection,inventoryRefresh) { mutableStateOf<AppInspection?>(null) }
         var diagnostics by remember { mutableStateOf<DeviceDiagnostics?>(null) }
         var sampleRequest by remember { mutableIntStateOf(0) }
         var sort by remember { mutableStateOf("Name") }
@@ -121,7 +123,8 @@ class MainActivity: ComponentActivity() {
                 diagnostics=withContext(Dispatchers.IO) { readDeviceDiagnostics(this@MainActivity) }
             }
         }
-        LaunchedEffect(refresh) {
+        LaunchedEffect(inventoryRefresh) {
+            withFrameNanos { }
             val result=withContext(Dispatchers.IO) { runCatching { inventory(this@MainActivity) } }
             result.onSuccess { refreshed->
                 list=refreshed
@@ -160,6 +163,8 @@ class MainActivity: ComponentActivity() {
         BackHandler(enabled=selected!=null||page!="Home") {
             if(selected!=null)selected=null else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review"))reviewOrigin else "Home";filter="All";query=""}
         }
+        val browseListState=rememberLazyListState()
+        val detailListState=key(selected?.packageName,selected?.lastUpdated,detailSection){rememberLazyListState()}
         Scaffold(topBar={
             Surface {
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=sidePadding, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -170,7 +175,7 @@ class MainActivity: ComponentActivity() {
         }, bottomBar={NavigationBar { listOf("Home","Apps","Monitor","Security","Settings").forEach { item ->
             NavigationBarItem(selected=page==item,onClick={page=item;selected=null;filter="All";query=""},icon={Icon(painterResource(navigationIcon(item)),contentDescription=null)},label={Text(stringResource(pageLabel(item)),maxLines=2)})
         } } }) { pad ->
-            LazyColumn(contentPadding=PaddingValues(horizontal=sidePadding,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(pad).fillMaxSize()) {
+            LazyColumn(state=if(selected!=null)detailListState else browseListState,contentPadding=PaddingValues(horizontal=sidePadding,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(pad).fillMaxSize()) {
                 if(message.isNotEmpty()) item { Text(message); TextButton(onClick={message=""}){Text("Dismiss")} }
                 if(selected!=null) {
                     val a=selected!!
@@ -204,19 +209,20 @@ class MainActivity: ComponentActivity() {
                                 Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                                 Text("Declared permissions",style=MaterialTheme.typography.titleMedium)
                             }
-                            items(a.declared,key={p->"permission:"+p}){p->Text("$p · ${if(p in a.granted) "Granted" else "Not granted"}")}
+                            items(a.declared.distinct(),key={p->"permission:"+p}){p->Text("$p · ${if(p in a.granted) "Granted" else "Not granted"}")}
                         }
                         "power" -> item(key="power-"+a.packageName+"-"+a.lastUpdated){
-                        val exemption=remember(a.packageName,refresh) { batteryExemption(this@MainActivity,a.packageName) }
+                        var exemption by remember(a.packageName,a.lastUpdated,refresh){mutableStateOf<Boolean?>(null)}
+                        LaunchedEffect(a.packageName,a.lastUpdated,refresh){exemption=withContext(Dispatchers.IO){batteryExemption(this@MainActivity,a.packageName)}}
                         Text("Battery optimization exemption: ${when(exemption){true->"Exempt";false->"Not exempt";null->"Unavailable"}}")
                         Text("Actual OEM background restriction: not verified")
                         OutlinedButton(enabled=!probing && setupState==ShizukuState.READY,onClick={
                             probing=true
-                            val packageAtStart=a.packageName
+                            val targetAtStart=a
                             scope.launch {
                                 try {
                                     val value=probeBackground(this@MainActivity,a)
-                                    if(selected?.packageName==packageAtStart) backgroundEvidence=value
+                                    if(selected?.let{it.packageName==targetAtStart.packageName&&it.uid==targetAtStart.uid&&it.lastUpdated==targetAtStart.lastUpdated&&it.signatureSha256==targetAtStart.signatureSha256}==true) backgroundEvidence=value
                                 } finally { probing=false }
                             }
                         }) { Text(if(probing) "Reading…" else "Read background AppOps") }
