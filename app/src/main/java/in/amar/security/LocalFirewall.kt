@@ -191,7 +191,7 @@ class LocalFirewallService:VpnService() {
                 try {
                     if(udpHost!=null)forwarder=UdpForwarder(this,pkg,udpHost,requireNotNull(network),fd.fileDescriptor,udpToken,foregroundOnly)
                     while(active&&tunnel===fd) {
-                        forwarder?.tick()
+                        if(active&&tunnel===fd)forwarder?.tick()
                         val nowElapsed=android.os.SystemClock.elapsedRealtime()
                         if(transport!="any"&&nowElapsed>=nextTransportCheck){
                             nextTransportCheck=nowElapsed+1000L
@@ -210,7 +210,7 @@ class LocalFirewallService:VpnService() {
                         try {
                             val n=Os.read(fd.fileDescriptor,buffer,0,buffer.size)
                             if(n<=0)error("Tunnel closed")
-                            if(forwardUdp){forwarder?.submit(buffer,n);buffer.fill(0,0,n)}
+                            if(forwardUdp){if(active&&tunnel===fd)forwarder?.submit(buffer,n);buffer.fill(0,0,n)}
                             else if(observe){
                                 val now=android.os.SystemClock.elapsedRealtime()
                                 if(now>=nextSample){
