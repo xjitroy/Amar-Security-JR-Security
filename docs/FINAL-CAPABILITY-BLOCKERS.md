@@ -24,3 +24,6 @@ Home Autostart opens the existing lazy multi-select inventory, supports select-a
 
 ### Multi-selection usability and identity freshness
 CI #107/#108 passed all source jobs. Selection now retains a package UID/signature/update identity across searches and filters; only matching identity survives inventory refresh, unknown identity is never silently selected. Select-all affects matching apps only; count includes hidden selections, and clear-all is explicit. Red warning in app list, expandable bulk preview and important-only review. No OEM write path added. New CI and device validation pending.
+
+## Adjacent app-management batch
+CI #109 passed. F082 direct read/write remains unavailable; Android SettingsPreferenceService is permission-protected and requires OEM exposure of a preference, not a universal autostart API. Continue independent F087 work: bounded 20-app bulk Force Stop via existing verified identity/role checks, preflight, recovery exclusion, explicit confirmation, typed outcomes and stop on uncertain/rejected result. Cancellation stops future targets, not an already-issued Binder operation. EN/BN UI, no system app bypass or data deletion. New CI/device validation required.

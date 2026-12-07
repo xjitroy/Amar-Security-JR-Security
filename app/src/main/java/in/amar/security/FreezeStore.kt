@@ -60,15 +60,17 @@ internal class FreezeStore(context:Context){
         val stopped=parts[1].toBooleanStrictOrNull() ?: return null
         return LifecycleState(state,stopped)
     }
-    suspend fun forceStop(app:AppEntry):String=freezeMutex.withLock{
-        val signature=app.signatureSha256 ?: return@withLock "Identity unavailable"
-        if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock "Resolve existing freeze recovery first"
-        when(withBackgroundService(c){it.forceStop(app.packageName,app.uid,signature,app.lastUpdated)}){
-            "STOPPED_FLAG_VERIFIED"->"Android stopped flag confirmed; not a process-count guarantee"
-            "ALREADY_STOPPED"->"Already marked stopped by Android"
-            "REJECTED"->"Protected or unsupported target"
-            else->"Force-stop result unavailable or uncertain; refresh evidence"
-        }
+    suspend fun forceStopOutcome(app:AppEntry):StopOutcome=freezeMutex.withLock{
+        val signature=app.signatureSha256 ?: return@withLock StopOutcome.REJECTED
+        if(withContext(Dispatchers.IO){load(app.packageName)}!=null)return@withLock StopOutcome.RECOVERY
+        StopOutcome.fromService(withBackgroundService(c){it.forceStop(app.packageName,app.uid,signature,app.lastUpdated)})
+    }
+    suspend fun forceStop(app:AppEntry):String=when(forceStopOutcome(app)){
+        StopOutcome.VERIFIED->"Android stopped flag confirmed; not a process-count guarantee"
+        StopOutcome.ALREADY->"Already marked stopped by Android"
+        StopOutcome.REJECTED->"Protected or unsupported target"
+        StopOutcome.RECOVERY->"Resolve existing freeze recovery first"
+        StopOutcome.UNCERTAIN->"Force-stop result unavailable or uncertain; refresh evidence"
     }
     suspend fun freeze(app:AppEntry,expected:Int,minutes:Int?=null):String=freezeMutex.withLock{
         val signature=app.signatureSha256 ?: return@withLock "Identity unavailable"

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bulk_stop_title">Bulk Force Stop</string>
+    <string name="bulk_stop_notice">Only eligible ordinary apps. Protected, system and unknown targets are excluded. Force stop may interrupt unsaved work and notifications; there is no undo for running tasks.</string>
+    <string name="bulk_stop_count">Selected: %1$d</string>
+    <string name="bulk_stop_auth">Authorize ADB Shizuku first.</string>
+    <string name="bulk_stop_limit">Select 1–20 apps per batch.</string>
+    <string name="bulk_stop_preview">Read and preview</string>
+    <string name="bulk_stop_apply">Force stop %1$d eligible apps</string>
+    <string name="bulk_stop_ready">Ready for confirmation</string>
+    <string name="bulk_stop_already">Already marked stopped</string>
+    <string name="bulk_stop_protected">Protected, disabled or unsupported</string>
+    <string name="bulk_stop_recovery">Resolve freeze recovery first</string>
+    <string name="bulk_stop_unknown">State or result unavailable; review before retry</string>
+    <string name="bulk_stop_verified">Android stopped flag verified</string>
+    <string name="bulk_stop_cancel">Cancel remaining work</string>
+    <string name="bulk_stop_cancelled">Cancellation requested; refresh state for any in-flight app.</string>
+    <string name="bulk_stop_halted">Batch halted: a result was rejected or uncertain. No further targets were processed.</string>
+    <string name="bulk_stop_done">All attempted targets reported stopped or already stopped.</string>
+    <string name="bulk_stop_confirm">Android may interrupt work and background messages. Each selected eligible app is checked again by the existing service before force stop. No app data deletion is requested.</string>
+    <string name="bulk_stop_confirm_button">Confirm force stop</string>
+</resources>

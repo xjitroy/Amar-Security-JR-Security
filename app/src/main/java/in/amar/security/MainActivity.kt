@@ -175,7 +175,7 @@ class MainActivity: ComponentActivity() {
         val compact=screenWidth<380 || fontScale>1.35f
         val sidePadding=maxOf(16.dp,((screenWidth-840)/2).dp)
         BackHandler(enabled=selected!=null||page!="Home") {
-            if(selected!=null){selected=null;recoverySection=null} else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review","Bulk Autostart"))reviewOrigin else "Home";filter="All";query=""}
+            if(selected!=null){selected=null;recoverySection=null} else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review","Bulk Autostart","Bulk Force Stop"))reviewOrigin else "Home";filter="All";query=""}
         }
         val browseListState=rememberLazyListState()
         val detailListState=key(selected?.packageName,selected?.lastUpdated,detailSection){rememberLazyListState()}
@@ -402,6 +402,9 @@ class MainActivity: ComponentActivity() {
                                             page=if(page=="Notifications")"Notification Review" else "Bulk Background"
                                         }) {Text(if(page=="Notifications")"Review notification settings" else "Preview bulk AOSP changes")}
                                     }
+                                    if(page=="Background Activity" || page=="Power Saver") OutlinedButton(onClick={
+                                        reviewTargets=selection.toList();reviewOrigin=page;page="Bulk Force Stop"
+                                    }) {Text(stringResource(R.string.bulk_stop_title))}
                                     if(page=="Notifications") OutlinedButton(onClick={
                                         reviewTargets=selection.toList();reviewOrigin=page;page="Bulk Notifications"
                                     }) {Text("Preview direct notification changes")}
@@ -464,6 +467,7 @@ class MainActivity: ComponentActivity() {
                         if(findings.isEmpty()) item { Text("No reported indicators; this is not a clean-device guarantee.") }
                         if(list?.any{it.findings==null}!=false) item { Text("Coverage incomplete: native audit unavailable for some or all apps.") }
                     }
+                    "Bulk Force Stop" -> { item { BulkForceStopPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
                     "Bulk Autostart" -> { item { OemBulkPanel(reviewTargets){page=reviewOrigin} } }
                     "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY,if(reviewOrigin=="Power Saver")powerProfile else null,usage.foregroundMs){page=reviewOrigin} } }
                     "Notification Review" -> { item { NotificationReviewPanel(reviewTargets){page=reviewOrigin} } }
