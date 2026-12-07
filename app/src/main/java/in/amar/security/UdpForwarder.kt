@@ -1,0 +1,105 @@
+package `in`.amar.security
+
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.VpnService
+import android.os.SystemClock
+import android.system.Os
+import java.io.FileDescriptor
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.nio.ByteBuffer
+import java.nio.channels.DatagramChannel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long)
+internal object UdpEvidence{
+    private val mutable=MutableStateFlow<UdpReport?>(null)
+    val state=mutable.asStateFlow()
+    @Synchronized fun begin(target:String,destination:String){mutable.value=UdpReport(target,destination,0,0,0,0)}
+    @Synchronized fun update(report:UdpReport){if(mutable.value?.target==report.target&&mutable.value?.destination==report.destination)mutable.value=report}
+    @Synchronized fun clear(){mutable.value=null}
+}
+
+/** One explicit IPv4 host, one selected app. No DNS resolution, TCP, IPv6,
+ * payload retention, background restart or forwarding to an intermediary. */
+internal class UdpForwarder(private val service:VpnService,private val pkg:String,private val host:String,
+    private val network:Network,private val tun:FileDescriptor):AutoCloseable{
+    private val address=InetAddress.getByAddress(host.split('.').map{it.toInt().toByte()}.toByteArray())
+    private val addressBytes=address.address
+    private val remote=ByteBuffer.wrap(addressBytes).int
+    private data class Key(val source:Int,val destination:Int)
+    private data class Flow(val channel:DatagramChannel,var touched:Long)
+    private val flows=linkedMapOf<Key,Flow>()
+    private val replyBuffer=ByteBuffer.allocate(1473)
+    private var sent=0L
+    private var received=0L
+    private var dropped=0L
+    private var nextReport=0L
+    private fun port(data:ByteArray,index:Int)=((data[index].toInt() and 255) shl 8) or (data[index+1].toInt() and 255)
+    private fun drop(){if(dropped<Long.MAX_VALUE)dropped++}
+    private fun socket(key:Key):Flow?{
+        flows[key]?.let{return it}
+        if(flows.size>=16)return null
+        val channel=DatagramChannel.open()
+        try{
+            check(service.protect(channel.socket())){"VPN socket protection failed"}
+            network.bindSocket(channel.socket())
+            channel.configureBlocking(false)
+            channel.connect(InetSocketAddress(address,key.destination))
+            return Flow(channel,SystemClock.elapsedRealtime()).also{flows[key]=it}
+        }catch(_:Exception){runCatching{channel.close()};return null}
+    }
+    fun submit(data:ByteArray,length:Int){
+        val dest=NativeCore.udpPort(data,length)
+        if(dest==0||!addressBytes.indices.all{data[16+it]==addressBytes[it]}){drop();return}
+        val key=Key(port(data,20),dest)
+        val f=socket(key) ?: run{drop();return}
+        try{
+            val payload=ByteBuffer.wrap(data,28,length-28)
+            // Empty datagrams are omitted: zero bytes written is ambiguous on nonblocking sockets.
+            if(length==28||f.channel.write(payload)!=length-28){drop();return}
+            f.touched=SystemClock.elapsedRealtime()
+            if(sent<Long.MAX_VALUE)sent++
+        }catch(_:Exception){flows.remove(key);runCatching{f.channel.close()};drop()}
+    }
+    fun tick(){
+        val now=SystemClock.elapsedRealtime()
+        val manager=service.getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
+        val caps=manager.getNetworkCapabilities(network) ?: error("Network disconnected")
+        check(manager.activeNetwork==network&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){"Network changed"}
+        val iterator=flows.entries.iterator()
+        while(iterator.hasNext()){
+            val (key,f)=iterator.next()
+            if(now-f.touched>30000L){runCatching{f.channel.close()};iterator.remove();continue}
+            try{
+                // At most four replies per flow per iteration, bound work and buffer size.
+                repeat(4){
+                    replyBuffer.clear()
+                    if(f.channel.receive(replyBuffer)!=null){
+                        val size=replyBuffer.position()
+                        if(size>1472){drop()}else{
+                            val packet=NativeCore.udpResponse(remote,key.destination,key.source,replyBuffer.array(),size)
+                            if(packet==null){drop()}else{
+                                try{if(Os.write(tun,packet,0,packet.size)==packet.size){
+                                    if(received<Long.MAX_VALUE)received++
+                                    f.touched=now
+                                }else drop()}finally{packet.fill(0)}
+                            }
+                        }
+                    }
+                }
+            }catch(_:Exception){runCatching{f.channel.close()};iterator.remove();drop()}
+        }
+        if(now>=nextReport){
+            nextReport=now+1000L
+            UdpEvidence.update(UdpReport(pkg,host,flows.size,sent,received,dropped))
+        }
+    }
+    override fun close(){
+        flows.values.forEach{runCatching{it.channel.close()}}
+        flows.clear();replyBuffer.array().fill(0)
+    }
+}
