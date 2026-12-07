@@ -150,3 +150,14 @@ pub extern "system" fn Java_in_amar_security_NativeCore_specialAccess(mut env:JN
     let op:String=match env.get_string(&op){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::special_access::describe(&raw,&op).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_packetDestination(env:JNIEnv,_obj:JObject,raw:jni::objects::JByteArray,length:jint)->jstring{
+    let Ok(size)=env.get_array_length(&raw) else{return std::ptr::null_mut()};
+    if length<20||length>size||length>65575{return std::ptr::null_mut();}
+    let n=length.min(40) as usize;
+    let mut head=[0i8;40];
+    if env.get_byte_array_region(&raw,0,&mut head[..n]).is_err(){return std::ptr::null_mut();}
+    let bytes:Vec<u8>=head[..n].iter().map(|x|*x as u8).collect();
+    crate::endpoint::destination(&bytes,length as usize).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
