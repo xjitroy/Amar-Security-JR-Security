@@ -143,3 +143,10 @@ pub extern "system" fn Java_in_amar_security_NativeCore_networkPolicy(mut env:JN
     let deny:String=match env.get_string(&deny){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::netpolicy::describe(&global,&allow,&deny,uid).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_specialAccess(mut env:JNIEnv,_obj:JObject,raw:JString,op:JString)->jstring{
+    let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let op:String=match env.get_string(&op){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::special_access::describe(&raw,&op).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
