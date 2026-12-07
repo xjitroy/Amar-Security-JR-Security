@@ -163,7 +163,7 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
     @Suppress("DEPRECATION")
     @Synchronized override fun readSpecialAccess(packageName:String,uid:Int,signature:String,updated:Long,operation:Int):String?{
         if(!callerAllowed()||!validPackage(packageName))return null
-        val op=when(operation){0->"CAMERA";1->"RECORD_AUDIO";2->"PICTURE_IN_PICTURE";else->return null}
+        val op=when(operation){0->"CAMERA";1->"RECORD_AUDIO";2->"PICTURE_IN_PICTURE";3->"READ_CLIPBOARD";4->"WRITE_CLIPBOARD";else->return null}
         val token=Binder.clearCallingIdentity()
         try{
             fun matches():Boolean=runCatching{
@@ -243,6 +243,50 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
         }catch(_:Exception){return "UNCERTAIN"}
         finally{Binder.restoreCallingIdentity(token)}
     }
+    private fun sensorName(sensor:Int):String?=when(sensor){0->"android.permission.CAMERA";1->"android.permission.RECORD_AUDIO";else->null}
+    @Suppress("DEPRECATION")
+    private fun sensorEligible(pkg:String,uid:Int,signature:String,updated:Long,permission:String):Boolean=runCatching{
+        if(!firewallEligible(context,pkg,uid,signature,updated))return@runCatching false
+        val pm=context.packageManager
+        val info=pm.getPackageInfo(pkg,PackageManager.GET_PERMISSIONS)
+        val metadata=pm.getPermissionInfo(permission,0)
+        info.applicationInfo?.targetSdkVersion?.let{it>=23}==true&&
+            permission in info.requestedPermissions.orEmpty()&&metadata.packageName=="android"&&
+            metadata.protection==android.content.pm.PermissionInfo.PROTECTION_DANGEROUS&&metadata.protectionFlags==0
+    }.getOrDefault(false)
+    private fun sensorRead(pkg:String,permission:String):String?{
+        val raw=runBounded(listOf("/system/bin/dumpsys","-t","4","package",pkg),1048576) ?: return null
+        val state=NativeCore.sensorGrantEvidence(raw,pkg,permission) ?: return null
+        val granted=context.packageManager.checkPermission(permission,pkg)==PackageManager.PERMISSION_GRANTED
+        return state.takeIf{it.substringBefore('|')==if(granted)"on"else "off"}
+    }
+    @Synchronized override fun readSensorGrant(packageName:String,uid:Int,signature:String,updated:Long,sensor:Int):String?{
+        if(!callerAllowed()||!validPackage(packageName))return null
+        val permission=sensorName(sensor) ?: return null
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!sensorEligible(packageName,uid,signature,updated,permission))return null
+            val state=sensorRead(packageName,permission)
+            return state.takeIf{sensorEligible(packageName,uid,signature,updated,permission)}
+        }finally{Binder.restoreCallingIdentity(token)}
+    }
+    @Synchronized override fun changeSensorGrant(packageName:String,uid:Int,signature:String,updated:Long,sensor:Int,expected:String,enable:Boolean):String{
+        if(!callerAllowed()||!validPackage(packageName)||expected.length>256)return "REJECTED"
+        val permission=sensorName(sensor) ?: return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!sensorEligible(packageName,uid,signature,updated,permission))return "REJECTED"
+            val before=sensorRead(packageName,permission) ?: return "STALE"
+            if(before!=expected)return "STALE"
+            val desired=(if(enable)"on"else "off")+"|"+before.substringAfter('|')
+            if(desired==before)return "REJECTED"
+            if(!sensorEligible(packageName,uid,signature,updated,permission))return "REJECTED"
+            runBounded(listOf("/system/bin/cmd","package",if(enable)"grant"else "revoke","--user","0",packageName,permission),8192)
+            if(!sensorEligible(packageName,uid,signature,updated,permission))return "UNCERTAIN"
+            return when(sensorRead(packageName,permission)){desired->"VERIFIED";before->"UNCHANGED";else->"UNCERTAIN"}
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -254,7 +298,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(10)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(11)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
