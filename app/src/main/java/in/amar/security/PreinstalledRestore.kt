@@ -8,7 +8,7 @@ import android.os.Process
 import android.os.UserManager
 
 internal data class RetainedPackage(val pkg:String,val label:String,val uid:Int,val signature:String?,val updated:Long,val version:Long)
-private const val RESTORE_FLAGS=PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.GET_SIGNING_CERTIFICATES
+private val RESTORE_FLAGS=PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.GET_SIGNING_CERTIFICATES
 @Suppress("DEPRECATION")
 internal fun retainedPackages(c:Context):List<RetainedPackage>{
     check(Process.myUid()/100000==0)
