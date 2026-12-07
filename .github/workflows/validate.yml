@@ -58,6 +58,8 @@ jobs:
           cargo install cargo-ndk --version 3.5.4 --locked
       - name: Compile source (no APK assembly)
         run: gradle --no-daemon :app:compileDebugKotlin
+      - name: Local Android unit tests (no APK assembly)
+        run: gradle --no-daemon :app:testDebugUnitTest
       - name: Android Lint (no APK assembly)
         run: gradle --no-daemon :app:lintDebug
       - name: Print full lint report
