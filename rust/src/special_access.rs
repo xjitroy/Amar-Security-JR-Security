@@ -1,6 +1,6 @@
 /// Only fixed operation names. Unknown formats and duplicate state are unavailable.
 pub fn describe(raw:&str,op:&str)->Option<String>{
-    if raw.len()>8192||!matches!(op,"CAMERA"|"RECORD_AUDIO"|"PICTURE_IN_PICTURE"){return None;}
+    if raw.len()>8192||!matches!(op,"CAMERA"|"RECORD_AUDIO"|"PICTURE_IN_PICTURE"|"READ_CLIPBOARD"|"WRITE_CLIPBOARD"){return None;}
     let pkg_prefix=format!("{op}: ");
     let uid_prefix=format!("Uid mode: {op}: ");
     let mut package=None;
@@ -29,4 +29,10 @@ mod tests{
     #[test]fn unknown_operation(){assert!(describe("FOO: allow","FOO").is_none());}
     #[test]fn invalid(){assert!(describe("CAMERA: maybe","CAMERA").is_none());assert!(describe("CAMERA: allow\nCAMERA: ignore","CAMERA").is_none());}
     #[test]fn default_only(){assert!(describe("No operations.\nDefault mode: allow","PICTURE_IN_PICTURE").is_some());}
+}
+
+#[cfg(test)]mod clipboard_tests{
+    use super::*;
+    #[test]fn mode_only(){assert_eq!(describe("READ_CLIPBOARD: allow; time=+2s ago","READ_CLIPBOARD").as_deref(),Some("Package: allow · UID: not reported · Default: not reported"));}
+    #[test]fn reject_mixed(){assert!(describe("READ_CLIPBOARD: allow\nWRITE_CLIPBOARD: allow","READ_CLIPBOARD").is_none());}
 }
