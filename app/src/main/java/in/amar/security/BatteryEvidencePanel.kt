@@ -37,10 +37,10 @@ import org.json.JSONObject
         result?.let{r->
             Text("Observation start: "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.getLong("observation_start_ms"))))
             Text("Estimated UID power: "+if(r.isNull("estimated_mah"))"Unavailable" else "${r.optDouble("estimated_mah")} mAh")
-            Text("Wake-lock rows: ${r.optInt("wake_lock_rows")} reported")
-            Text("Job rows: ${r.optInt("job_rows")} reported")
+            Text("Wake-lock rows: "+r.optInt("wake_lock_rows").let{if(it>0)"$it reported"else "None reported; activity unknown"})
+            Text("Job rows: "+r.optInt("job_rows").let{if(it>0)"$it reported"else "None reported; activity unknown"})
             if(!r.isNull("reported_job_runs"))Text("Reported job runs: ${r.optLong("reported_job_runs")}")
-            Text("APK wakeup/service rows: ${r.optInt("apk_wakeup_rows")} reported")
+            Text("APK wakeup/service rows: "+r.optInt("apk_wakeup_rows").let{if(it>0)"$it reported"else "None reported; activity unknown"})
         }
         if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     }
