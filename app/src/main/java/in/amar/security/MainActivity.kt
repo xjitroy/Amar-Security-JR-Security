@@ -204,6 +204,7 @@ class MainActivity: ComponentActivity() {
                             UsageReviewPanel(a)
                             BatteryEvidencePanel(a,setupState==ShizukuState.READY)
                             SystemReviewPanel(a)
+                            SystemTrialPanel(a,setupState==ShizukuState.READY)
                             AppLifecyclePanel(a)
                             StorageControlPanel(a,setupState==ShizukuState.READY)
                             ComponentReviewPanel(a)
