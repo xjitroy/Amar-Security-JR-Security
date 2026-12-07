@@ -18,15 +18,15 @@ import kotlinx.coroutines.launch
     var message by remember{mutableStateOf("")}
     LaunchedEffect(ready,app.lastUpdated){results=emptyList()}
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-        Text("Camera, microphone & picture-in-picture",style=MaterialTheme.typography.titleMedium)
-        Text("Read only: Android AppOps modes are not proof of actual sensor access, recent recording or active picture-in-picture. Unsupported modes stay unavailable.",style=MaterialTheme.typography.bodySmall)
+        Text("Sensor, picture-in-picture & clipboard evidence",style=MaterialTheme.typography.titleMedium)
+        Text("Read only: Android AppOps modes are not proof of actual sensor access, recent recording or active picture-in-picture. Clipboard modes do not prove access to copied text. No clipboard content or clipboard history is read. Unsupported modes stay unavailable.",style=MaterialTheme.typography.bodySmall)
         OutlinedButton(enabled=ready&&!busy&&app.signatureSha256!=null,onClick={
             val sig=app.signatureSha256 ?: return@OutlinedButton
             busy=true
             scope.launch{
                 try{
                     results=withBackgroundService(context){service->
-                        listOf("Camera","Microphone","Picture-in-picture").mapIndexed{i,label->
+                        listOf("Camera","Microphone","Picture-in-picture","Clipboard read mode","Clipboard write mode").mapIndexed{i,label->
                             label to (service.readSpecialAccess(app.packageName,app.uid,sig,app.lastUpdated,i) ?: "Unavailable")
                         }
                     } ?: emptyList()
