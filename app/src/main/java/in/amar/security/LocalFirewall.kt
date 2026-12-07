@@ -90,8 +90,16 @@ internal fun firewallEligible(context:Context,pkg:String,uid:Int,signature:Strin
     )
 }.getOrDefault(false)
 
-/** Local discard-only tunnel. Only one explicitly selected ordinary app is routed here.
- * No forwarding, remote server, packet logging or automatic restart. */
+/** Visible-network check only; cannot prove that another profile has no VPN. */
+@Suppress("DEPRECATION")
+internal fun noVisibleVpn(c:Context):Boolean=runCatching{
+    val manager=c.getSystemService(ConnectivityManager::class.java) ?: return@runCatching false
+    manager.allNetworks.all{network->
+        manager.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN)==false
+    }
+}.getOrDefault(false)
+
+/** Local discard or experimental selected-host UDP tunnel. No automatic restart. */
 class LocalFirewallService:VpnService() {
     companion object {
         internal const val START="in.amar.security.firewall.START"
@@ -148,6 +156,7 @@ class LocalFirewallService:VpnService() {
             else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(packageChanges,filter)
             registered=true
             check(firewallEligible(this,pkg,uid,signature,updated)){"Target identity or eligibility changed"}
+            check(noVisibleVpn(this)){"Existing VPN or unavailable network evidence"}
             check(prepare(this)==null){"VPN consent missing"}
             check(!isAlwaysOn && !isLockdownEnabled){"Always-on/lockdown not supported"}
             // Do not establish with an empty app allowlist: Android would route all apps.
@@ -171,13 +180,14 @@ class LocalFirewallService:VpnService() {
             if(forwardUdp)builder.setMtu(1500).setUnderlyingNetworks(arrayOf(requireNotNull(network)))
             if(route==null)builder.addRoute("0.0.0.0",0).addRoute("::",0)
             else builder.addRoute(route.substringBefore('/'),route.substringAfter('/').toInt())
-            val fd=builder.establish() ?: error("VPN not established")
-            tunnel=fd
             val observe=!forwardUdp&&intent.getBooleanExtra("observe",false)
             val minutes=intent.getIntExtra("minutes",0)
             check(minutes in setOf(0,15,30,60)&&(!forwardUdp||minutes!=0)){"Invalid time limit"}
             val deadline=if(minutes==0)null else android.os.SystemClock.elapsedRealtime()+minutes*60000L
             val inspectDns=observe&&intent.getBooleanExtra("inspect_dns",false)
+            check(noVisibleVpn(this)){"Existing VPN or unavailable network evidence"}
+            val fd=builder.establish() ?: error("VPN not established")
+            tunnel=fd
             val evidenceToken=DiscardEvidence.reset(if(observe)pkg else null,inspectDns)
             active=true
             val udpToken=if(udpHost!=null)UdpEvidence.begin(pkg,udpHost)else 0L
