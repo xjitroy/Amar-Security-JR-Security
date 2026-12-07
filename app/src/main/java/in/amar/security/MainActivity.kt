@@ -80,6 +80,8 @@ class MainActivity: ComponentActivity() {
         var notificationCounts by remember { mutableStateOf(NotificationEvidence.snapshot()) }
         var notificationAccess by remember { mutableStateOf(false) }
         var checked by remember { mutableStateOf(setOf<String>()) }
+        var reviewTargets by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+        var reviewOrigin by remember { mutableStateOf("Background Activity") }
         LaunchedEffect(page,refresh,sampleRequest) {
             notificationAccess=NotificationEvidence.accessGranted(this@MainActivity)
             notificationCounts=NotificationEvidence.snapshot()
@@ -97,7 +99,10 @@ class MainActivity: ComponentActivity() {
         }
         LaunchedEffect(refresh) {
             val result=withContext(Dispatchers.IO) { runCatching { inventory(this@MainActivity) } }
-            result.onSuccess { list=it }.onFailure { list=null;message="Inventory unavailable" }
+            result.onSuccess { refreshed->
+                list=refreshed
+                selected?.let{old->selected=refreshed.firstOrNull{it.packageName==old.packageName && it.uid==old.uid && it.signatureSha256==old.signatureSha256}}
+            }.onFailure { list=null;selected=null;message="Inventory unavailable" }
             usage=withContext(Dispatchers.IO) { readUsageEvidence(this@MainActivity) }
         }
         val status=remember(refresh) { connection() }
@@ -199,6 +204,7 @@ class MainActivity: ComponentActivity() {
                         item { Tile("Security Center","Local static indicators"){page="Security"} }
                         item { FirewallStatusPanel() }
                         item { Tile("Time Machine","Private configuration snapshot and diff"){page="Time Machine"} }
+                        item { Tile("Recovery Center","Saved background change records"){page="Recovery Center"} }
                         item { Tile("Network & power","Battery data; network engine not implemented"){page="Monitor"} }
                     }
                     "Apps","Background Activity","Notifications","Power Saver" -> {
@@ -247,11 +253,18 @@ class MainActivity: ComponentActivity() {
                                     Checkbox(checked=targets.isNotEmpty() && checked.containsAll(targets),onCheckedChange={ checked=if(it) targets else emptySet() })
                                     Text("Select all filtered (${targets.size})")
                                 }
-                                Text("${checked.size} selected · bulk preview only; no bulk write is enabled.",style=MaterialTheme.typography.bodySmall)
+                                Text("${checked.size} selected",style=MaterialTheme.typography.bodySmall)
                                 if(checked.isNotEmpty()) {
                                     val selection=filtered.filter { it.packageName in checked }
                                     Text("System apps requiring review: ${selection.count { it.system }}")
                                     Text("Protected roles: ${selection.count { it.protectionStatus?.startsWith("Protected")==true }}")
+                                    if(page=="Background Activity" || page=="Power Saver" || page=="Notifications"){
+                                        Button(onClick={
+                                            reviewTargets=selection.toList()
+                                            reviewOrigin=page
+                                            page=if(page=="Notifications")"Notification Review" else "Bulk Background"
+                                        }) {Text(if(page=="Notifications")"Review notification settings" else "Preview bulk AOSP changes")}
+                                    }
                                     TextButton(onClick={checked=emptySet()}) { Text("Clear selection") }
                                 }
                             }
@@ -301,6 +314,9 @@ class MainActivity: ComponentActivity() {
                         if(findings.isEmpty()) item { Text("No reported indicators; this is not a clean-device guarantee.") }
                         if(list?.any{it.findings==null}!=false) item { Text("Coverage incomplete: native audit unavailable for some or all apps.") }
                     }
+                    "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
+                    "Notification Review" -> { item { NotificationReviewPanel(reviewTargets){page=reviewOrigin} } }
+                    "Recovery Center" -> { item { RecoveryCenter(onOpen={selected=it},onBack={page="Home"}) } }
                     "Time Machine" -> { item { SnapshotPanel() } }
                     "Capabilities" -> { item { CapabilityPanel() } }
                     "Settings" -> {
