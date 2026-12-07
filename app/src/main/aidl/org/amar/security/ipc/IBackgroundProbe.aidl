@@ -12,5 +12,7 @@ interface IBackgroundProbe {
     String readBatteryEvidence(String packageName, int uid, String signature, long updated) = 9;
     boolean cacheOnlySupported() = 10;
     String clearSelectedStorage(String packageName, int uid, String signature, long updated, boolean cacheOnly) = 11;
+    int readStandby(String packageName, int uid, String signature, long updated) = 12;
+    String changeStandby(String packageName, int uid, String signature, long updated, int expected, int desired) = 13;
     void destroy() = 16777114;
 }
