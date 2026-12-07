@@ -74,7 +74,7 @@ class GlobalVpnControllerService:Service() {
             check(NetworkRuleStore.read(c).empty&&!VpnBrowsingProtection.feedBlocking(c)){"Endpoint firewall requires monitored Normal VPN"}
             check(VpnService.prepare(c)==null)
             check(CountryVpnProfiles.profiles.value[country]?.isNotEmpty()==true)
-            check(!status.value.active&&!LocalMonitorService.status.value.active&&!readVpnPolicy(c).startupBlocked)
+            check(!status.value.active&&!LocalMonitorService.status.value.active&&FirewallState.state.value.target==null&&FirewallState.state.value.phase!="Starting"&&!readVpnPolicy(c).startupBlocked)
             check(notificationReady(c))
             c.startForegroundService(Intent(c,GlobalVpnControllerService::class.java).setAction(START).putExtra("country",country.name))
         }
@@ -102,7 +102,7 @@ class GlobalVpnControllerService:Service() {
         if(worker!=null)return START_NOT_STICKY
         val country=runCatching{VpnCountry.valueOf(intent.getStringExtra("country").orEmpty())}.getOrNull()
         val configs=country?.let{CountryVpnProfiles.profiles.value[it]}.orEmpty()
-        if(country==null||configs.isEmpty()||status.value.active||!notificationReady(this)||VpnService.prepare(this)!=null||readVpnPolicy(this).startupBlocked||!NetworkRuleStore.read(this).empty||VpnBrowsingProtection.feedBlocking(this)){
+        if(country==null||configs.isEmpty()||status.value.active||FirewallState.state.value.target!=null||FirewallState.state.value.phase=="Starting"||!notificationReady(this)||VpnService.prepare(this)!=null||readVpnPolicy(this).startupBlocked||!NetworkRuleStore.read(this).empty||VpnBrowsingProtection.feedBlocking(this)){
             stopSelf();return START_NOT_STICKY
         }
         stopping.set(false)

@@ -199,6 +199,9 @@ class LocalFirewallService:VpnService() {
                 .addAddress("198.18.0.1",32).addAddress("fd42:616d:6172::1",128)
                 .addAllowedApplication(pkg).setBlocking(false)
             if(forwardUdp)builder.setMtu(1500).setUnderlyingNetworks(arrayOf(requireNotNull(network)))
+            // Dedicated full discard: direct selected-app DNS into the same
+            // discard route rather than inheriting an underlying resolver.
+            if(isolation)builder.addDnsServer("198.18.0.1").addDnsServer("fd42:616d:6172::1")
             if(routes.isEmpty())builder.addRoute("0.0.0.0",0).addRoute("::",0)
             else routes.forEach{route->builder.addRoute(route.substringBefore('/'),route.substringAfter('/').toInt())}
             val minutes=intent.getIntExtra("minutes",0)

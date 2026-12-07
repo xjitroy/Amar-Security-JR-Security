@@ -23,7 +23,7 @@ class GuardedVpnService:VpnService(){
         private const val ID=7420
         internal fun start(c:Context,country:VpnCountry){
             check(GuardedWireNative.available&&VpnService.prepare(c)==null&&!readVpnPolicy(c).startupBlocked)
-            check(!LocalMonitorService.status.value.active&&!GlobalVpnControllerService.status.value.active)
+            check(!LocalMonitorService.status.value.active&&!GlobalVpnControllerService.status.value.active&&FirewallState.state.value.target==null&&FirewallState.state.value.phase!="Starting")
             c.startForegroundService(Intent(c,GuardedVpnService::class.java).setAction(START).putExtra("country",country.name))
         }
         internal fun stop(c:Context){c.startService(Intent(c,GuardedVpnService::class.java).setAction(STOP))}
@@ -31,7 +31,7 @@ class GuardedVpnService:VpnService(){
     private data class Shape(val addresses:Set<String>,val dns:Set<InetAddress>,val mtu:Int)
     private fun shape(c:Config):Shape {
         val i=c.getInterface()
-        return Shape(i.addresses.map{it.address.hostAddress+"/"+it.mask}.toSet(),i.dnsServers.toSet(),i.mtu.orElse(1420).coerceIn(1280,1420))
+        return Shape(i.addresses.map{it.address.hostAddress+"/"+it.mask}.toSet(),if(filtering)VpnBrowsingProtection.resolvers(i.addresses.any{it.address is java.net.Inet6Address}).toSet()else i.dnsServers.toSet(),i.mtu.orElse(1420).coerceIn(1280,1420))
     }
     private val stop=AtomicBoolean(false)
     private var filtering=false
@@ -115,7 +115,7 @@ class GuardedVpnService:VpnService(){
             val builder=Builder().setSession("Amar Secure VPN · Normal").setMtu(initial.mtu).setBlocking(false)
                 .addRoute("0.0.0.0",0).addRoute("::",0).setUnderlyingNetworks(arrayOf(net))
             addresses.forEach{builder.addAddress(it.address,it.mask)}
-            val dns=if(filtering)VpnBrowsingProtection.resolvers(locals.any{it is java.net.Inet6Address}) else initial.dns.toList()
+            val dns=initial.dns.toList()
             dns.forEach{builder.addDnsServer(it)}
             val established=builder.establish()?:error("Cannot establish VPN")
             fd=established
@@ -126,6 +126,7 @@ class GuardedVpnService:VpnService(){
             val sampleTimes=linkedMapOf<FlowTuple,Long>()
             var nextStatus=0L
             var retryAt=0L
+            val endpointAttempts=mutableMapOf<String,Long>()
             fun discardUntil(deadline:Long){
                 while(allowed()&&SystemClock.elapsedRealtime()<deadline){
                     val ready=io.await(true,false,100)
@@ -146,8 +147,12 @@ class GuardedVpnService:VpnService(){
                 val ep=peer.endpoint.orElseThrow()
                 // Resolve only the selected provider endpoint through the underlying
                 // network; application DNS is never forwarded outside the tunnel.
-                val address=runCatching{InetAddresses.parseNumericAddress(ep.host)}.getOrNull()
-                    ?:runCatching{upstream.getAllByName(ep.host).firstOrNull()}.getOrNull()
+                val addresses=GuardedEndpointResolver.resolve(upstream,ep.host){allowed()}
+                if(!allowed())break
+                val endpointKey=ep.host+":"+ep.port
+                val cursor=endpointAttempts[endpointKey]?:0L
+                endpointAttempts[endpointKey]=if(cursor==Long.MAX_VALUE)0L else cursor+1
+                val address=GuardedEndpointResolver.choose(addresses,cursor)
                 if(address==null){retry.recordFailure(config);retryAt=SystemClock.elapsedRealtime()+retry.failureDelayMs();continue}
                 val secret=config.getInterface().keyPair.privateKey.bytes
                 val public=peer.publicKey.bytes

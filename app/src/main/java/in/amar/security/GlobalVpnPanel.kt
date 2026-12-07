@@ -105,7 +105,7 @@ import kotlinx.coroutines.withContext
                     MotionCheckbox(checked=guarded,onCheckedChange={guarded=it},enabled=GuardedWireNative.available)
                     Text(tr("Guarded switching & live monitoring (experimental)","সুরক্ষিত সুইচিং ও লাইভ মনিটরিং (পরীক্ষামূলক)"),modifier=Modifier.weight(1f))
                 }
-                if(guarded)Text(tr("Uses only profiles with matching tunnel address, DNS and MTU. Internet is paused during verification; may not connect on this device. Stop to restore normal internet.","একই tunnel address, DNS ও MTU-র প্রোফাইল ব্যবহার করে। যাচাই চলাকালীন ইন্টারনেট বন্ধ থাকে; এই ফোনে সংযোগ ব্যর্থ হতে পারে। বন্ধ করলে স্বাভাবিক ইন্টারনেট ফিরবে।"),style=MaterialTheme.typography.bodySmall)
+                if(guarded)Text(tr("Uses only profiles with matching tunnel address, effective DNS and MTU. Internet is paused during verification; may not connect on this device. Stop to restore normal internet.","একই tunnel address, কার্যকর DNS ও MTU-র প্রোফাইল ব্যবহার করে। যাচাই চলাকালীন ইন্টারনেট বন্ধ থাকে; এই ফোনে সংযোগ ব্যর্থ হতে পারে। বন্ধ করলে স্বাভাবিক ইন্টারনেট ফিরবে।"),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Selected country","নির্বাচিত দেশ"),style=MaterialTheme.typography.labelLarge)
                 MotionOutlinedButton(enabled=!importing,onClick={countryQuery="";chooseCountry=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
                     Text(country.flag+"  "+country.label,modifier=Modifier.weight(1f))

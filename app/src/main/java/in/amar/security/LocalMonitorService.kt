@@ -33,7 +33,7 @@ class LocalMonitorService:VpnService(){
         }
         internal fun start(c:Context){
             check(LocalMonitorNative.available&&VpnService.prepare(c)==null&&ready(c)&&!readVpnPolicy(c).startupBlocked)
-            check(!GlobalVpnControllerService.status.value.active)
+            check(!GlobalVpnControllerService.status.value.active&&FirewallState.state.value.target==null&&FirewallState.state.value.phase!="Starting")
             c.startForegroundService(Intent(c,LocalMonitorService::class.java).setAction(START))
         }
         internal fun stop(c:Context){c.startService(Intent(c,LocalMonitorService::class.java).setAction(STOP))}
@@ -64,7 +64,7 @@ class LocalMonitorService:VpnService(){
             check(ready(this))
             startForeground(NOTIFICATION,notification("starting"))
             check(LocalMonitorNative.available&&VpnService.prepare(this)==null&&!readVpnPolicy(this).startupBlocked)
-            check(!GlobalVpnControllerService.status.value.active)
+            check(!GlobalVpnControllerService.status.value.active&&FirewallState.state.value.target==null&&FirewallState.state.value.phase!="Starting")
             val net=cm.activeNetwork?:error("No underlying network")
             val caps=cm.getNetworkCapabilities(net)?:error("No network capabilities")
             check(!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))

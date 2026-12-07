@@ -9,3 +9,5 @@
 No final APK or release certification before validation.
 
 Workstream 6: scoped downloaded APK snapshot now uses isolated YARA pattern review as well as local SHA-256. Targeted app scans retry incomplete coverage twice. Arbitrary documents and encrypted/private storage not comprehensively scanned. Source validation pending.
+
+Workstreams 2/3/7: official VPNBook user-generation conditions and seven-day expiry remain an external dependency (https://www.vpnbook.com/freevpn/wireguard-vpn); VPN Gate official public CSV supports OpenVPN relay discovery, not WireGuard provisioning (https://www.vpngate.net/en/). Added cancellable bounded physical-network endpoint DNS and round-robin resolved address retry, matching effective DNS shape when configured filtering overrides provider DNS. Added explicit VPN conflict checks and dedicated discard DNS for selected-app isolation. No claim of unmonitored route leak prevention, automatic key enrollment, coverage of 27 countries or universal system isolation.
