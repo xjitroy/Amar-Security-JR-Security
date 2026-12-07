@@ -23,6 +23,15 @@ import android.system.StructPollfd
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Each route must be a canonical numeric host, never a CIDR or DNS name. */
+internal fun selectedUdpRoutes(raw:String):List<String>?{
+    if(raw.length>384)return null
+    val values=raw.split(',').map{it.trim()}
+    if(values.size !in 1..8||values.any{it.isEmpty()})return null
+    val routes=values.map{NativeCore.numericHostRoute(it) ?: return null}
+    return routes.takeIf{it.distinct().size==it.size}
+}
+
 internal data class FirewallStatus(val phase:String="Stopped",val target:String?=null,val expiresElapsed:Long?=null)
 internal data class ObservedEndpoint(val ip:String,val samples:Int,val firstSeen:Long,val lastSeen:Long)
 internal data class ObservedDns(val name:String,val samples:Int,val firstSeen:Long,val lastSeen:Long)
@@ -155,10 +164,10 @@ class LocalFirewallService:VpnService() {
             val transport=intent.getStringExtra("transport") ?: "any"
             check(transport in setOf("any","wifi","mobile")&&transportMatches(transport)){"Selected transport unavailable"}
             val destination=intent.getStringExtra("destination")
-            val route=destination?.let{NativeCore.numericHostRoute(it) ?: error("Invalid numeric destination")}
             val forwardUdp=intent.getBooleanExtra("forward_udp",false)
+            val routes=if(forwardUdp)selectedUdpRoutes(destination ?: error("Numeric hosts required")) ?: error("Invalid numeric hosts") else listOfNotNull(destination?.let{NativeCore.numericHostRoute(it) ?: error("Invalid numeric destination")})
             val foregroundOnly=forwardUdp&&intent.getBooleanExtra("foreground_only",false)
-            val udpHost=if(forwardUdp)route?.substringBefore('/') ?: error("Numeric host required") else null
+            val udpHosts=if(forwardUdp)routes.map{it.substringBefore('/')}else emptyList()
             val network=if(forwardUdp){
                 val manager=getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
                 val active=manager.activeNetwork ?: error("No active network")
@@ -170,8 +179,8 @@ class LocalFirewallService:VpnService() {
                 .addAddress("198.18.0.1",32).addAddress("fd42:616d:6172::1",128)
                 .addAllowedApplication(pkg).setBlocking(false)
             if(forwardUdp)builder.setMtu(1500).setUnderlyingNetworks(arrayOf(requireNotNull(network)))
-            if(route==null)builder.addRoute("0.0.0.0",0).addRoute("::",0)
-            else builder.addRoute(route.substringBefore('/'),route.substringAfter('/').toInt())
+            if(routes.isEmpty())builder.addRoute("0.0.0.0",0).addRoute("::",0)
+            else routes.forEach{route->builder.addRoute(route.substringBefore('/'),route.substringAfter('/').toInt())}
             val minutes=intent.getIntExtra("minutes",0)
             check(minutes in setOf(0,15,30,60)&&(!forwardUdp||minutes!=0)){"Invalid time limit"}
             check(!readVpnPolicy(this).startupBlocked){"VPN conflict or policy changed"}
@@ -182,16 +191,17 @@ class LocalFirewallService:VpnService() {
             val inspectDns=observe&&intent.getBooleanExtra("inspect_dns",false)
             val evidenceToken=DiscardEvidence.reset(if(observe)pkg else null,inspectDns)
             active=true
-            val udpToken=if(udpHost!=null)UdpEvidence.begin(pkg,udpHost)else 0L
-            FirewallState.update(if(forwardUdp)"Selected-host IPv4/IPv6 UDP forwarding established" else if(route==null)"VPN established; selected app routed to discard" else "VPN established; selected host route: $route",pkg,deadline)
+            val udpToken=if(forwardUdp)UdpEvidence.begin(pkg,udpHosts.joinToString(", "))else 0L
+            FirewallState.update(if(forwardUdp)"Selected-host IPv4/IPv6 UDP forwarding established" else if(routes.isEmpty())"VPN established; selected app routed to discard" else "VPN established; selected host route: "+routes.single(),pkg,deadline)
             worker=Thread({
                 val poll=StructPollfd().apply{this.fd=fd.fileDescriptor;events=OsConstants.POLLIN.toShort()}
                 val buffer=ByteArray(65575)
+                val pollSet=arrayOf(poll)
                 var nextSample=0L
                 var nextTransportCheck=0L
                 var forwarder:UdpForwarder?=null
                 try {
-                    if(udpHost!=null)forwarder=UdpForwarder(this,pkg,udpHost,requireNotNull(network),fd.fileDescriptor,udpToken,foregroundOnly)
+                    if(forwardUdp)forwarder=UdpForwarder(this,pkg,udpHosts,requireNotNull(network),fd.fileDescriptor,udpToken,foregroundOnly)
                     while(active&&tunnel===fd) {
                         if(active&&tunnel===fd)forwarder?.tick()
                         val nowElapsed=android.os.SystemClock.elapsedRealtime()
@@ -207,7 +217,7 @@ class LocalFirewallService:VpnService() {
                             break
                         }
                         poll.revents=0
-                        if(Os.poll(arrayOf(poll),if(forwardUdp)50 else 1000)<=0)continue
+                        if(Os.poll(pollSet,forwarder?.pollTimeoutMs() ?: 1000)<=0)continue
                         if(poll.revents.toInt() and (OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL)!=0) error("Tunnel unavailable")
                         try {
                             val n=Os.read(fd.fileDescriptor,buffer,0,buffer.size)
