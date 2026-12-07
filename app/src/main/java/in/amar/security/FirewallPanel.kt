@@ -20,7 +20,7 @@ internal fun FirewallStatusPanel() {
     Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Text("Local firewall: "+state.phase,style=MaterialTheme.typography.bodyMedium)
         state.target?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
-        if(state.expiresElapsed!=null)Text("Time-limited block · ends automatically while service runs",style=MaterialTheme.typography.bodySmall)
+        if(state.expiresElapsed!=null)Text("Time-limited session · ends automatically while service runs",style=MaterialTheme.typography.bodySmall)
         if(state.target!=null || state.phase=="Starting") {
             OutlinedButton(onClick={
                 context.stopService(Intent(context,LocalFirewallService::class.java))
@@ -88,18 +88,18 @@ internal fun FirewallPanel(app:AppEntry) {
         Text("Routes only this selected app to a local discard tunnel. No remote server or packet logging. Other apps normally bypass it. Not yet device-certified.",style=MaterialTheme.typography.bodySmall)
         if(!checked)Text("Checking app eligibility…")
         else if(!eligible)Text("Not eligible: system, protected, shared UID or identity evidence unavailable.")
-        Row{Checkbox(checked=forwardUdp,onCheckedChange={forwardUdp=it;if(it){singleHost=true;observe=false;inspectDns=false;if(minutes==0)minutes=15}else foregroundOnly=false},enabled=!pending&&state.target==null&&state.phase!="Starting");Text("Experimental IPv4/IPv6 UDP forwarding test")}
-        if(forwardUdp)Text("One numeric IPv4 or IPv6 destination only. Other destinations should bypass the tunnel. TCP, fragments, IPv6 extension headers and oversized packets are not forwarded. Live socket evidence is not a full connection inventory.",style=MaterialTheme.typography.bodySmall)
+        Row{Checkbox(checked=forwardUdp,onCheckedChange={forwardUdp=it;if(it){singleHost=true;observe=false;inspectDns=false;if(minutes==0)minutes=15}else {foregroundOnly=false;host=host.substringBefore(',').take(45)}},enabled=!pending&&state.target==null&&state.phase!="Starting");Text("Experimental IPv4/IPv6 UDP forwarding test")}
+        if(forwardUdp)Text("Up to eight explicit numeric IPv4 or IPv6 destinations. Other destinations should bypass the tunnel. TCP, fragments, IPv6 extension headers and oversized packets are not forwarded. Live socket evidence is not a full connection inventory.",style=MaterialTheme.typography.bodySmall)
         if(forwardUdp){
             Row{Checkbox(checked=foregroundOnly,onCheckedChange={foregroundOnly=it},enabled=!pending&&state.target==null&&state.phase!="Starting");Text("Forward UDP only with recent foreground evidence")}
             if(foregroundOnly)Text("Requires Usage Access. Recent activity evidence is checked approximately every second; screen lock, another observed foreground app, missing or older-than-2-minute evidence blocks forwarding and closes sockets. Long uninterrupted use may be blocked too. Multi-window and OS event delays limit accuracy.",style=MaterialTheme.typography.bodySmall)
         }
-        Row{Checkbox(checked=singleHost,onCheckedChange={singleHost=it},enabled=!forwardUdp&&!pending&&state.target==null&&state.phase!="Starting");Text(if(forwardUdp)"Forward UDP for one numeric IP" else "Block only one numeric IP")}
+        Row{Checkbox(checked=singleHost,onCheckedChange={singleHost=it},enabled=!forwardUdp&&!pending&&state.target==null&&state.phase!="Starting");Text(if(forwardUdp)"Forward UDP for selected numeric IPs" else "Block only one numeric IP")}
         if(singleHost){
-            OutlinedTextField(value=host,onValueChange={host=it.take(45)},singleLine=true,enabled=!pending&&state.target==null&&state.phase!="Starting",label={Text("IPv4 or IPv6 destination")})
-            Text("No DNS name or CIDR. Other routes are intended to bypass this tunnel; OEM behavior and DNS/shared-IP effects require testing.",style=MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value=host,onValueChange={host=it.take(if(forwardUdp)384 else 45)},singleLine=!forwardUdp,enabled=!pending&&state.target==null&&state.phase!="Starting",label={Text(if(forwardUdp)"IPv4/IPv6 destinations, comma separated" else "IPv4 or IPv6 destination")})
+            Text("No DNS name or CIDR; no duplicate hosts. Other routes are intended to bypass this tunnel; OEM behavior and DNS/shared-IP effects require testing.",style=MaterialTheme.typography.bodySmall)
         }
-        OutlinedButton(enabled=eligible && (!singleHost||NativeCore.numericHostRoute(host.trim())!=null) && !pending && state.target==null && state.phase!="Starting",onClick={confirm=true}){
+        OutlinedButton(enabled=eligible && (!singleHost||(if(forwardUdp)selectedUdpRoutes(host)!=null else NativeCore.numericHostRoute(host.trim())!=null)) && !pending && state.target==null && state.phase!="Starting",onClick={confirm=true}){
             Text(if(forwardUdp)"Start UDP forwarding test" else if(singleHost)"Block selected destination" else "Block selected app internet")
         }
         Text("Transport",style=MaterialTheme.typography.titleSmall)
@@ -143,7 +143,7 @@ internal fun FirewallPanel(app:AppEntry) {
         if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text((if(forwardUdp)"Test UDP forwarding for " else "Block internet for ")+app.label+"?")},
-        text={Text(if(forwardUdp)"For ${app.label}, forward supported IPv4 or IPv6 UDP datagrams only to ${host.trim()} using protected local sockets on the currently visible network. Other protocols to that address may stop working. Android may replace another VPN. Stop ends the session and clears its counters. No always-on or lockdown. Foreground-only evidence gate: $foregroundOnly. Duration: ${if(minutes==0)"manual stop"else "$minutes minutes"}." else "This discards routed traffic for the selected app while the local VPN is active. Scope: ${if(singleHost)host.trim() else "all IPv4 and IPv6 destinations"}. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. Transport: $transport; on change or ambiguous evidence the selected-transport session stops. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled IPs are kept only in memory until stop. If DNS inspection is separately selected, up to 64 query names are kept in memory; names may reveal private interests. No data is exported or sent.")},
+        text={Text(if(forwardUdp)"For ${app.label}, forward supported IPv4 or IPv6 UDP datagrams only to these explicit numeric destinations: ${host.trim()}. Use protected local sockets on the currently visible network. Other protocols to those addresses may stop working. Android may replace another VPN. Stop ends the session and clears its counters. No always-on or lockdown. Foreground-only evidence gate: $foregroundOnly. Duration: ${if(minutes==0)"manual stop"else "$minutes minutes"}." else "This discards routed traffic for the selected app while the local VPN is active. Scope: ${if(singleHost)host.trim() else "all IPv4 and IPv6 destinations"}. Notifications and sync may stop. Android permits only one VPN per profile; this may replace another VPN. Stop the firewall to remove the block. Duration: ${if(minutes==0)"until manually stopped" else "$minutes minutes (best effort while service runs)"}. No timed restart. Transport: $transport; on change or ambiguous evidence the selected-transport session stops. No always-on or lockdown mode is supported. If destination inspection is selected, up to 128 sampled IPs are kept only in memory until stop. If DNS inspection is separately selected, up to 64 query names are kept in memory; names may reveal private interests. No data is exported or sent.")},
         confirmButton={TextButton(onClick={
             confirm=false
             runCatching {
