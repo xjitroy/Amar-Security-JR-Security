@@ -21,5 +21,7 @@ interface IBackgroundProbe {
     String changeSystemTrial(String packageName, int uid, String signature, long updated, boolean restrict) = 18;
     String removeSystemTrial(String packageName, int uid, String signature, long updated, long version) = 19;
     String changePrivateDns(String expected, String desired) = 20;
+    String readHibernation(String packageName, int uid, String signature, long updated) = 21;
+    String changeHibernation(String packageName, int uid, String signature, long updated, boolean expected, boolean desired) = 22;
     void destroy() = 16777114;
 }

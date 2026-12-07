@@ -287,6 +287,7 @@ class MainActivity: ComponentActivity() {
                         "activity" -> item(key="activity-"+a.packageName+"-"+a.lastUpdated){
                             ActivityHistoryPanel(a)
                             UsageReviewPanel(a)
+                            HibernationPanel(a,setupState==ShizukuState.READY)
                             BatteryEvidencePanel(a,setupState==ShizukuState.READY)
                         }
                         "components" -> {

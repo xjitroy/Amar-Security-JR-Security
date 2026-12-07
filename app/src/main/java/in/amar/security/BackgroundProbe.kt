@@ -368,6 +368,44 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
         }catch(_:Exception){return "UNCERTAIN"}
         finally{Binder.restoreCallingIdentity(token)}
     }
+    // AOSP per-user shell interface. No global hibernation, permission reset,
+    // device-config change, or guessed OEM command. Mutations are debug qualification only.
+    private fun hibernationEligible(pkg:String,uid:Int,sig:String,updated:Long):Boolean =
+        standbyEligible(pkg,uid,sig,updated)&&
+            lifecycleState(context,pkg,uid,sig,updated)?.enabledSetting in setOf(0,1)
+    private fun hibernationRead(pkg:String):Boolean? =
+        parseHibernationState(runBounded(listOf("/system/bin/cmd","app_hibernation","get-state","--user","0",pkg),8192))
+    @Synchronized override fun readHibernation(packageName:String,uid:Int,signature:String,updated:Long):String?{
+        if(!callerAllowed()||!validPackage(packageName))return null
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!hibernationEligible(packageName,uid,signature,updated))return null
+            val state=hibernationRead(packageName) ?: return null
+            return state.toString().takeIf{hibernationEligible(packageName,uid,signature,updated)}
+        }catch(_:Exception){return null}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
+    @Synchronized override fun changeHibernation(packageName:String,uid:Int,signature:String,updated:Long,expected:Boolean,desired:Boolean):String{
+        if(!callerAllowed()||!validPackage(packageName)||expected==desired||
+            context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE==0)return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            fun eligible()=hibernationEligible(packageName,uid,signature,updated)&&
+                (!desired||standbyRead(packageName) in setOf(40,45))
+            if(!eligible())return "REJECTED"
+            if(hibernationRead(packageName)!=expected)return "STALE"
+            if(!eligible())return "REJECTED"
+            val command=runBounded(listOf("/system/bin/cmd","app_hibernation","set-state","--user","0",packageName,desired.toString()),8192)
+            if(!hibernationEligible(packageName,uid,signature,updated))return "UNCERTAIN"
+            val actual=hibernationRead(packageName)
+            return when{
+                actual==desired&&command!=null->"VERIFIED"
+                actual==expected->"UNCHANGED"
+                else->"UNCERTAIN"
+            }
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -379,7 +417,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(15)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(16)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}

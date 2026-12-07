@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hib_title">Android অ্যাপ হাইবারনেশন</string>
+    <string name="hib_notice">Android-এর প্রকৃত per-user হাইবারনেশন অবস্থা পড়ুন। অসমর্থিত বা সুরক্ষিত অ্যাপের অবস্থা অজানা থাকবে। এটি OEM অটোস্টার্ট বদলায় না।</string>
+    <string name="hib_api">Android 12 বা পরবর্তী সংস্করণ প্রয়োজন।</string>
+    <string name="hib_read_only">বাস্তব ফোনে নিয়ন্ত্রিত পরীক্ষা সফল না হওয়া পর্যন্ত production-এ শুধু অবস্থা দেখা যাবে।</string>
+    <string name="hib_on">হাইবারনেশন: চালু</string>
+    <string name="hib_off">হাইবারনেশন: বন্ধ</string>
+    <string name="hib_unknown">হাইবারনেশন: অজানা / অসমর্থিত</string>
+    <string name="hib_refresh">প্রকৃত অবস্থা পড়ুন</string>
+    <string name="hib_wake">হাইবারনেশন বন্ধ (পরীক্ষা)</string>
+    <string name="hib_sleep">হাইবারনেশন চালু (পরীক্ষা)</string>
+    <string name="hib_warning">শুধু অস্থায়ী সাধারণ পরীক্ষামূলক অ্যাপে ব্যবহার করুন। চলমান কাজ বন্ধ হতে পারে, ক্যাশ মুছতে পারে এবং বার্তা ব্যাহত হতে পারে। বন্ধ করলে ক্যাশ বা চলমান কাজ ফেরে না। চালু করতে Rare/Restricted standby তথ্য প্রয়োজন। গ্লোবাল সেটিং বদলাবে না।</string>
+    <string name="hib_type">সঠিক প্যাকেজ নাম লিখুন</string>
+    <string name="hib_verified">নির্ধারিত হাইবারনেশন অবস্থা স্বাধীনভাবে যাচাই হয়েছে।</string>
+    <string name="hib_rejected">সুরক্ষিত, পরিবর্তিত বা অসমর্থিত অ্যাপ; যাচাইকৃত পরিবর্তন নেই।</string>
+    <string name="hib_unchanged">আসল অবস্থা অপরিবর্তিত।</string>
+    <string name="hib_uncertain">ফলাফল অনিশ্চিত; আবার চেষ্টা করার আগে সেটিংস ও অবস্থা যাচাই করুন।</string>
+</resources>

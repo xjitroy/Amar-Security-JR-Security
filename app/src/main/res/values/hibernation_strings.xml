@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hib_title">Android app hibernation</string>
+    <string name="hib_notice">Read the actual per-user AOSP hibernation flag. Unsupported or protected targets remain unknown. This does not change OEM Autostart.</string>
+    <string name="hib_api">Android 12 or later required.</string>
+    <string name="hib_read_only">Production is read-only until the controlled mutation test passes on a real device.</string>
+    <string name="hib_on">Hibernation: On</string>
+    <string name="hib_off">Hibernation: Off</string>
+    <string name="hib_unknown">Hibernation: Unknown / unsupported</string>
+    <string name="hib_refresh">Read actual state</string>
+    <string name="hib_wake">Exit hibernation (test)</string>
+    <string name="hib_sleep">Hibernate app (test)</string>
+    <string name="hib_warning">Use a disposable ordinary test app only. Entering hibernation may stop work, remove cache and interrupt messages; waking cannot restore cleared cache or running tasks. Enable requires Rare/Restricted standby evidence. No global settings change.</string>
+    <string name="hib_type">Type exact package name</string>
+    <string name="hib_verified">Requested hibernation flag independently confirmed.</string>
+    <string name="hib_rejected">Protected, stale or unsupported target; no verified change.</string>
+    <string name="hib_unchanged">Original flag still reported.</string>
+    <string name="hib_uncertain">Result uncertain; inspect Android settings and refresh before retry.</string>
+</resources>
