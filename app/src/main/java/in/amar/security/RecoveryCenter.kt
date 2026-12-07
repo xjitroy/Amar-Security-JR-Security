@@ -7,12 +7,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
 internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
     val context=LocalContext.current
     val store=remember(context){BackgroundChangeStore(context)}
+    val freezeStore=remember(context){FreezeStore(context)}
+    val scope=rememberCoroutineScope()
+    var freezes by remember{mutableStateOf<FreezeStore.Listing?>(null)}
+    var usage by remember{mutableStateOf<UsageEvidence?>(null)}
+    var recoveryMessage by remember{mutableStateOf("")}
     var revision by remember{mutableIntStateOf(0)}
     var listing by remember{mutableStateOf<RecoveryListing?>(null)}
     var apps by remember{mutableStateOf<Map<String,AppEntry>>(emptyMap())}
@@ -22,6 +28,8 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
         busy=true;error=false
         try{
             listing=store.listRecovery()
+            freezes=freezeStore.listRecovery()
+            usage=withContext(Dispatchers.IO){readUsageEvidence(context)}
             apps=withContext(Dispatchers.IO){inventory(context).associateBy{it.packageName}}
         }catch(e:kotlinx.coroutines.CancellationException){throw e}
         catch(_:Exception){error=true}
@@ -36,6 +44,31 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(error)Text("Recovery evidence unavailable; no records modified.")
+        freezes?.let{data->
+            Text("Freeze recovery",style=MaterialTheme.typography.titleMedium)
+            Text("${data.records.size} saved · ${data.unreadable} unreadable")
+            OutlinedButton(enabled=!busy,onClick={
+                busy=true
+                scope.launch{
+                    try{val n=freezeStore.reconcileExpired();recoveryMessage="$n expired records resolved. Other records remain if identity or Shizuku is unavailable."}
+                    catch(e:kotlinx.coroutines.CancellationException){throw e}
+                    catch(_:Exception){recoveryMessage="Expired recovery unavailable; records retained"}
+                    finally{busy=false;revision++}
+                }
+            }){Text("Restore eligible expired freezes")}
+            if(recoveryMessage.isNotBlank())Text(recoveryMessage,style=MaterialTheme.typography.bodySmall)
+            for(r in data.records){
+                val app=apps[r.pkg]
+                ElevatedCard(Modifier.fillMaxWidth()){
+                    Column(Modifier.padding(12.dp)){
+                        Text(app?.label ?: r.pkg)
+                        Text("Previous enabled state: ${r.original} · ${r.phase}")
+                        Text(if(r.expiresElapsed!=null)"Timed recovery record" else "Manual recovery record")
+                        OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open freeze recovery")}
+                    }
+                }
+            }
+        }
         listing?.let{data->
             Text("${data.records.size} saved · ${data.unreadable} unreadable")
             for(record in data.records){
@@ -45,6 +78,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                         Text(app?.label ?: record.pkg,style=MaterialTheme.typography.titleSmall)
                         Text(record.pkg,style=MaterialTheme.typography.bodySmall)
                         Text("${record.before} → ${record.after} · ${record.phase}")
+                        if(app!=null&&record.matches(app)&&record.after=="ignore"&&usage?.lastUsedMs?.get(record.pkg)?.let{it>record.created&&it<=System.currentTimeMillis()}==true)Text("App use reported after restriction; consider reviewing Undo.",style=MaterialTheme.typography.bodySmall)
                         Text(if(app!=null&&record.matches(app))"Installed identity matches" else "Missing or changed identity; no automatic restore")
                         OutlinedButton(enabled=!busy&&!error&&app!=null&&record.matches(app),onClick={app?.let(onOpen)}){
                             Text("Open recovery controls")
