@@ -22,20 +22,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun trustedHandler(c:Context,a:ActivityInfo):Boolean =
+internal fun trustedHandler(c:Context,a:ActivityInfo):Boolean =
     a.exported && a.enabled && a.applicationInfo.enabled &&
         a.applicationInfo.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)!=0 &&
         (a.permission.isNullOrEmpty() || c.checkSelfPermission(a.permission)==PackageManager.PERMISSION_GRANTED)
 
 @Suppress("DEPRECATION")
-private fun matchingTarget(c:Context,app:AppEntry):Boolean=runCatching{
+internal fun matchingTarget(c:Context,app:AppEntry):Boolean=runCatching{
     val info=c.packageManager.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
     currentUser(app.uid)&&app.signatureSha256!=null&&info.applicationInfo?.uid==app.uid&&
         info.lastUpdateTime==app.lastUpdated&&signingDigest(info)==app.signatureSha256
 }.getOrDefault(false)
 
 @Suppress("DEPRECATION")
-private fun reviewIntent(c:Context,app:AppEntry,details:Boolean):Pair<Intent,Boolean>?{
+internal fun reviewIntent(c:Context,app:AppEntry,details:Boolean):Pair<Intent,Boolean>?{
     if(!matchingTarget(c,app))return null
     val pm=c.packageManager
     if(!details){
@@ -61,6 +61,8 @@ private fun reviewIntent(c:Context,app:AppEntry,details:Boolean):Pair<Intent,Boo
     val scope=rememberCoroutineScope()
     var message by remember(app.packageName,app.lastUpdated){mutableStateOf<Int?>(null)}
     var desired by remember(app.packageName,app.lastUpdated){mutableStateOf<Boolean?>(null)}
+    var secondWarning by remember(app.packageName,app.lastUpdated){mutableStateOf(false)}
+    val important=autostartWarning(app.packageName,app.protectionStatus,app.system)
     var busy by remember(app.packageName,app.lastUpdated){mutableStateOf(false)}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){
         message=R.string.oem_return
@@ -93,11 +95,12 @@ private fun reviewIntent(c:Context,app:AppEntry,details:Boolean):Pair<Intent,Boo
         Text(Build.MANUFACTURER+" "+Build.MODEL+" · Android API "+Build.VERSION.SDK_INT,style=MaterialTheme.typography.bodySmall)
         Text(app.label+" · "+app.packageName,style=MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.oem_unknown),style=MaterialTheme.typography.bodySmall)
+        if(important) Text(stringResource(R.string.oem_important_warning),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.oem_direct_unavailable),style=MaterialTheme.typography.bodySmall)
-        OutlinedButton(enabled=!busy,onClick={desired=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        OutlinedButton(enabled=!busy,onClick={secondWarning=false;desired=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             Text(stringResource(R.string.oem_enable_request))
         }
-        OutlinedButton(enabled=!busy,onClick={desired=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        OutlinedButton(enabled=!busy,onClick={secondWarning=false;desired=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
             Text(stringResource(R.string.oem_disable_request))
         }
         TextButton(enabled=!busy,onClick={open(true)},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.oem_app_settings))}
@@ -106,8 +109,11 @@ private fun reviewIntent(c:Context,app:AppEntry,details:Boolean):Pair<Intent,Boo
     }
     desired?.let{enable->
         AlertDialog(onDismissRequest={desired=null},title={Text(stringResource(if(enable)R.string.oem_enable_request else R.string.oem_disable_request))},
-            text={Text(stringResource(if(enable)R.string.oem_enable_instruction else R.string.oem_disable_instruction,app.label))},
-            confirmButton={TextButton(onClick={desired=null;open(false)}){Text(stringResource(R.string.oem_open))}},
+            text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(stringResource(if(enable)R.string.oem_enable_instruction else R.string.oem_disable_instruction,app.label))
+                if(!enable&&important)Text(stringResource(if(secondWarning)R.string.oem_confirm_risk else R.string.oem_important_warning),color=MaterialTheme.colorScheme.error)
+            }},
+            confirmButton={TextButton(onClick={if(!enable&&important&&!secondWarning)secondWarning=true else {desired=null;open(false)}}){Text(stringResource(if(!enable&&important&&!secondWarning)R.string.oem_continue else R.string.oem_open))}},
             dismissButton={TextButton(onClick={desired=null}){Text(stringResource(android.R.string.cancel))}})
     }
 }

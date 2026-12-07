@@ -19,3 +19,13 @@ internal fun autostartRoutes(manufacturer:String,brand:String):List<AutostartRou
         else -> emptyList()
     }
 }
+
+/** Advisory only. Never deny a native-settings review based on importance.
+ * Known packages/roles are indicators; actual dependency on autostart is unknown.
+ */
+internal fun autostartWarning(pkg:String,protection:String?,system:Boolean,roles:Set<String> = emptySet()):Boolean =
+    system || pkg in roles || protection?.startsWith("Protected",ignoreCase=true)==true ||
+        pkg in setOf("com.whatsapp","com.whatsapp.w4b","org.telegram.messenger",
+            "org.thoughtcrime.securesms","com.facebook.orca","com.google.android.apps.messaging",
+            "com.android.mms","com.microsoft.teams","jp.naver.line.android","com.tencent.mm",
+            "com.viber.voip","com.google.android.gm","com.microsoft.office.outlook")

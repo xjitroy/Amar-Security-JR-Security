@@ -171,7 +171,7 @@ class MainActivity: ComponentActivity() {
         val compact=screenWidth<380 || fontScale>1.35f
         val sidePadding=maxOf(16.dp,((screenWidth-840)/2).dp)
         BackHandler(enabled=selected!=null||page!="Home") {
-            if(selected!=null){selected=null;recoverySection=null} else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review"))reviewOrigin else "Home";filter="All";query=""}
+            if(selected!=null){selected=null;recoverySection=null} else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review","Bulk Autostart"))reviewOrigin else "Home";filter="All";query=""}
         }
         val browseListState=rememberLazyListState()
         val detailListState=key(selected?.packageName,selected?.lastUpdated,detailSection){rememberLazyListState()}
@@ -315,6 +315,7 @@ class MainActivity: ComponentActivity() {
                             }
                         }
                         item { Tile(stringResource(R.string.exp_power_saver),stringResource(R.string.exp_power_detail)){page="Power Saver"} }
+                        item { Tile(stringResource(R.string.oem_title),stringResource(R.string.oem_bulk_detail)){page="Autostart"} }
                         item { Text("Battery: $percent · Installed packages: ${list?.size?.toString() ?: "Not yet read"}"); Text("Device-reported battery level; no estimated savings.") }
                         item { Tile(stringResource(R.string.exp_security),stringResource(R.string.exp_security_detail)){page="Security"} }
                         item { FirewallStatusPanel() }
@@ -326,9 +327,10 @@ class MainActivity: ComponentActivity() {
                         item { Tile(stringResource(R.string.exp_network_power),stringResource(R.string.exp_network_power_detail)){page="Monitor"} }
                         item { Tile(stringResource(R.string.exp_power_history),stringResource(R.string.exp_power_history_detail)){page="Power History"} }
                     }
-                    "Apps","Background Activity","Notifications","Power Saver" -> {
-                        item { Text(stringResource(pageLabel(page)),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
-                            if(page!="Apps") Text("Scoped AOSP background control is available for eligible targets; device support remains unverified. Native settings remain available.")
+                    "Apps","Background Activity","Notifications","Power Saver","Autostart" -> {
+                        item { Text(stringResource(if(page=="Autostart")R.string.oem_title else pageLabel(page)),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
+                            if(page=="Autostart") Text(stringResource(R.string.oem_bulk_detail))
+                            else if(page!="Apps") Text("Scoped AOSP background control is available for eligible targets; device support remains unverified. Native settings remain available.")
                             if(page=="Power Saver") {
                                 Text("Profile preview",style=MaterialTheme.typography.titleMedium)
                                 listOf(listOf("Balanced","Intelligent"),listOf("Maximum","Custom"),listOf("Gaming","Work","Night")).forEach { group ->
@@ -372,6 +374,9 @@ class MainActivity: ComponentActivity() {
                                 Text("${checked.size} selected",style=MaterialTheme.typography.bodySmall)
                                 if(checked.isNotEmpty()) {
                                     val selection=filtered.filter { it.packageName in checked }
+                                    if(page=="Autostart") {
+                                        Button(onClick={reviewTargets=selection.toList();reviewOrigin=page;page="Bulk Autostart"}) { Text(stringResource(R.string.oem_bulk_review,selection.size)) }
+                                    }
                                     Text("System apps requiring review: ${selection.count { it.system }}")
                                     Text("Protected roles: ${selection.count { it.protectionStatus?.startsWith("Protected")==true }}")
                                     if(page=="Background Activity" || page=="Power Saver" || page=="Notifications"){
@@ -436,6 +441,7 @@ class MainActivity: ComponentActivity() {
                         if(findings.isEmpty()) item { Text("No reported indicators; this is not a clean-device guarantee.") }
                         if(list?.any{it.findings==null}!=false) item { Text("Coverage incomplete: native audit unavailable for some or all apps.") }
                     }
+                    "Bulk Autostart" -> { item { OemBulkPanel(reviewTargets){page=reviewOrigin} } }
                     "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY,if(reviewOrigin=="Power Saver")powerProfile else null,usage.foregroundMs){page=reviewOrigin} } }
                     "Notification Review" -> { item { NotificationReviewPanel(reviewTargets){page=reviewOrigin} } }
                     "Bulk Notifications" -> { item { BulkNotificationPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
