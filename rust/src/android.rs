@@ -114,3 +114,12 @@ pub extern "system" fn Java_in_amar_security_NativeCore_profileTarget(
     });
     crate::profiles::aosp_target(d).and_then(|v|env.new_string(v).ok()).map(|v|v.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_notificationState(
+    mut env:JNIEnv,_obj:JObject,raw:JString,package:JString
+)->jstring{
+    let raw:String=match env.get_string(&raw){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    let package:String=match env.get_string(&package){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
+    crate::notification::writable_state(&raw,&package).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
