@@ -301,6 +301,33 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
         }catch(_:Exception){return "UNCERTAIN"}
         finally{Binder.restoreCallingIdentity(token)}
     }
+    private fun systemTrialEligible(pkg:String,uid:Int,sig:String,updated:Long):Boolean=
+        context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE!=0 &&
+            reviewSystemApp(context,pkg,uid,sig,updated).candidate
+    @Synchronized override fun readSystemTrial(packageName:String,uid:Int,signature:String,updated:Long):String?{
+        if(!callerAllowed()||!validPackage(packageName))return null
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!systemTrialEligible(packageName,uid,signature,updated))return null
+            val state=command(packageName)?.let(NativeCore::systemTrialEvidence)
+            return state.takeIf{systemTrialEligible(packageName,uid,signature,updated)}
+        }finally{Binder.restoreCallingIdentity(token)}
+    }
+    @Synchronized override fun changeSystemTrial(packageName:String,uid:Int,signature:String,updated:Long,restrict:Boolean):String{
+        if(!callerAllowed()||!validPackage(packageName))return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!systemTrialEligible(packageName,uid,signature,updated))return "REJECTED"
+            val before=if(restrict)"default_allow"else "ignore"
+            val after=if(restrict)"ignore"else "default_allow"
+            if(command(packageName)?.let(NativeCore::systemTrialEvidence)!=before)return "STALE"
+            if(!systemTrialEligible(packageName,uid,signature,updated))return "REJECTED"
+            runBounded(listOf("/system/bin/cmd","appops","set","--user","0",packageName,"RUN_ANY_IN_BACKGROUND",if(restrict)"ignore"else "default"),8192)
+            if(!systemTrialEligible(packageName,uid,signature,updated))return "UNCERTAIN"
+            return when(command(packageName)?.let(NativeCore::systemTrialEvidence)){after->"VERIFIED";before->"UNCHANGED";else->"UNCERTAIN"}
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -312,7 +339,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(12)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(13)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
