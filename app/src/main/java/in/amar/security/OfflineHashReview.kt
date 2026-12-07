@@ -56,7 +56,10 @@ internal suspend fun scanOfflineHashes(c:Context,apps:List<AppEntry>):OfflineHas
             complete++
         }
         val bits=offlineMatchBits(hashes,db.hashes)
-        if(bits!=0)hits.add(OfflineHit(a,bits,finished))
+        if(bits!=0){
+            hits.add(OfflineHit(a,bits,finished))
+            SecurityAlerts.report(c,SimpleFinding(a.packageName+":offline-ioc",a.label,"Exact APK SHA-256 research indicator: "+offlineSourceNames(bits)+". Review the evidence; not proof of abuse.",a,"Security",1000.0))
+        }
     }
     if(sorted.isNotEmpty())nextStart=(start+maxOf(1,advance)).mod(sorted.size)
     return OfflineHashReview(hits,complete,attempted,apps.size,db.hashes.size)

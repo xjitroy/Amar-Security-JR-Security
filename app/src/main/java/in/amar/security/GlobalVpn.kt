@@ -155,6 +155,7 @@ class GlobalVpnControllerService:Service() {
                             val observed=VpnExitCountry.observe(this)
                             if(stopping.get())break
                             if(observed!=VpnExitCountry.expected(country)){
+                                if(observed!=null)SecurityAlerts.report(this,SimpleFinding("vpn:country-mismatch","VPN exit country mismatch","Selected "+country.label+"; observed IP country "+observed+". The server is rejected; retry stays in selected country.",category="Security"))
                                 publish(GlobalVpnStatus(country,if(observed==null)"country_unknown" else "country_mismatch",attempt))
                                 break
                             }

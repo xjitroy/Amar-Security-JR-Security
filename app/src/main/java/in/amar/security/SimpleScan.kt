@@ -68,7 +68,11 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     val checks=mutableListOf<Boolean?>()
     var reviewed=0
     var reviewedRisk=0
-    fun add(key:String,label:String,detail:String,app:AppEntry?=null,category:String="Security",weight:Double=0.0){findings.add(SimpleFinding(key,label,detail,app,category,weight))}
+    fun add(key:String,label:String,detail:String,app:AppEntry?=null,category:String="Security",weight:Double=0.0){
+        val f=SimpleFinding(key,label,detail,app,category,weight)
+        findings.add(f)
+        SecurityAlerts.report(c,f)
+    }
     val lock=runCatching{c.getSystemService(KeyguardManager::class.java)?.isDeviceSecure}.getOrNull()
     checks.add(lock)
     if(lock==false)add("lock","Screen lock missing","No secure PIN, password or pattern reported.")

@@ -17,7 +17,7 @@ internal object SmartScanEvents{
                 val pkg=intent.data?.schemeSpecificPart?:return
                 if(pkg==c.packageName)return
                 val pending=goAsync()
-                scope.launch{try{SimpleSchedule.requestEvent(c)}finally{pending.finish()}}
+                scope.launch{try{SimpleSchedule.requestEvent(c,install=true)}finally{pending.finish()}}
             }
         }
         registered=runCatching{

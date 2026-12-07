@@ -85,7 +85,10 @@ internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):Patt
             if(verifiedApkPaths(c,a)!=paths||stamps(paths)!=before)continue
             if(result>=0){
                 if(patternCache[key]?.result!=result||patternCache[key]?.expires?.let{it<SystemClock.elapsedRealtime()}!=false)patternCache[key]=PatternCache(result,SystemClock.elapsedRealtime()+1800000L)
-                checked++;if(result==1)hits.add(a)
+                checked++;if(result==1){
+                    hits.add(a)
+                    SecurityAlerts.report(c,SimpleFinding(a.packageName+":yara-ioc",a.label,"Local YARA-X match: Amnesty Security Lab NoviSpy DEX pattern. Investigate; match is not proof of infection.",a,"Security",900.0))
+                }
             }
         }
         return PatternReview(hits,checked,candidates.size,false)

@@ -44,6 +44,12 @@ class MainActivity: ComponentActivity() {
     private var openRevision by mutableIntStateOf(0)
     private var networkOpenRevision by mutableIntStateOf(0)
     private var wipeOpenRevision by mutableIntStateOf(0)
+    private var alertOpenRevision by mutableIntStateOf(0)
+    private var alertId by mutableStateOf<String?>(null)
+    private fun receiveAlert(intent:Intent){
+        val id=intent.getStringExtra("security_alert_id")?.takeIf{it.matches(Regex("[a-f0-9]{64}"))}?:return
+        alertId=id;alertOpenRevision++
+    }
     private val binderReceived=Shizuku.OnBinderReceivedListener { runOnUiThread { revision++ } }
     private val binderDead=Shizuku.OnBinderDeadListener { runOnUiThread { revision++ } }
     private val permissionResult=Shizuku.OnRequestPermissionResultListener { _,_ -> runOnUiThread { revision++ } }
@@ -51,6 +57,7 @@ class MainActivity: ComponentActivity() {
         super.onCreate(savedInstanceState)
         if(intent.getBooleanExtra("open_network_review",false))networkOpenRevision++
         if(intent.getBooleanExtra("open_free_space_wipe",false))wipeOpenRevision++
+        receiveAlert(intent)
         Shizuku.addBinderReceivedListenerSticky(binderReceived)
         Shizuku.addBinderDeadListener(binderDead)
         Shizuku.addRequestPermissionResultListener(permissionResult)
@@ -58,7 +65,7 @@ class MainActivity: ComponentActivity() {
             var theme by remember { mutableStateOf(ExperiencePreferences.theme(this@MainActivity)) }
             SecurityTheme(if(theme=="system")"dynamic" else theme) {
                 QuickEntrance {
-                    SimpleDashboard(revision,inventoryRevision,openRevision,networkOpenRevision,wipeOpenRevision)
+                    SimpleDashboard(revision,inventoryRevision,openRevision,networkOpenRevision,wipeOpenRevision,alertOpenRevision,alertId)
                 }
             }
         }
@@ -68,6 +75,7 @@ class MainActivity: ComponentActivity() {
         setIntent(intent)
         if(intent.getBooleanExtra("open_network_review",false))networkOpenRevision++
         if(intent.getBooleanExtra("open_free_space_wipe",false))wipeOpenRevision++
+        receiveAlert(intent)
     }
     override fun onStart(){super.onStart();openRevision++;IocUpdates.appOpened(applicationContext)}
     override fun onResume() { super.onResume(); revision++; inventoryRevision++ }

@@ -38,17 +38,17 @@ internal object SimpleSchedule{
         val js=c.getSystemService(JobScheduler::class.java)?:return false
         return js.getPendingJob(SMART_JOB)!=null||set(c,mode)
     }
-    @Synchronized fun requestEvent(c:Context):Boolean{
+    @Synchronized fun requestEvent(c:Context,install:Boolean=false):Boolean{
         if(mode(c)!="auto")return false
         val js=c.getSystemService(JobScheduler::class.java)?:return false
         if(js.getPendingJob(EVENT_JOB)!=null)return true
         val now=System.currentTimeMillis()
         val last=prefs(c).getLong("last_event",0L)
-        if(last>now||now-last<900000L)return false
+        if(!install&&(last>now||now-last<900000L))return false
         val job=JobInfo.Builder(EVENT_JOB,ComponentName(c,SimpleSecurityJob::class.java))
-            .setMinimumLatency(30000L).setPersisted(true).setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build()
+            .setMinimumLatency(if(install)5000L else 30000L).setPersisted(true).setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build()
         val ok=runCatching{js.schedule(job)}.getOrNull()==JobScheduler.RESULT_SUCCESS
-        if(ok)prefs(c).edit().putLong("last_event",now).apply()
+        if(ok&&!install)prefs(c).edit().putLong("last_event",now).apply()
         return ok
     }
     @Synchronized fun set(c:Context,mode:String):Boolean{
@@ -94,7 +94,7 @@ class SimpleSecurityJob:JobService(){
         val job=scope.launch(start=CoroutineStart.LAZY){
             try{
                 SmartScanEvents.register(applicationContext)
-                val apps=withContext(Dispatchers.IO){val ctx=kotlin.coroutines.coroutineContext;inventory(applicationContext){ctx.ensureActive()}}
+                val apps=withContext(Dispatchers.IO){val ctx=kotlin.coroutines.coroutineContext;inventory(applicationContext){ctx.ensureActive()}.sortedByDescending{it.lastUpdated}}
                 if(apps.isNotEmpty()){
                     val result=scanSimple(applicationContext,apps,false){}
                     val current=SimpleSchedule.mode(applicationContext)
@@ -151,7 +151,7 @@ class SimpleSecurityJob:JobService(){
                 }
             }
             Text(tr("Automatic: roughly every six hours. Monthly: every 30 days. Android may defer runs; scheduled checks are read-only, with alerts for observed findings.","অটোমেটিক: প্রায় ছয় ঘণ্টা অন্তর। মাসিক: ৩০ দিন অন্তর। Android দেরি করতে পারে; স্ক্যান শুধু তথ্য দেখে ও সতর্ক করে।"),style=MaterialTheme.typography.bodySmall)
-            Text(tr("Automatic also checks observed install/update events and notification spikes. Android may defer jobs or miss broadcasts when the process is stopped.","অটোমেটিক মোডে ইনস্টল/আপডেট ও অস্বাভাবিক নোটিফিকেশনেও স্ক্যান হয়। প্রসেস বন্ধ থাকলে কিছু ইভেন্ট পরবর্তী স্ক্যানে ধরা পড়বে।"),style=MaterialTheme.typography.bodySmall)
+            Text(tr("Automatic requests a background scan for observed install/update events without the notification-spike cooldown. Android may defer jobs or miss broadcasts when the process is stopped.","অটোমেটিক মোডে ইনস্টল/আপডেট শনাক্ত হলে কুলডাউন ছাড়া ব্যাকগ্রাউন্ড স্ক্যান অনুরোধ হয়। Android দেরি করতে পারে; প্রসেস বন্ধ থাকলে পরের স্ক্যানে ধরা পড়তে পারে।"),style=MaterialTheme.typography.bodySmall)
             if(mode!="off"&&access?.alerts==false)MotionTextButton(onClick={permission.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(tr("Allow security alerts","সিকিউরিটি সতর্কতা চালু করুন"))}
             val last=SimpleSchedule.last(c)
             if(last>0)Text(tr("Last scheduled scan: ","শেষ নির্ধারিত স্ক্যান: ")+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(last)),style=MaterialTheme.typography.bodySmall)
