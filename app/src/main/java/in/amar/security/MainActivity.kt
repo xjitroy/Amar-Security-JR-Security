@@ -31,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
@@ -77,8 +79,9 @@ class MainActivity: ComponentActivity() {
         var list by remember { mutableStateOf<List<AppEntry>?>(null) }
         var usage by remember { mutableStateOf(UsageEvidence(false, null, null)) }
         var selected by remember { mutableStateOf<AppEntry?>(null) }
-        var detailSection by remember(selected?.packageName,selected?.lastUpdated,page) {
-            mutableStateOf(when(page){"Background Activity","Power Saver"->"power";"Notifications"->"notifications";"Monitor"->"activity";"Security"->"privacy";else->"overview"})
+        var recoverySection by remember { mutableStateOf<String?>(null) }
+        var detailSection by remember(selected?.packageName,selected?.lastUpdated,page,recoverySection) {
+            mutableStateOf(recoverySection ?: when(page){"Background Activity","Power Saver"->"power";"Notifications"->"notifications";"Monitor"->"activity";"Security"->"privacy";else->"overview"})
         }
         val detailSections=remember{listOf("overview" to R.string.detail_overview,"power" to R.string.detail_power,"notifications" to R.string.detail_notifications,"network" to R.string.detail_network,"privacy" to R.string.detail_privacy,"manager" to R.string.detail_manager,"activity" to R.string.detail_activity,"components" to R.string.detail_components)}
         val scope=rememberCoroutineScope()
@@ -125,14 +128,21 @@ class MainActivity: ComponentActivity() {
         }
         LaunchedEffect(inventoryRefresh) {
             withFrameNanos { }
-            val result=withContext(Dispatchers.IO) { runCatching { inventory(this@MainActivity) } }
+            val result=withContext(Dispatchers.IO) {
+                val scanContext=kotlin.coroutines.coroutineContext
+                try{Result.success(inventory(this@MainActivity){scanContext.ensureActive()})}
+                catch(e:CancellationException){throw e}
+                catch(e:Exception){Result.failure(e)}
+            }
             result.onSuccess { refreshed->
                 list=refreshed
                 selected?.let{old->selected=refreshed.firstOrNull{it.packageName==old.packageName && it.uid==old.uid && it.signatureSha256==old.signatureSha256}}
             }.onFailure { list=null;selected=null;message="Inventory unavailable" }
         }
-        LaunchedEffect(page,refresh,selected?.packageName,detailSection){
-            if(page in setOf("Apps","Background Activity","Power Saver","Bulk Background","Settings")||selected!=null&&detailSection in setOf("overview","activity")){
+        val needsUsage=if(selected!=null)detailSection in setOf("overview","activity") else page in setOf("Background Activity","Power Saver","Bulk Background","Settings")
+        LaunchedEffect(needsUsage,inventoryRefresh){
+            if(needsUsage){
+                usage=UsageEvidence(false,null,null)
                 usage=withContext(Dispatchers.IO){readUsageEvidence(this@MainActivity)}
             }
         }
@@ -161,7 +171,7 @@ class MainActivity: ComponentActivity() {
         val compact=screenWidth<380 || fontScale>1.35f
         val sidePadding=maxOf(16.dp,((screenWidth-840)/2).dp)
         BackHandler(enabled=selected!=null||page!="Home") {
-            if(selected!=null)selected=null else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review"))reviewOrigin else "Home";filter="All";query=""}
+            if(selected!=null){selected=null;recoverySection=null} else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review"))reviewOrigin else "Home";filter="All";query=""}
         }
         val browseListState=rememberLazyListState()
         val detailListState=key(selected?.packageName,selected?.lastUpdated,detailSection){rememberLazyListState()}
@@ -173,14 +183,14 @@ class MainActivity: ComponentActivity() {
                 }
             }
         }, bottomBar={NavigationBar { listOf("Home","Apps","Monitor","Security","Settings").forEach { item ->
-            NavigationBarItem(selected=page==item,onClick={page=item;selected=null;filter="All";query=""},icon={Icon(painterResource(navigationIcon(item)),contentDescription=null)},label={Text(stringResource(pageLabel(item)),maxLines=2)})
+            NavigationBarItem(selected=page==item,onClick={page=item;selected=null;recoverySection=null;filter="All";query=""},icon={Icon(painterResource(navigationIcon(item)),contentDescription=null)},label={Text(stringResource(pageLabel(item)),maxLines=2)})
         } } }) { pad ->
             LazyColumn(state=if(selected!=null)detailListState else browseListState,contentPadding=PaddingValues(horizontal=sidePadding,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(pad).fillMaxSize()) {
                 if(message.isNotEmpty()) item { Text(message); TextButton(onClick={message=""}){Text("Dismiss")} }
                 if(selected!=null) {
                     val a=selected!!
                     item(key="detail-header") {
-                        TextButton(onClick={selected=null}) { Text(stringResource(R.string.exp_back)) }
+                        TextButton(onClick={selected=null;recoverySection=null}) { Text(stringResource(R.string.exp_back)) }
                         Text(a.label,style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
                         Text(a.packageName,style=MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -382,7 +392,7 @@ class MainActivity: ComponentActivity() {
                             Row(verticalAlignment=Alignment.CenterVertically) {
                             if(page!="Apps") Checkbox(checked=a.packageName in checked,onCheckedChange={enabled->checked=if(enabled) checked+a.packageName else checked-a.packageName})
                             Tile(a.label, when(page) {
-                                "Power Saver" -> NativeCore.profile(powerProfile,a.packageName,a.protectionStatus?.startsWith("Protected")!=false,a.system,usage.foregroundMs?.get(a.packageName)) ?: "Policy engine unavailable"
+                                "Power Saver" -> remember(powerProfile,a.packageName,a.protectionStatus,a.system,usage.foregroundMs?.get(a.packageName)){NativeCore.profile(powerProfile,a.packageName,a.protectionStatus?.startsWith("Protected")!=false,a.system,usage.foregroundMs?.get(a.packageName)) ?: "Policy engine unavailable"}
                                 "Notifications" -> if(notificationAccess && notificationCounts.active) "Observed post events: ${notificationCounts.counts[a.packageName] ?: 0}" else "Notification event history unavailable"
                                 "Background Activity" -> "Foreground use: ${formatUsage(usage.foregroundMs?.get(a.packageName))} · ${if(a.system) "System · review required" else "User"}"
                                 else -> "${a.packageName} · ${if(a.system) "System · review required" else "User"}"
@@ -429,7 +439,7 @@ class MainActivity: ComponentActivity() {
                     "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY,if(reviewOrigin=="Power Saver")powerProfile else null,usage.foregroundMs){page=reviewOrigin} } }
                     "Notification Review" -> { item { NotificationReviewPanel(reviewTargets){page=reviewOrigin} } }
                     "Bulk Notifications" -> { item { BulkNotificationPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
-                    "Recovery Center" -> { item { RecoveryCenter(onOpen={selected=it},onBack={page="Home"}) } }
+                    "Recovery Center" -> { item { RecoveryCenter(onOpen={app,section->recoverySection=section;selected=app},onBack={page="Home";recoverySection=null}) } }
                     "Power History" -> { item { PowerHistoryPanel{page="Home"} } }
                     "Restore preinstalled" -> { item { PreinstalledRestorePanel(setupState==ShizukuState.READY) } }
                     "Ad Block DNS" -> { item { AdBlockDnsPanel(setupState==ShizukuState.READY) } }
