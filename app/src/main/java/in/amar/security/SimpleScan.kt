@@ -88,7 +88,8 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     }.getOrNull()
     val access=components("enabled_accessibility_services")
     val listeners=components("enabled_notification_listeners")
-    val admins=runCatching{c.getSystemService(android.app.admin.DevicePolicyManager::class.java)?.activeAdmins.orEmpty().map{it.packageName}.toSet()}.getOrNull()
+    val adminComponents=runCatching{c.getSystemService(android.app.admin.DevicePolicyManager::class.java)?.let{it.activeAdmins.orEmpty()}}.getOrNull()
+    val admins=adminComponents?.map{it.packageName}?.toSet()
     val notification=NotificationEvidence.snapshot()
     val elapsed=notification.beganAt?.let{now-it}?:0
     if(!notification.active||elapsed<3600000L)limits.add("Notification rate requires permission and at least one hour of observations.")
@@ -109,7 +110,12 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
         }.getOrDefault(false)
         if(valid){
             reviewed++
-            val risk=if(access!=null&&listeners!=null&&admins!=null)NativeCore.reviewPrivacy(a.granted.toList(),a.packageName in access,a.packageName in admins,a.packageName in listeners)else null
+            val core=SystemThreatPolicy.core(c,a)
+            val activeAdmin=admins?.contains(a.packageName)==true
+            val expectedAdmin=activeAdmin&&SystemThreatPolicy.expectedAdmin(c,a,adminComponents.orEmpty())
+            // OS-integrated roles are not malware evidence. User admin remains reviewable.
+            val risk=if(!core&&access!=null&&listeners!=null&&admins!=null)NativeCore.reviewPrivacy(a.granted.toList(),a.packageName in access,activeAdmin&&!expectedAdmin,a.packageName in listeners)else null
+            if(!a.system&&activeAdmin&&!expectedAdmin)add(a.packageName+":device-admin",a.label,"Active Device Admin: may restrict removal or permission changes. Review the app and its purpose; admin access alone is not malware.",a,SystemThreatPolicy.ADMIN_REVIEW)
             if(!risk.isNullOrBlank()){
                 reviewedRisk++
                 add(a.packageName+":privacy",a.label,risk,a)
@@ -122,13 +128,13 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
             val bytes=data?.get(a.uid)?.takeIf{a.uniqueUid&&a.lastUpdated<=now-86400000L}
             val service=serviceTimes?.get(a.packageName)
             val flags=NativeCore.observedBehavior(service,bytes,n,elapsed)?:0
-            if(flags and 8!=0&&service!=null&&bytes!=null)
+            if(!core&&flags and 8!=0&&service!=null&&bytes!=null)
                 add(a.packageName+":combined",a.label,"Combined review: "+formatUsage(service)+" completed foreground-service activity and "+android.text.format.Formatter.formatFileSize(c,bytes)+" OS background-state data in the requested 24 hours. May be legitimate; inspect expected purpose.",a,"Suspicious activity",service.toDouble())
-            if(flags and 1!=0&&service!=null)
+            if(!core&&flags and 1!=0&&service!=null)
                 add(a.packageName+":service",a.label,"Long foreground-service activity: "+formatUsage(service)+" completed observed sessions (24 h). Not total background time.",a,"Background activity",service.toDouble())
-            if(flags and 2!=0&&bytes!=null)
+            if(!core&&flags and 2!=0&&bytes!=null)
                 add(a.packageName+":data",a.label,"High background-state data: "+android.text.format.Formatter.formatFileSize(c,bytes)+" (requested 24 h).",a,"Background data",bytes.toDouble())
-            if(flags and 4!=0&&n!=null)
+            if(!core&&flags and 4!=0&&n!=null)
                 add(a.packageName+":notify",a.label,"High notification rate: $n posted events in ${elapsed/60000} observed minutes. Updates may count.",a,"Notifications",n.toDouble()*3600000/elapsed)
         }
         onProgress(index+1)
@@ -137,20 +143,20 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     val offline=scanOfflineHashes(c,apps)
     for(hit in offline.hits){
         reviewedRisk++
-        add(hit.app.packageName+":offline-ioc",hit.app.label,"Exact APK SHA-256 research indicator: "+offlineSourceNames(hit.sources)+". "+(if(hit.complete)"All admitted APK files hashed. " else "Partial APK coverage; positive evidence retained. ")+"Review source evidence; not proof of abuse.",hit.app,"Security",1000.0)
+        add(hit.app.packageName+":offline-ioc",hit.app.label,"Exact APK SHA-256 research indicator: "+offlineSourceNames(hit.sources)+". "+(if(hit.complete)"All admitted APK files hashed. " else "Partial APK coverage; positive evidence retained. ")+"Review source evidence; not proof of abuse.",hit.app,SystemThreatPolicy.malwareCategory(hit.app),1000.0)
     }
     limits.add("Offline SHA-256: ${offline.complete}/${offline.total} visible apps checked, ${offline.count} unique indicators. Partial scans and nonmatches are not clean verdicts.")
     onPhase("pattern")
     val pattern=scanLocalPatterns(c,apps)
     for(a in pattern.hits){
         reviewedRisk++
-        add(a.packageName+":yara-ioc",a.label,"Local YARA-X pattern matched Amnesty Security Lab NoviSpy research. Investigate; pattern match alone is not proof of infection.",a,"Security",900.0)
+        add(a.packageName+":yara-ioc",a.label,"Local YARA-X pattern matched Amnesty Security Lab NoviSpy research. Investigate; pattern match alone is not proof of infection.",a,SystemThreatPolicy.malwareCategory(a),900.0)
     }
-    limits.add("YARA-X: ${pattern.checked}/${pattern.total} non-system apps reviewed with two curated NoviSpy DEX rules. Unreadable, skipped or unsupported APKs remain unknown."+if(pattern.unavailable)" Isolated engine unavailable." else "")
+    limits.add("YARA-X: ${pattern.checked}/${pattern.total} visible apps reviewed with two curated NoviSpy DEX rules. Unreadable, skipped or unsupported APKs remain unknown."+if(pattern.unavailable)" Isolated engine unavailable." else "")
     if(ready){
         onPhase("battery")
         // One service binding. Bound expensive charged-period dumps; never pretend unmeasured apps are clean.
-        val candidates=apps.filter{it.uniqueUid&&it.signatureSha256!=null&&it.uid in 10000..99999}
+        val candidates=apps.filter{it.uniqueUid&&it.signatureSha256!=null&&it.uid in 10000..99999&&!SystemThreatPolicy.core(c,it)}
         val selected=candidates.sortedWith(compareByDescending<AppEntry>{serviceTimes?.get(it.packageName)?:0L}.thenByDescending{data?.get(it.uid)?:0L}).take(20)
         var measured=0
         withBackgroundService(c){svc->
@@ -173,9 +179,10 @@ private suspend fun scanSimpleUnlocked(c:Context,apps:List<AppEntry>,ready:Boole
     if(access==null||listeners==null||admins==null)limits.add("Some active role evidence unavailable.")
     limits.add("Score uses local lock, security patch and observed app review indicators, including user-acknowledged evidence. Marking a finding does not change the measured security score or certify safety.")
     if(findings.size>250)limits.add("Finding display capped at 250, sorted within categories.")
+    limits.add("Native core system apps are not flagged for expected permission/activity heuristics. Actual APK hash and curated pattern evidence remains reviewable. System status is not a clean verdict.")
     limits.add("No complete live endpoint or comprehensive malware detection yet. Server country alone is not a threat verdict.")
     limits.add("VirusTotal in-app existing-report batch review requires authorized API access and consent; no APK upload or bundled key.")
-    SimpleScanResult(localReviewScore(checks,reviewedRisk),reviewed,findings.sortedWith(compareBy<SimpleFinding>{when(it.category){"Security"->0;"Suspicious activity"->1;"Background activity"->2;"Battery drain"->3;"Background data"->4;else->5}}.thenByDescending{it.weight}).take(250),limits)
+    SimpleScanResult(localReviewScore(checks,reviewedRisk),reviewed,findings.sortedWith(compareBy<SimpleFinding>{when(it.category){SystemThreatPolicy.SYSTEM_MATCH->0;"Security"->0;SystemThreatPolicy.ADMIN_REVIEW->1;"Suspicious activity"->1;"Background activity"->2;"Battery drain"->3;"Background data"->4;else->5}}.thenByDescending{it.weight}).take(250),limits)
 }
 
 /** The user's explicit report tap sends only the calculated base-APK hash, not a file. */

@@ -40,10 +40,12 @@ internal object TrustedFindings{
     }.getOrNull()
     fun records(c:Context):List<TrustedFinding> = prefs(c).all.entries.mapNotNull{(k,v)->(v as? String)?.let(::decode)?.takeIf{it.id==k}}.sortedByDescending{it.marked}.take(LIMIT)
     fun suppresses(c:Context,f:SimpleFinding):Boolean{
-        val identity=f.app?.let(TrustIdentity::of)?:return false
+        if(!SystemThreatPolicy.canAcknowledge(f))return false
+        val identity=f.app?.let{TrustIdentity.of(it)}?:return false
         return suppresses(c,identity,f.key,f.detail)
     }
     fun suppresses(c:Context,r:SecurityAlert):Boolean{
+        if(r.category==SystemThreatPolicy.SYSTEM_MATCH)return false
         val i=TrustIdentity(r.pkg?:return false,r.uid,r.signer?:return false,r.updated)
         return i.valid()&&suppresses(c,i,r.key,r.detail)
     }
@@ -53,7 +55,8 @@ internal object TrustedFindings{
     }
     // Caller must re-check the current installed app identity before marking.
     @Synchronized fun mark(c:Context,f:SimpleFinding):Boolean{
-        val i=f.app?.let(TrustIdentity::of)?:return false
+        if(!SystemThreatPolicy.canAcknowledge(f))return false
+        val i=f.app?.let{TrustIdentity.of(it)}?:return false
         val token=id(i,f.key,f.detail)
         val p=prefs(c)
         if(!p.contains(token)&&p.all.size>=LIMIT)return false

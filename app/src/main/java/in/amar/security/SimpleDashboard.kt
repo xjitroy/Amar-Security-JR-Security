@@ -233,6 +233,8 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                 if(r.findings.isEmpty())Text(tr("No flagged findings in available checks; unobserved risks remain unknown.","উপলব্ধ পরীক্ষায় সতর্কতা নেই; অদেখা ঝুঁকি অজানা।"))}
                             for((category,group) in r.findings.groupBy{it.category}){
                                 item(key="category:"+category){Text(when(category){
+                                    SystemThreatPolicy.SYSTEM_MATCH->tr("System app — threat evidence","সিস্টেম অ্যাপ — থ্রেটের প্রমাণ")
+                                    SystemThreatPolicy.ADMIN_REVIEW->tr("Device Admin — review","Device Admin — যাচাই করুন")
                                     "Suspicious activity"->tr("Suspicious activity · review","সন্দেহজনক কার্যকলাপ · যাচাই")
                                     "Background activity"->tr("Background activity","ব্যাকগ্রাউন্ড কার্যকলাপ")
                                     "Battery drain"->tr("Battery drain","ব্যাটারি খরচ")
@@ -243,10 +245,10 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS, NETWORK, SCHEDUL
                                 items(group,key={it.key}){f->
                                 OutlinedCard(Modifier.fillMaxWidth()){
                                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                        Text(f.label,color=if(f.category in setOf("Security","Suspicious activity"))MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall)
+                                        Text(f.label,color=if(f.category in setOf("Security","Suspicious activity",SystemThreatPolicy.SYSTEM_MATCH))MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall)
                                         Text(f.detail,style=MaterialTheme.typography.bodySmall)
                                         f.app?.let{a->
-                                            FindingActions(f,a,bn)
+                                            FindingActions(f,a,bn,onNetwork={page=Page.NETWORK})
                                         }
                                     }
                                 }

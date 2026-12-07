@@ -90,7 +90,7 @@ internal object SecurityAlerts {
         val open=Intent(c,MainActivity::class.java).setData(android.net.Uri.parse("amar-security://alert/"+r.id))
             .putExtra("security_alert_id",r.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val tap=PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val title=if(r.danger){if(bn)"⚠ থ্রেট শনাক্ত — যাচাই করুন" else "⚠ Threat detected — review now"}else{if(bn)"সিকিউরিটি সতর্কতা" else "Security review alert"}
+        val title=if(r.category==SystemThreatPolicy.SYSTEM_MATCH){if(bn)"⚠ সিস্টেম অ্যাপে থ্রেটের প্রমাণ" else "⚠ System app threat evidence"}else if(r.danger){if(bn)"⚠ থ্রেট শনাক্ত — যাচাই করুন" else "⚠ Threat detected — review now"}else{if(bn)"সিকিউরিটি সতর্কতা" else "Security review alert"}
         val public=Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("Amar Security").setContentText(if(bn)"সিকিউরিটি সতর্কতা" else "Security alert").build()
         val n=Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_dialog_alert)

@@ -35,13 +35,13 @@ import kotlinx.coroutines.withContext
         items(ordered,key={it.id}){r->
             OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Text(if(r.danger)tr("Threat detected · review now","থ্রেট শনাক্ত · এখন যাচাই করুন") else tr("Security review","সিকিউরিটি যাচাই"),color=if(r.danger)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.titleMedium)
+                    Text(if(r.category==SystemThreatPolicy.SYSTEM_MATCH)tr("System app · threat evidence","সিস্টেম অ্যাপ · থ্রেটের প্রমাণ")else if(r.danger)tr("Threat detected · review now","থ্রেট শনাক্ত · এখন যাচাই করুন") else tr("Security review","সিকিউরিটি যাচাই"),color=if(r.danger)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.titleMedium)
                     Text(r.label,style=MaterialTheme.typography.titleLarge)
                     Text(r.category)
                     Text(r.detail)
                     Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.time)),style=MaterialTheme.typography.bodySmall)
                     val app=apps?.firstOrNull{it.packageName==r.pkg&&it.uid==r.uid&&it.signatureSha256==r.signer&&it.lastUpdated==r.updated}
-                    if(app!=null)FindingActions(SimpleFinding(r.key,r.label,r.detail,app,r.category),app,bn)
+                    if(app!=null)FindingActions(SimpleFinding(r.key,r.label,r.detail,app,r.category),app,bn,onNetwork=onNetwork)
                     else if(r.pkg!=null)Text(tr("Current app identity not verified. Refresh the scan before taking action.","বর্তমান অ্যাপের পরিচয় যাচাই হয়নি। অ্যাকশনের আগে স্ক্যান করুন।"),style=MaterialTheme.typography.bodySmall)
                     else if((r.key.startsWith("vpn:")||r.key.startsWith("network:")))MotionOutlinedButton(onClick=onNetwork){Text(tr("Review network security","নেটওয়ার্ক সিকিউরিটি যাচাই"))}
                     else MotionOutlinedButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))}}){Text(tr("Review device security","ডিভাইস সিকিউরিটি যাচাই"))}

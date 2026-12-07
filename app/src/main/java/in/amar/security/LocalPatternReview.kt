@@ -40,7 +40,7 @@ private val patternCache=object:LinkedHashMap<PatternKey,PatternCache>(512,.75f,
 private fun stamps(paths:List<String>)=paths.map{val f=File(it);"$it|${f.length()}|${f.lastModified()}"}
 internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):PatternReview{
     val c=context.applicationContext;val connection=PatternConnection()
-    val sorted=apps.filter{!it.system}.sortedByDescending{it.lastUpdated}
+    val sorted=apps.sortedByDescending{it.lastUpdated}
     if(sorted.isEmpty())return PatternReview(emptyList(),0,0,false)
     val start=patternStart.mod(sorted.size)
     val candidates=sorted.drop(start)+sorted.take(start)
@@ -87,7 +87,7 @@ internal suspend fun scanLocalPatterns(context:Context,apps:List<AppEntry>):Patt
                 if(patternCache[key]?.result!=result||patternCache[key]?.expires?.let{it<SystemClock.elapsedRealtime()}!=false)patternCache[key]=PatternCache(result,SystemClock.elapsedRealtime()+1800000L)
                 checked++;if(result==1){
                     hits.add(a)
-                    SecurityAlerts.report(c,SimpleFinding(a.packageName+":yara-ioc",a.label,"Local YARA-X match: Amnesty Security Lab NoviSpy DEX pattern. Investigate; match is not proof of infection.",a,"Security",900.0))
+                    SecurityAlerts.report(c,SimpleFinding(a.packageName+":yara-ioc",a.label,"Local YARA-X match: Amnesty Security Lab NoviSpy DEX pattern. Investigate; match is not proof of infection.",a,SystemThreatPolicy.malwareCategory(a),900.0))
                 }
             }
         }
