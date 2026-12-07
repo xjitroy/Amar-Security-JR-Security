@@ -1,0 +1,17 @@
+# Remaining direct capability gates
+
+F082 and F123 are still UNMAPPED for direct implementation. The new read-only diagnostics and native-settings handoffs are not equivalent to working direct control.
+
+## F082 — OEM Autostart (T09)
+- Existing app details show actual model/API and open a resolved exported system settings handler after checking the selected installed package identity. vivo/iQOO navigation is advisory only. No OEM state is inferred from AOSP AppOps or battery exemptions.
+- Reference: https://www.vivo.com/za/en/support/questionList?categoryId=2318 and the vivo device user guide (Settings > Apps > Special app access).
+- To qualify direct control, record exact firmware/model and a documented or vendor-supported interface with actual authorized state read/write and reset semantics. Test a disposable ordinary app and confirm actual native Autostart before/after, fixed-policy refusal, identity change, interrupted operation, reboot and exact Undo. Do not guess undocumented provider columns, hidden transaction IDs or shell commands. If no supported interface exists on the target firmware, retain native fallback and explicitly resolve the product scope with the owner.
+
+## F123 — Always-on/lockdown (T12–T15)
+- Production service still declares SUPPORTS_ALWAYS_ON=false and rejects its own always-on/lockdown session. New policy evidence displays visible VPN and reported secure settings; detects known conflicts before consent and establishment. Missing secure values and limited package/network visibility cannot prove absence of another VPN. No system VPN settings are written.
+- Reference: https://developer.android.com/develop/connectivity/vpn and https://developer.android.com/reference/android/net/VpnService .
+- Existing engine is single-app discard or a time-limited single IPv4 UDP host test, not a general internet-preserving VPN. Complete reviewed dual-stack TCP/UDP forwarding and protected socket lifecycle first. Validate DNS, fragmentation, MTU, network switching, flow expiry, resource consumption, consent/revoke and excluded/essential apps; no payload logs. Test on disposable emulator/real device with known fixtures. Preserve normal connectivity for all unblocked traffic.
+- Only after T12–T15 acceptance, implement explicit persistent policy, safe OS-started service recovery, reboot and process-death behavior and native opt-in. Test fail-closed lockdown, disconnect, recovery and manual disable through Android settings. Do not enable lockdown on a daily-use phone during qualification.
+
+## Release
+181 of 183 IDs have related source, not necessarily full functionality. F082/F123 remain open; all device acceptance statuses are untested. System-app qualification is debug only. New diagnostics do not satisfy final release gates. No APK built.
