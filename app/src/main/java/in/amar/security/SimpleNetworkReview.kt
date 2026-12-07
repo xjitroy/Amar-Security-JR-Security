@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
         Text("Background network review · 24 h",style=MaterialTheme.typography.titleMedium)
         Text("Read-only OS data, not live server or country evidence. Shared or recently changed identities excluded.",style=MaterialTheme.typography.bodySmall)
         MotionOutlinedButton(enabled=!busy&&apps!=null,onClick={
-            val snapshot=apps ?: return@OutlinedButton
+            val snapshot=apps ?: return@MotionOutlinedButton
             busy=true;attempted=true;totals=null
             scope.launch{
                 try{totals=withContext(Dispatchers.IO){if(readUsageEvidence(c).accessGranted)dataReview(c,snapshot,System.currentTimeMillis())else null}}
