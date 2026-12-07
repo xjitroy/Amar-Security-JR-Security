@@ -150,7 +150,7 @@ internal fun FirewallPanel(app:AppEntry) {
             }
             if(evidence.flows.isNotEmpty()){
                 Text("Sampled blocked TCP / UDP destinations",style=MaterialTheme.typography.titleSmall)
-                evidence.flows.sortedByDescending{it.lastSeen}.take(20).forEach{flow->Text("${flow.ip} · ${flow.transport} ${flow.port} · ${flow.samples} samples",style=MaterialTheme.typography.bodySmall)}
+                evidence.flows.sortedByDescending{it.lastSeen}.take(20).forEach{flow->Text("${flow.ip} · ${flow.transport} ${flow.port} · ${flow.samples} samples · UID matched ${flow.ownerMatches} / unknown ${flow.ownerUnknown}",style=MaterialTheme.typography.bodySmall)}
                 if(evidence.flowOverflow)Text("Metadata limit reached; additional endpoints omitted.")
                 Text("These packets were discarded, not forwarded or confirmed as connections.",style=MaterialTheme.typography.bodySmall)
             }

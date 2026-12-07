@@ -35,6 +35,9 @@ import kotlinx.coroutines.withContext
     var chooseCountry by remember{mutableStateOf(false)}
     var countryQuery by remember{mutableStateOf("")}
     var freeConfirmed by remember{mutableStateOf(false)}
+    var directory by remember{mutableStateOf<List<FreeRelay>?>(null)}
+    var discovering by remember{mutableStateOf(false)}
+    var discoveryError by remember{mutableStateOf(false)}
     var importing by remember{mutableStateOf(false)}
     var notice by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
@@ -73,7 +76,25 @@ import kotlinx.coroutines.withContext
                     Text(country.flag+"  "+country.label,modifier=Modifier.weight(1f))
                     Text(tr("Change","বদলান"))
                 }
-                Text(tr("Loaded free profiles: ","লোড করা ফ্রি প্রোফাইল: ")+(profiles[country]?.size?:0),style=MaterialTheme.typography.bodySmall)
+                Text(tr("Loaded compatible free profiles: ","লোড করা সামঞ্জস্যপূর্ণ ফ্রি প্রোফাইল: ")+(profiles[country]?.size?:0),style=MaterialTheme.typography.bodySmall)
+                MotionOutlinedButton(enabled=!discovering&&!importing,onClick={
+                    discovering=true;discoveryError=false
+                    scope.launch{
+                        try{
+                            directory=withContext(Dispatchers.IO){FreeRelayDirectory.fetch()}
+                        }catch(e:kotlinx.coroutines.CancellationException){throw e}
+                        catch(_:Exception){directory=null;discoveryError=true}
+                        finally{discovering=false}
+                    }
+                },modifier=Modifier.fillMaxWidth()){Text(if(discovering)tr("Checking free relays…","ফ্রি রিলে পরীক্ষা চলছে…") else tr("Check free relay availability","ফ্রি রিলে আছে কি না দেখুন"))}
+                if(discovering)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(discoveryError)Text(tr("Official directory unavailable; no server is assumed.","অফিসিয়াল তালিকা পাওয়া যায়নি; কোনো সার্ভার অনুমান করা হয়নি।"),style=MaterialTheme.typography.bodySmall)
+                directory?.let{rows->
+                    val ranked=FreeRelayDirectory.ranked(rows,country)
+                    Text(tr("VPN Gate directory: ","VPN Gate তালিকা: ")+ranked.size+tr(" listed relays in selected country","টি রিলে নির্বাচিত দেশে"),style=MaterialTheme.typography.bodyMedium)
+                    Text(tr("Volunteer OpenVPN relays; listed quality is provider-reported, not a successful connection. OpenVPN transport is not included yet. Connection logging applies.","স্বেচ্ছাসেবী OpenVPN রিলে; মান প্রোভাইডারের তথ্য, সফল কানেকশন নয়। OpenVPN transport এখনও নেই। কানেকশন লগিং প্রযোজ্য।"),style=MaterialTheme.typography.bodySmall)
+                }
+                Text(tr("Directory lookup contacts VPN Gate over HTTPS and exposes your current IP to that service. No app traffic is sent.","তালিকা যাচাই HTTPS দিয়ে VPN Gate-এ যায় এবং বর্তমান IP ওই সেবা দেখতে পায়। কোনো অ্যাপ ট্রাফিক পাঠানো হয় না।"),style=MaterialTheme.typography.bodySmall)
                 Text(tr("Connect checks the VPN exit country using an HTTPS request to Cloudflare. The service sees the VPN exit IP; no credentials are sent. A wrong or unknown country is rejected.","Connect চাপলে Cloudflare-এ HTTPS অনুরোধ দিয়ে VPN-এর IP দেশ যাচাই হবে। সেবা VPN-এর exit IP দেখতে পায়; কোনো credentials পাঠানো হয় না। ভুল বা অজানা দেশ বাতিল হবে।"),style=MaterialTheme.typography.bodySmall)
                 MotionButton(enabled=!importing&&profiles[country]?.isNotEmpty()==true,onClick={
                     notice=""
