@@ -117,13 +117,22 @@ internal class FreezeStore(context:Context){
     private fun readBoot():Int?=runCatching{
         android.provider.Settings.Global.getInt(c.contentResolver,android.provider.Settings.Global.BOOT_COUNT)
     }.getOrNull()?.takeIf{it>=0}
-    suspend fun reconcileExpired():Int=freezeMutex.withLock{
-        val records=withContext(Dispatchers.IO){
-            val files=if(dir.exists())dir.listFiles() ?: error("Recovery folder unavailable")else emptyArray()
-            val names=files.mapNotNull{f->listOf(".json.bak",".json.new",".json").firstOrNull{f.name.endsWith(it)}?.let{f.name.removeSuffix(it)}}.distinct()
-            check(names.size<=8192)
-            names.mapNotNull{load(it)}
+    data class Listing(val records:List<FreezeRecord>,val unreadable:Int)
+    private fun listLocked():Listing{
+        val files=if(dir.exists())dir.listFiles() ?: error("Recovery folder unavailable")else emptyArray()
+        val names=files.mapNotNull{f->listOf(".json.bak",".json.new",".json").firstOrNull{f.name.endsWith(it)}?.let{f.name.removeSuffix(it)}}.distinct()
+        check(names.size<=8192)
+        var unreadable=0
+        val records=names.mapNotNull{pkg->
+            try{load(pkg).also{if(it==null)unreadable++}}
+            catch(_:Exception){unreadable++;null}
         }
+        return Listing(records,unreadable)
+    }
+    suspend fun listRecovery():Listing=freezeMutex.withLock{withContext(Dispatchers.IO){listLocked()}}
+    suspend fun reconcileExpired():Int=freezeMutex.withLock{
+        val listing=withContext(Dispatchers.IO){listLocked()}
+        val records=listing.records
         var restored=0
         val boot=readBoot()
         for(r in records){
@@ -140,7 +149,7 @@ internal class FreezeStore(context:Context){
             else withContext(Dispatchers.IO){save(r.copy(phase="UNCERTAIN"))}
         }
         val outstanding=withContext(Dispatchers.IO){records.any{r->r.expiresElapsed!=null&&load(r.pkg)!=null}}
-        if(!outstanding)withContext(Dispatchers.IO){FreezeRecoveryJob.cancel(c)}
+        if(!outstanding&&listing.unreadable==0)withContext(Dispatchers.IO){FreezeRecoveryJob.cancel(c)}
         restored
     }
     suspend fun discard(app:AppEntry)=freezeMutex.withLock{withContext(Dispatchers.IO){file(app.packageName).delete()}}
