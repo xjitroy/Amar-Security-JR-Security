@@ -24,14 +24,39 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal data class FirewallStatus(val phase:String="Stopped",val target:String?=null,val expiresElapsed:Long?=null)
-internal data class ObservedEndpoint(val ip:String,val samples:Int)
+internal data class ObservedEndpoint(val ip:String,val samples:Int,val firstSeen:Long,val lastSeen:Long)
+internal data class ObservedDns(val name:String,val samples:Int,val firstSeen:Long,val lastSeen:Long)
+internal data class DiscardSnapshot(val target:String?,val ips:List<ObservedEndpoint>,val dns:List<ObservedDns>,val inspectDns:Boolean)
 internal object DiscardEvidence {
-    private val entries=linkedMapOf<String,Int>()
-    private var enabled=false
-    @Synchronized fun reset(value:Boolean=false){entries.clear();enabled=value}
-    @Synchronized fun add(ip:String){if(enabled&&(ip in entries||entries.size<128))entries[ip]=((entries[ip]?:0)+1).coerceAtMost(1000000)}
-    @Synchronized fun snapshot()=entries.map{ObservedEndpoint(it.key,it.value)}
-    @Synchronized fun isEnabled()=enabled
+    private val entries=linkedMapOf<String,ObservedEndpoint>()
+    private val queries=linkedMapOf<String,ObservedDns>()
+    private var target:String?=null
+    private var generation=0L
+    private var dnsEnabled=false
+    @Synchronized fun reset(pkg:String?=null,dns:Boolean=false):Long{
+        entries.clear();queries.clear();target=pkg;dnsEnabled=pkg!=null&&dns
+        generation++
+        return generation
+    }
+    @Synchronized fun add(ip:String,token:Long){
+        if(target==null||generation!=token)return
+        val now=android.os.SystemClock.elapsedRealtime()
+        val old=entries[ip]
+        if(old!=null)entries[ip]=old.copy(samples=(old.samples+1).coerceAtMost(1000000),lastSeen=now)
+        else if(entries.size<128)entries[ip]=ObservedEndpoint(ip,1,now,now)
+    }
+    @Synchronized fun addDns(name:String,token:Long){
+        if(!dnsEnabled||generation!=token)return
+        val now=android.os.SystemClock.elapsedRealtime()
+        val old=queries[name]
+        if(old!=null)queries[name]=old.copy(samples=(old.samples+1).coerceAtMost(1000000),lastSeen=now)
+        else if(queries.size<64)queries[name]=ObservedDns(name,1,now,now)
+    }
+    @Synchronized fun snapshot()=entries.values.toList()
+    @Synchronized fun isEnabled()=target!=null
+    @Synchronized fun forApp(pkg:String):DiscardSnapshot =
+        if(target==pkg)DiscardSnapshot(target,entries.values.toList(),queries.values.toList(),dnsEnabled)
+        else DiscardSnapshot(null,emptyList(),emptyList(),false)
 }
 internal object FirewallState {
     private val mutable=MutableStateFlow(FirewallStatus())
@@ -73,10 +98,10 @@ class LocalFirewallService:VpnService() {
         internal const val STOP="in.amar.security.firewall.STOP"
         private const val CHANNEL="local_firewall"
         private const val NOTIFICATION_ID=4201
-        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any") {
+        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any",inspectDns:Boolean=false) {
             context.startForegroundService(Intent(context,LocalFirewallService::class.java)
                 .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
-                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport))
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport).putExtra("inspect_dns",inspectDns))
         }
     }
     private fun transportMatches(required:String):Boolean=runCatching{
@@ -141,7 +166,8 @@ class LocalFirewallService:VpnService() {
             val minutes=intent.getIntExtra("minutes",0)
             check(minutes in setOf(0,15,30,60)){"Invalid time limit"}
             val deadline=if(minutes==0)null else android.os.SystemClock.elapsedRealtime()+minutes*60000L
-            DiscardEvidence.reset(observe)
+            val inspectDns=observe&&intent.getBooleanExtra("inspect_dns",false)
+            val evidenceToken=DiscardEvidence.reset(if(observe)pkg else null,inspectDns)
             active=true
             FirewallState.update(if(route==null)"VPN established; selected app routed to discard" else "VPN established; selected host route: $route",pkg,deadline)
             worker=Thread({
@@ -173,7 +199,8 @@ class LocalFirewallService:VpnService() {
                                 val now=android.os.SystemClock.elapsedRealtime()
                                 if(now>=nextSample){
                                     nextSample=now+250
-                                    NativeCore.observedDestination(buffer,n)?.let(DiscardEvidence::add)
+                                    NativeCore.observedDestination(buffer,n)?.let{DiscardEvidence.add(it,evidenceToken)}
+                                    if(inspectDns)NativeCore.observedDnsQuestion(buffer,n)?.let{DiscardEvidence.addDns(it,evidenceToken)}
                                 }
                             }
                         }
