@@ -107,10 +107,10 @@ class LocalFirewallService:VpnService() {
         internal const val STOP="in.amar.security.firewall.STOP"
         private const val CHANNEL="local_firewall"
         private const val NOTIFICATION_ID=4201
-        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any",inspectDns:Boolean=false,forwardUdp:Boolean=false,foregroundOnly:Boolean=false) {
+        internal fun start(context:Context,app:AppEntry,observe:Boolean,minutes:Int=0,destination:String?=null,transport:String="any",inspectDns:Boolean=false,forwardUdp:Boolean=false,foregroundOnly:Boolean=false,reviewUdpEndpoints:Boolean=false) {
             context.startForegroundService(Intent(context,LocalFirewallService::class.java)
                 .setAction(START).putExtra("package",app.packageName).putExtra("uid",app.uid)
-                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport).putExtra("inspect_dns",inspectDns).putExtra("forward_udp",forwardUdp).putExtra("foreground_only",foregroundOnly))
+                .putExtra("signature",app.signatureSha256).putExtra("updated",app.lastUpdated).putExtra("observe",observe).putExtra("minutes",minutes).putExtra("destination",destination).putExtra("transport",transport).putExtra("inspect_dns",inspectDns).putExtra("forward_udp",forwardUdp).putExtra("foreground_only",foregroundOnly).putExtra("review_udp_endpoints",reviewUdpEndpoints))
         }
     }
     private fun transportMatches(required:String):Boolean=runCatching{
@@ -167,6 +167,7 @@ class LocalFirewallService:VpnService() {
             val forwardUdp=intent.getBooleanExtra("forward_udp",false)
             val routes=if(forwardUdp)selectedUdpRoutes(destination ?: error("Numeric hosts required")) ?: error("Invalid numeric hosts") else listOfNotNull(destination?.let{NativeCore.numericHostRoute(it) ?: error("Invalid numeric destination")})
             val foregroundOnly=forwardUdp&&intent.getBooleanExtra("foreground_only",false)
+            val reviewUdpEndpoints=forwardUdp&&intent.getBooleanExtra("review_udp_endpoints",false)
             val udpHosts=if(forwardUdp)routes.map{it.substringBefore('/')}else emptyList()
             val network=if(forwardUdp){
                 val manager=getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
@@ -201,9 +202,8 @@ class LocalFirewallService:VpnService() {
                 var nextTransportCheck=0L
                 var forwarder:UdpForwarder?=null
                 try {
-                    if(forwardUdp)forwarder=UdpForwarder(this,pkg,udpHosts,requireNotNull(network),fd.fileDescriptor,udpToken,foregroundOnly)
+                    if(forwardUdp)forwarder=UdpForwarder(this,pkg,udpHosts,requireNotNull(network),fd.fileDescriptor,udpToken,foregroundOnly,reviewUdpEndpoints)
                     while(active&&tunnel===fd) {
-                        if(active&&tunnel===fd)forwarder?.tick()
                         val nowElapsed=android.os.SystemClock.elapsedRealtime()
                         if(transport!="any"&&nowElapsed>=nextTransportCheck){
                             nextTransportCheck=nowElapsed+1000L
@@ -216,6 +216,8 @@ class LocalFirewallService:VpnService() {
                             android.os.Handler(mainLooper).post{if(active&&tunnel===fd)finish("Stopped: selected time limit ended")}
                             break
                         }
+                        if(active&&tunnel===fd)forwarder?.tick()
+                        if(!active||tunnel!==fd)break
                         poll.revents=0
                         if(Os.poll(pollSet,forwarder?.pollTimeoutMs() ?: 1000)<=0)continue
                         if(!active||tunnel!==fd)break
@@ -224,6 +226,11 @@ class LocalFirewallService:VpnService() {
                             break
                         }
                         if(forwardUdp)forwarder?.tick()
+                        if(!active||tunnel!==fd)break
+                        if(deadline!=null&&android.os.SystemClock.elapsedRealtime()>=deadline){
+                            android.os.Handler(mainLooper).post{if(active&&tunnel===fd)finish("Stopped: selected time limit ended")}
+                            break
+                        }
                         if(poll.revents.toInt() and (OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL)!=0) error("Tunnel unavailable")
                         try {
                             val n=Os.read(fd.fileDescriptor,buffer,0,buffer.size)
