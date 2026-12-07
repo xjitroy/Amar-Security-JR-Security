@@ -75,6 +75,10 @@ class MainActivity: ComponentActivity() {
         var list by remember { mutableStateOf<List<AppEntry>?>(null) }
         var usage by remember { mutableStateOf(UsageEvidence(false, null, null)) }
         var selected by remember { mutableStateOf<AppEntry?>(null) }
+        var detailSection by remember(selected?.packageName,selected?.lastUpdated,page) {
+            mutableStateOf(when(page){"Background Activity","Power Saver"->"power";"Notifications"->"notifications";"Monitor"->"activity";"Security"->"privacy";else->"overview"})
+        }
+        val detailSections=remember{listOf("overview" to R.string.detail_overview,"power" to R.string.detail_power,"notifications" to R.string.detail_notifications,"network" to R.string.detail_network,"privacy" to R.string.detail_privacy,"manager" to R.string.detail_manager,"activity" to R.string.detail_activity,"components" to R.string.detail_components)}
         val scope=rememberCoroutineScope()
         var backgroundEvidence by remember(selected?.packageName, refresh) { mutableStateOf<String?>(null) }
         var probing by remember { mutableStateOf(false) }
@@ -100,15 +104,17 @@ class MainActivity: ComponentActivity() {
         }
         val filtered=remember(matches,sort){if(sort=="Recent")matches.sortedByDescending{it.lastUpdated}else matches}
         var reviewOrigin by remember { mutableStateOf("Background Activity") }
-        LaunchedEffect(page,refresh,sampleRequest) {
-            notificationAccess=NotificationEvidence.accessGranted(this@MainActivity)
-            notificationCounts=NotificationEvidence.snapshot()
+        LaunchedEffect(page,detailSection,refresh,sampleRequest) {
+            if(page in setOf("Notifications","Settings")||selected!=null&&detailSection=="notifications"){
+                notificationAccess=withContext(Dispatchers.IO){NotificationEvidence.accessGranted(this@MainActivity)}
+                notificationCounts=NotificationEvidence.snapshot()
+            }
         }
         LaunchedEffect(page,filter,query) { checked=emptySet() }
-        LaunchedEffect(selected?.packageName, refresh) {
+        LaunchedEffect(selected?.packageName,selected?.lastUpdated,detailSection,refresh) {
             inspection=null
             val pkg=selected?.packageName
-            if(pkg!=null) inspection=withContext(Dispatchers.IO) { inspectApp(this@MainActivity,pkg) }
+            if(pkg!=null&&detailSection in setOf("manager","components")) inspection=withContext(Dispatchers.IO) { inspectApp(this@MainActivity,pkg) }
         }
         LaunchedEffect(page, refresh, sampleRequest) {
             if(page=="Monitor" || page=="Security") {
@@ -122,13 +128,10 @@ class MainActivity: ComponentActivity() {
                 selected?.let{old->selected=refreshed.firstOrNull{it.packageName==old.packageName && it.uid==old.uid && it.signatureSha256==old.signatureSha256}}
             }.onFailure { list=null;selected=null;message="Inventory unavailable" }
         }
-        LaunchedEffect(page,refresh){
-            if(page in setOf("Apps","Background Activity","Power Saver","Bulk Background")||selected!=null){
+        LaunchedEffect(page,refresh,selected?.packageName,detailSection){
+            if(page in setOf("Apps","Background Activity","Power Saver","Bulk Background","Settings")||selected!=null&&detailSection in setOf("overview","activity")){
                 usage=withContext(Dispatchers.IO){readUsageEvidence(this@MainActivity)}
             }
-        }
-        LaunchedEffect(selected?.packageName){
-            if(selected!=null&&page !in setOf("Apps","Background Activity","Power Saver","Bulk Background"))usage=withContext(Dispatchers.IO){readUsageEvidence(this@MainActivity)}
         }
         var status by remember{mutableStateOf("Checking Shizuku")}
         var setupState by remember{mutableStateOf(ShizukuState.UNKNOWN)}
@@ -145,7 +148,8 @@ class MainActivity: ComponentActivity() {
             }
             if(!ok) message="Unable to open Shizuku setup"
         }
-        val battery=remember(refresh) { registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
+        var battery by remember{mutableStateOf<Intent?>(null)}
+        LaunchedEffect(refresh,sampleRequest){battery=withContext(Dispatchers.IO){registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))}}
         val level=battery?.getIntExtra(BatteryManager.EXTRA_LEVEL,-1) ?: -1
         val scale=battery?.getIntExtra(BatteryManager.EXTRA_SCALE,-1) ?: -1
         val percent=if(level>=0 && scale>0) "${level*100/scale}%" else "Unavailable"
@@ -170,9 +174,20 @@ class MainActivity: ComponentActivity() {
                 if(message.isNotEmpty()) item { Text(message); TextButton(onClick={message=""}){Text("Dismiss")} }
                 if(selected!=null) {
                     val a=selected!!
-                    item {
+                    item(key="detail-header") {
                         TextButton(onClick={selected=null}) { Text(stringResource(R.string.exp_back)) }
-                        Text(a.label,style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()}); Text(a.packageName)
+                        Text(a.label,style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
+                        Text(a.packageName,style=MaterialTheme.typography.bodySmall)
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            detailSections.forEach{(id,label)->
+                                FilterChip(selected=detailSection==id,onClick={detailSection=id},label={Text(stringResource(label))})
+                            }
+                        }
+                        Text(stringResource(R.string.detail_operation_notice),style=MaterialTheme.typography.bodySmall)
+                    }
+                    when(detailSection){
+                        "overview" -> {
+                            item(key="overview-"+a.packageName+"-"+a.lastUpdated){
                         Text("Version ${a.version} · SDK ${a.targetSdk} · UID ${a.uid}")
                         Text(if(a.system) "System app · review required" else "User app")
                         Text(when(a.launcherDeclared){true->"Visible launcher declaration";false->"No visible launcher declaration";null->"Launcher evidence unavailable"})
@@ -185,6 +200,13 @@ class MainActivity: ComponentActivity() {
                         Text("Installer: ${a.installer ?: "Unknown"}")
                         Text("Foreground use (OS daily usage buckets): ${formatUsage(usage.foregroundMs?.get(a.packageName))}")
                         Text("Last used: ${usage.lastUsedMs?.get(a.packageName)?.takeIf{it>0}?.let{dateFormat.format(java.util.Date(it))} ?: "Unavailable"}")
+
+                                Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
+                                Text("Declared permissions",style=MaterialTheme.typography.titleMedium)
+                            }
+                            items(a.declared,key={p->"permission:"+p}){p->Text("$p · ${if(p in a.granted) "Granted" else "Not granted"}")}
+                        }
+                        "power" -> item(key="power-"+a.packageName+"-"+a.lastUpdated){
                         val exemption=remember(a.packageName,refresh) { batteryExemption(this@MainActivity,a.packageName) }
                         Text("Battery optimization exemption: ${when(exemption){true->"Exempt";false->"Not exempt";null->"Unavailable"}}")
                         Text("Actual OEM background restriction: not verified")
@@ -201,10 +223,34 @@ class MainActivity: ComponentActivity() {
                         backgroundEvidence?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
                         Text("Read-only AOSP evidence; OEM settings may differ.",style=MaterialTheme.typography.bodySmall)
                         key(a.packageName,a.lastUpdated) { BackgroundControlPanel(a,setupState==ShizukuState.READY); StandbyControlPanel(a,setupState==ShizukuState.READY) }
+
+                            SystemReviewPanel(a)
+                            SystemTrialPanel(a,setupState==ShizukuState.READY)
+                        }
+                        "notifications" -> item(key="notifications-"+a.packageName+"-"+a.lastUpdated){
                         Text(if(android.os.Build.VERSION.SDK_INT>=33 && "android.permission.POST_NOTIFICATIONS" in a.declared) "Notification runtime grant: ${if("android.permission.POST_NOTIFICATIONS" in a.granted) "Granted" else "Not granted"}" else "Notification enable state: unavailable")
                         Button(onClick={if(!openAppSettings(this@MainActivity,a,false)) message="Settings unavailable"}) { Text("Open app settings") }
                         OutlinedButton(onClick={if(!openAppSettings(this@MainActivity,a,true)) message="Settings unavailable"}) { Text("Open notification settings") }
                         key(a.packageName,a.lastUpdated) { NotificationControlPanel(a,setupState==ShizukuState.READY); NotificationChannelsPanel(a) }
+
+                        if(notificationAccess && notificationCounts.active) {
+                            val count=notificationCounts.counts[a.packageName] ?: 0
+                            Text("Observed notification post events: $count")
+                        } else Text("Notification event history unavailable")
+
+                        }
+                        "network" -> item(key="network-"+a.packageName+"-"+a.lastUpdated){
+                            FirewallPanel(a)
+                            AppNetworkPanel(a)
+                            NetworkPolicyPanel(a,setupState==ShizukuState.READY)
+                        }
+                        "privacy" -> item(key="privacy-"+a.packageName+"-"+a.lastUpdated){
+                            PermissionAuditPanel(a)
+                            SensorPermissionPanel(a,setupState==ShizukuState.READY)
+                            IndicatorReviewPanel(a)
+                            SpecialAccessPanel(a,setupState==ShizukuState.READY)
+                        }
+                        "manager" -> item(key="manager-"+a.packageName+"-"+a.lastUpdated){
                         Text("Installed APKs: "+(inspection?.apkBytes?.let { android.text.format.Formatter.formatFileSize(this@MainActivity,it) } ?: "Unavailable"))
                         Text("Split APKs: "+(inspection?.splitCount?.toString() ?: "Unavailable"))
                         Text("APK size excludes user data and cache.",style=MaterialTheme.typography.bodySmall)
@@ -212,32 +258,19 @@ class MainActivity: ComponentActivity() {
                         Text("OS app storage: ${storageSize(inspection?.storageAppBytes)}")
                         Text("OS data size (includes cache): ${storageSize(inspection?.storageDataBytes)}")
                         Text("OS cache: ${storageSize(inspection?.storageCacheBytes)}")
-                        key(a.packageName,a.lastUpdated) {
+
                             ApkExportPanel(a)
-                            FirewallPanel(a)
-                            AppNetworkPanel(a)
-                            NetworkPolicyPanel(a,setupState==ShizukuState.READY)
-                            PermissionAuditPanel(a)
-                            SensorPermissionPanel(a,setupState==ShizukuState.READY)
-                            IndicatorReviewPanel(a)
-                            SpecialAccessPanel(a,setupState==ShizukuState.READY)
+                            AppLifecyclePanel(a)
+                            StorageControlPanel(a,setupState==ShizukuState.READY)
+                            FreezePanel(a,setupState==ShizukuState.READY)
+                        }
+                        "activity" -> item(key="activity-"+a.packageName+"-"+a.lastUpdated){
                             ActivityHistoryPanel(a)
                             UsageReviewPanel(a)
                             BatteryEvidencePanel(a,setupState==ShizukuState.READY)
-                            SystemReviewPanel(a)
-                            SystemTrialPanel(a,setupState==ShizukuState.READY)
-                            AppLifecyclePanel(a)
-                            StorageControlPanel(a,setupState==ShizukuState.READY)
-                            ComponentReviewPanel(a)
-                            FreezePanel(a,setupState==ShizukuState.READY)
                         }
-                        if(notificationAccess && notificationCounts.active) {
-                            val count=notificationCounts.counts[a.packageName] ?: 0
-                            Text("Observed notification post events: $count")
-                        } else Text("Notification event history unavailable")
-                        Text("Declared permissions",style=MaterialTheme.typography.titleMedium)
-                    }
-                    items(a.declared) { p -> Text("$p · ${if(p in a.granted) "Granted" else "Not granted"}") }
+                        "components" -> {
+                            item(key="component-review-"+a.packageName+"-"+a.lastUpdated){ComponentReviewPanel(a)}
                     item {
                         Text("Declared components",style=MaterialTheme.typography.titleMedium)
                         Text(inspection?.failure ?: inspection?.components?.let { "${it.size} declared · ${it.count { row -> row.exported }} exported" } ?: "Inspecting…")
@@ -248,6 +281,9 @@ class MainActivity: ComponentActivity() {
                             Text(component.kind+" · "+component.name,style=MaterialTheme.typography.bodyMedium)
                             Text("${if(component.exported) "Exported" else "Not exported"} · ${if(component.enabled) "Manifest enabled" else "Disabled"}",style=MaterialTheme.typography.bodySmall)
                             component.declaredPermission?.let { Text("Declared access: $it",style=MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+
                         }
                     }
                 } else when(page) {
@@ -368,7 +404,7 @@ class MainActivity: ComponentActivity() {
                             Text("Received: ${size(d?.rxBytes)} · Sent: ${size(d?.txBytes)}")
                             Text("Mobile received: ${size(d?.mobileRxBytes)} · Sent: ${size(d?.mobileTxBytes)}")
                             Text("Sample: ${d?.sampledAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "Unavailable"}")
-                            Text("Device counters, not per-app flows. No VPN forwarding or payload monitoring enabled.")
+                            Text("Device counters, not per-app flows. Optional local network sessions are shown separately.")
                             FirewallStatusPanel()
                             SelfDiagnosticsPanel()
                         }
