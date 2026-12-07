@@ -6,11 +6,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 
-data class AppEntry(val packageName: String, val label: String, val uid: Int, val system: Boolean, val enabled: Boolean, val targetSdk: Int, val version: String, val declared: List<String>, val granted: Set<String>, val installer: String?, val findings: String?, val signatureSha256: String?, val uniqueUid: Boolean, val protectionStatus: String?, val firstInstalled: Long, val lastUpdated: Long)
+data class AppEntry(val packageName: String, val label: String, val uid: Int, val system: Boolean, val enabled: Boolean, val targetSdk: Int, val version: String, val declared: List<String>, val granted: Set<String>, val installer: String?, val findings: String?, val signatureSha256: String?, val uniqueUid: Boolean, val protectionStatus: String?, val firstInstalled: Long, val lastUpdated: Long, val launcherDeclared:Boolean?=null)
 @Suppress("DEPRECATION")
 fun inventory(context: Context): List<AppEntry> {
     val pm=context.packageManager
     val roles=readProtectedRoles(context)
+    val launcherPackages=runCatching{pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_DISABLED_COMPONENTS).map{it.activityInfo.packageName}.toSet()}.getOrNull()
     return pm.getInstalledPackages(PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES).mapNotNull { p ->
         val a=p.applicationInfo ?: return@mapNotNull null
         val declared=p.requestedPermissions?.toList().orEmpty()
@@ -25,7 +26,7 @@ fun inventory(context: Context): List<AppEntry> {
             system,
             a.enabled,a.targetSdkVersion,p.versionName.orEmpty(),declared,granted,
             runCatching { pm.getInstallSourceInfo(p.packageName).installingPackageName }.getOrNull(),
-            NativeCore.findings(a.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,a.targetSdkVersion,declared),signing,uniqueUid,protection,p.firstInstallTime,p.lastUpdateTime)
+            NativeCore.findings(a.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,a.targetSdkVersion,declared),signing,uniqueUid,protection,p.firstInstallTime,p.lastUpdateTime,launcherPackages?.contains(p.packageName))
     }.sortedBy { it.label.lowercase() }
 }
 fun openAppSettings(context: Context, app: AppEntry, notification: Boolean): Boolean = runCatching {
