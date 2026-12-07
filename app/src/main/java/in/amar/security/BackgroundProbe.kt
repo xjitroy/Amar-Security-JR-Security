@@ -148,6 +148,18 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
         }catch(_:Exception){return "UNCERTAIN"}
         finally{Binder.restoreCallingIdentity(token)}
     }
+    @Synchronized override fun readNetworkPolicy(packageName:String,uid:Int,signature:String,updated:Long):String?{
+        if(!callerAllowed()||!validPackage(packageName))return null
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!firewallEligible(context,packageName,uid,signature,updated))return null
+            val global=runBounded(listOf("/system/bin/cmd","netpolicy","get","restrict-background"),8192) ?: return null
+            val allow=runBounded(listOf("/system/bin/cmd","netpolicy","list","restrict-background-whitelist"),65536) ?: return null
+            val deny=runBounded(listOf("/system/bin/cmd","netpolicy","list","restrict-background-blacklist"),65536) ?: return null
+            if(!firewallEligible(context,packageName,uid,signature,updated))return null
+            return NativeCore.networkPolicyEvidence(global,allow,deny,uid)
+        }finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -159,7 +171,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(4)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(5)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
