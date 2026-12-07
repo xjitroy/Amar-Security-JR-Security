@@ -33,9 +33,10 @@ internal object CountryVpnProfiles {
             val cfg=Config.parse(data.inputStream())
             val iface=cfg.getInterface()
             val peer=cfg.peers.single()
-            val routes=peer.allowedIps.map{it.toString()}.toSet()
+            val routes=peer.allowedIps
             check(peer.endpoint.isPresent&&peer.persistentKeepalive.orElse(0)>0)
-            check("0.0.0.0/0" in routes && "::/0" in routes)
+            check(routes.any{it.mask==0&&it.address is java.net.Inet4Address&&it.address.isAnyLocalAddress})
+            check(routes.any{it.mask==0&&it.address is java.net.Inet6Address&&it.address.isAnyLocalAddress})
             check(iface.dnsServers.isNotEmpty()&&iface.addresses.isNotEmpty())
             check(iface.includedApplications.isEmpty()&&iface.excludedApplications.isEmpty())
             return cfg
@@ -132,11 +133,13 @@ class GlobalVpnControllerService:Service() {
                 attempt=(attempt+1).coerceAtMost(Int.MAX_VALUE-1)
                 publish(GlobalVpnStatus(country,"connecting",attempt))
                 var verified=false
+                var verifiedAt=0L
                 val attemptStart=SystemClock.elapsedRealtime()
                 val began=System.currentTimeMillis()
                 try {
                     engine.setState(tunnel,Tunnel.State.UP,config)
                     val deadline=SystemClock.elapsedRealtime()+25_000
+                    var nextCountryCheck=0L
                     while(!stopping.get()){
                         if(VpnService.prepare(this)!=null||!notificationReady(this)){result="revoked";stopping.set(true);break}
                         if(engine.getState(tunnel)!=Tunnel.State.UP)break
@@ -144,7 +147,22 @@ class GlobalVpnControllerService:Service() {
                         val latest=stats.peers().maxOfOrNull{stats.peer(it)?.latestHandshakeEpochMillis()?:0L}?:0L
                         val now=System.currentTimeMillis()
                         val fresh=latest>0&&latest>=began-2000&&now-latest in -2000L..180_000L
-                        if(fresh&&!verified){verified=true;retry.recordSuccess(config,SystemClock.elapsedRealtime()-attemptStart);publish(GlobalVpnStatus(country,"connected",attempt))}
+                        if(fresh && (!verified || SystemClock.elapsedRealtime()>=nextCountryCheck)){
+                            publish(GlobalVpnStatus(country,"checking_country",attempt))
+                            val observed=VpnExitCountry.observe(this)
+                            if(stopping.get())break
+                            if(observed!=VpnExitCountry.expected(country)){
+                                publish(GlobalVpnStatus(country,if(observed==null)"country_unknown" else "country_mismatch",attempt))
+                                break
+                            }
+                            if(!verified){
+                                verified=true
+                                verifiedAt=SystemClock.elapsedRealtime()
+                                retry.recordSuccess(config,verifiedAt-attemptStart)
+                            }
+                            nextCountryCheck=SystemClock.elapsedRealtime()+300_000
+                            publish(GlobalVpnStatus(country,"connected",attempt))
+                        }
                         if(!verified&&SystemClock.elapsedRealtime()>=deadline)break
                         if(verified&&!fresh)break
                         Thread.sleep(if(verified)5000 else 1000)
@@ -158,7 +176,7 @@ class GlobalVpnControllerService:Service() {
                     }
                 }
                 if(!stopping.get()){
-                    retry.recordFailure(config)
+                    if(!verified || SystemClock.elapsedRealtime()-verifiedAt<60_000)retry.recordFailure(config)
                     publish(GlobalVpnStatus(country,"retrying",attempt))
                     Thread.sleep(retry.failureDelayMs())
                 }
@@ -176,7 +194,10 @@ class GlobalVpnControllerService:Service() {
 }
 internal fun globalVpnPhase(s:String,bn:Boolean):String=when(s){
     "connecting"->if(bn)"সুরক্ষিত সংযোগের চেষ্টা চলছে" else "Establishing authenticated tunnel"
-    "connected"->if(bn)"WireGuard হ্যান্ডশেক নিশ্চিত" else "WireGuard handshake verified"
+    "connected"->if(bn)"সংযোগ ও IP দেশের মিল যাচাই হয়েছে" else "Handshake and exit-country match observed"
+    "checking_country"->if(bn)"VPN-এর IP দেশ যাচাই চলছে" else "Checking VPN exit country"
+    "country_unknown"->if(bn)"IP দেশ যাচাই করা যায়নি" else "Exit country could not be verified"
+    "country_mismatch"->if(bn)"IP দেশ মেলেনি; সার্ভার বাতিল" else "Exit country mismatch; rejecting server"
     "retrying"->if(bn)"একই দেশের অন্য সার্ভার চেষ্টা চলছে" else "Retrying another server in the same country"
     "waiting"->if(bn)"অন্য VPN বন্ধ হওয়ার অপেক্ষায়; দেশ অপরিবর্তিত" else "Waiting for VPN availability; country unchanged"
     "offline"->if(bn)"ইন্টারনেটের অপেক্ষায়; দেশ অপরিবর্তিত" else "Waiting for network; country unchanged"

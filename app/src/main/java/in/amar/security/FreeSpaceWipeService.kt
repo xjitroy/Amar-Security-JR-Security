@@ -47,7 +47,7 @@ class FreeSpaceWipeService : Service() {
             val n = c.getSystemService(NotificationManager::class.java)
             return n.areNotificationsEnabled() &&
                 (Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-                n.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+                (n.getNotificationChannel(CHANNEL)?.importance ?: NotificationManager.IMPORTANCE_NONE) != NotificationManager.IMPORTANCE_NONE
         }
         internal fun prepareChannel(c: Context) {
             val n = c.getSystemService(NotificationManager::class.java)
@@ -157,6 +157,7 @@ class FreeSpaceWipeService : Service() {
             for (p in 1..passes) {
                 pass = p
                 if (stopped.get()) { outcome = "stopped"; return }
+                if(!powerSafe()) { outcome = "power"; return }
                 check(f.createNewFile())
                 var inPass = 0L
                 var rechecks = 0
@@ -192,6 +193,7 @@ class FreeSpaceWipeService : Service() {
                     stream.fd.sync()
                 }
                 check(f.delete())
+                publish(WipeSnapshot(true,paused.get(),p,passes,written,target,0,"running"))
             }
             outcome = if (limited || written < target) "limited" else "complete"
         } catch (_: InterruptedException) {
@@ -199,7 +201,7 @@ class FreeSpaceWipeService : Service() {
         } catch (_: Exception) {
             outcome = if (stopped.get()) "stopped" else "failed"
         } finally {
-            if (f.exists() && !f.delete()) outcome = "cleanup"
+            if (f.exists() && (!f.isFile || !f.delete())) outcome = "cleanup"
             val final = WipeSnapshot(false, false, pass, passes, written, target, 0, outcome)
             Handler(Looper.getMainLooper()).post { finish(final) }
         }
@@ -213,7 +215,7 @@ class FreeSpaceWipeService : Service() {
         stopSelf()
     }
     override fun onTimeout(startId: Int, fgsType: Int) {
-        stopped.set(true); worker?.interrupt(); stopSelf()
+        stopped.set(true); worker?.interrupt(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
     }
     override fun onDestroy() {
         stopped.set(true); worker?.interrupt()

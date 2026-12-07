@@ -66,6 +66,7 @@ import kotlinx.coroutines.withContext
                         Text(item.label)
                     }
                 }
+                Text(tr("Connect checks the VPN exit country using an HTTPS request to Cloudflare. The service sees the VPN exit IP; no credentials are sent. A wrong or unknown country is rejected.","Connect চাপলে Cloudflare-এ HTTPS অনুরোধ দিয়ে VPN-এর IP দেশ যাচাই হবে। সেবা VPN-এর exit IP দেখতে পায়; কোনো credentials পাঠানো হয় না। ভুল বা অজানা দেশ বাতিল হবে।"),style=MaterialTheme.typography.bodySmall)
                 MotionButton(enabled=!importing&&profiles[country]?.isNotEmpty()==true,onClick={
                     notice=""
                     if(!GlobalVpnControllerService.notificationReady(c)){
@@ -82,7 +83,7 @@ import kotlinx.coroutines.withContext
                 if(profiles[country].isNullOrEmpty())Text(tr("No verified provider profiles provisioned for this country.","এই দেশের জন্য অনুমোদিত সার্ভার প্রোফাইল নেই।"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 MotionTextButton(onClick={setup=!setup},enabled=!importing){Text(tr("Provider setup","প্রোভাইডার সেটআপ"))}
                 if(setup){
-                    Text(tr("Import trusted full-tunnel WireGuard profiles for the selected country. Credentials stay in memory, not GitHub or cloud. Country is your provider's designation, not a verified geolocation.","নির্বাচিত দেশের বিশ্বস্ত ফুল-টানেল WireGuard প্রোফাইল আমদানি করুন। credentials শুধু মেমোরিতে থাকে, GitHub বা ক্লাউডে নয়। দেশের পরিচয় প্রোভাইডারের দেওয়া, যাচাইকৃত লোকেশন নয়।"),style=MaterialTheme.typography.bodySmall)
+                    Text(tr("Import trusted full-tunnel WireGuard profiles for the selected country. Credentials stay in memory, not GitHub or cloud. Country is your provider's designation, not a verified geolocation.","নির্বাচিত দেশের বিশ্বস্ত ফুল-টানেল WireGuard প্রোফাইল আমদানি করুন। credentials শুধু মেমোরিতে থাকে, GitHub বা ক্লাউডে নয়। প্রোভাইডারের দেশ ও পর্যবেক্ষিত exit IP দেশের মিল থাকতে হবে।"),style=MaterialTheme.typography.bodySmall)
                     MotionOutlinedButton(enabled=!importing,onClick={importCountry=country;importer.launch(arrayOf("*/*"))}){Text(tr("Import profiles","প্রোফাইল আমদানি"))}
                 }
             }

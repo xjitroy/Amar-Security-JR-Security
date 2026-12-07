@@ -1,0 +1,10 @@
+# APK preparation — X002/X003
+Scope: existing Amar Security / JR Security Android application; no APK build or publishing authorized by this preparation. Keep the existing UI, all original feature IDs and release gate intact. Old canceled build workflow remains retired.
+## Source readiness
+- Run Validate Rust-first Android source for the exact candidate commit. Require feature-map, Rust unit tests/Clippy, Android compile, JVM tests and lint. Inspect actual logs, not just workflow names.
+- Check Android 11–16 compatibility, native ABIs arm64-v8a/x86_64, dependency compatibility, FGS permission and notification lifecycle, no credentials in public GitHub, and no storage-to-zero implementation.
+- X002: Deep/Advanced only; per-start explicit consent, private temp file only, safe reserve, cleanup, real progress and no certified physical erasure claim.
+- X003: actual authorized CA/IN/US WireGuard profiles are required before a usable out-of-box VPN. Never invent endpoints or embed private keys. Country is locked and checked through the VPN; actual leak-proof switching and unified local monitoring remain outstanding. No claim of guaranteed geographic location.
+- Real-device testing is not required for ongoing source development per owner, but no tests are marked verified without evidence. The existing strict final release gate remains blocked while original requirements/acceptance are unverified. Report separately any scope decision needed; do not silently weaken the gate.
+## APK preparation only
+After exact-source automated validation passes, report unresolved features and ask for explicit Bengali approval for ONE build, specifying whether it is a test candidate or a final release. Use the existing application ID; preserve signing identity for upgrades (do not generate substitute signing keys without authorization). No automatic APK assembly, no public artifact or production release in this branch's validation. Final release certification is separate from compilation and must not be fabricated.
