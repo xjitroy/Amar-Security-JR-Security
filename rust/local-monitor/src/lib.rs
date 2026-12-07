@@ -1,7 +1,7 @@
 //! Local IP forwarding candidate: direct protected sockets, never a remote VPN.
 //! No packet logging, TLS interception or unrestricted socket creation.
 #![deny(unsafe_op_in_unsafe_fn)]
-use std::{collections::HashMap, io, net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, OwnedFd}, rc::Rc, time::{Duration, Instant}};
+use std::{collections::{HashMap,HashSet}, io, net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, OwnedFd}, rc::Rc, time::{Duration, Instant}};
 use futures::{SinkExt, StreamExt};
 use tokio::{io::unix::AsyncFd, net::{TcpSocket, UdpSocket}, sync::{mpsc, Semaphore}, task::JoinSet};
 
@@ -46,6 +46,29 @@ fn flow(p:&[u8])->Option<Flow>{
     Some(Flow{proto,key:(SocketAddr::new(src,sp),SocketAddr::new(dst,dp)),syn})
 }
 
+#[derive(Default)]
+struct BlockRules { ips:HashSet<IpAddr>, domains:HashSet<String> }
+impl BlockRules {
+    fn parse(raw:&str)->Option<Self>{
+        if raw.len()>32768{return None}
+        let mut result=Self::default();
+        for line in raw.lines(){
+            if let Some(ip)=line.strip_prefix("ip:"){
+                let ip:IpAddr=ip.parse().ok()?;
+                if ip.is_unspecified()||ip.is_multicast()||ip.is_loopback(){return None}
+                result.ips.insert(ip);
+            }else if let Some(domain)=line.strip_prefix("domain:"){
+                if domain.len()>253||!domain.contains('.')||!domain.split('.').all(|l|!l.is_empty()&&l.len()<=63&&!l.starts_with('-')&&!l.ends_with('-')&&l.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-')){return None}
+                result.domains.insert(domain.to_owned());
+            }else{return None}
+            if result.ips.len()>64||result.domains.len()>64{return None}
+        }
+        Some(result)
+    }
+    fn blocks(&self,ip:IpAddr,domain:Option<&str>)->bool{
+        self.ips.contains(&ip)||domain.is_some_and(|d|self.domains.contains(d.trim_end_matches('.')))
+    }
+}
 trait Callbacks {
     fn running(&self)->bool;
     fn protect(&self,fd:i32)->bool;
@@ -85,7 +108,7 @@ async fn protected_udp(c:&dyn Callbacks,addr:SocketAddr)->io::Result<UdpSocket>{
     s.connect(addr).await?;
     Ok(s)
 }
-async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>)->io::Result<()>{
+async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>,rules:BlockRules)->io::Result<()>{
     let fd=Rc::new(AsyncFd::new(fd)?);
     let (stack,runner,udp,tcp)=netstack_smoltcp::StackBuilder::default()
         .stack_buffer_size(LIMIT).tcp_buffer_size(LIMIT).udp_buffer_size(LIMIT)
@@ -129,6 +152,7 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>)->io::Result<()>{
                     if seen.get(&k).is_none_or(|t|t.elapsed()>=Duration::from_secs(1))||domain.is_some(){
                         if seen.len()<1024||seen.contains_key(&k){seen.insert(k,Instant::now());cb.observe(f,n,domain.as_deref());}
                     }
+                    if rules.blocks(f.key.1.ip(),domain.as_deref()){packet[..n].fill(0);continue}
                     if f.proto==6&&f.syn{
                         // Upstream stack creates a new socket on every SYN. Suppress duplicate SYN
                         // until the existing relay finishes and bound lifetime admissions.
@@ -200,7 +224,7 @@ async fn run(fd:OwnedFd,cb:Rc<dyn Callbacks>)->io::Result<()>{
 #[cfg(target_os="android")]
 mod android {
     use super::*;
-    use jni::{JNIEnv,JavaVM,objects::{GlobalRef,JObject,JValue},sys::jint};
+    use jni::{JNIEnv,JavaVM,objects::{GlobalRef,JObject,JValue,JString},sys::jint};
     struct Bridge{vm:JavaVM,service:GlobalRef}
     impl Callbacks for Bridge {
         fn running(&self)->bool{
@@ -231,9 +255,12 @@ mod android {
     }
     #[no_mangle]
     pub extern "system" fn Java_in_amar_security_LocalMonitorNative_run(
-        env:JNIEnv,_obj:JObject,fd:jint,service:JObject
+        mut env:JNIEnv,_obj:JObject,fd:jint,service:JObject,rules:JString
     )->jint{
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(||{
+            let Ok(raw)=env.get_string(&rules) else{return -1};
+            let raw:String=raw.into();
+            let Some(rules)=BlockRules::parse(&raw) else{return -1};
             let Ok(vm)=env.get_java_vm() else{return -1};
             let Ok(service)=env.new_global_ref(service) else{return -1};
             // SAFETY: duplicate the service-owned FD, keeping its original owner unchanged.
@@ -244,13 +271,22 @@ mod android {
             let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().build() else{return -1};
             let local=tokio::task::LocalSet::new();
             let bridge=Rc::new(Bridge{vm,service});
-            match local.block_on(&rt,run(owned,bridge)){Ok(())=>0,Err(_)=>-1}
+            match local.block_on(&rt,run(owned,bridge,rules)){Ok(())=>0,Err(_)=>-1}
         })).unwrap_or(-1)
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn explicit_block_rules(){
+        let r=BlockRules::parse("ip:192.0.2.1\ndomain:example.test").unwrap();
+        assert!(r.blocks("192.0.2.1".parse().unwrap(),None));
+        assert!(r.blocks("192.0.2.2".parse().unwrap(),Some("example.test")));
+        assert!(!r.blocks("192.0.2.2".parse().unwrap(),Some("sub.example.test")));
+        assert!(BlockRules::parse("ip:bad").is_none());
+        assert!(BlockRules::parse("domain:*.example.test").is_none());
+        assert!(BlockRules::parse("").unwrap().ips.is_empty());
+    }
     #[test]fn packet_tuple_and_malformed(){
         let mut p=vec![0;28];p[0]=0x45;p[3]=28;p[9]=17;
         p[12..16].copy_from_slice(&[10,0,0,2]);p[16..20].copy_from_slice(&[192,0,2,1]);
@@ -290,7 +326,7 @@ mod tests {
             });
             let cb=Rc::new(TestCallbacks{running:Cell::new(true),protected:Cell::new(0),observed:Cell::new(0)});
             let c=cb.clone();
-            let job=tokio::task::spawn_local(async move{run(inside,c).await});
+            let job=tokio::task::spawn_local(async move{run(inside,c,BlockRules::default()).await});
             let mut packet=vec![0u8;32];
             packet[0]=0x45;packet[3]=32;packet[8]=64;packet[9]=17;
             packet[12..16].copy_from_slice(&[10,0,0,2]);

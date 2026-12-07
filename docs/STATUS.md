@@ -266,3 +266,5 @@ Shared browsing protection: default free malware/phishing DNS configuration in l
 Public network intelligence added for local and guarded normal samples: DB-IP Country Lite, Feodo recommended IPs, HaGeZi TIF Mini exact domains, distinct China review vs known indicator alerts, UID owner where available. Source CI pending, feeds not verified on device. No Vivo iManager equivalence claim. No APK.
 
 Foreground manual/visible app scan service, per-attempt progress notification, phase labels, task-swipe continuity and optional critical ten-second alert spotlight with durable details. OEM Island presentation not guaranteed. CI pending; no APK.
+
+Audit: 181 RELATED_SOURCE, 2 UNMAPPED, all 26 device tests UNTESTED; cbbfbdf9 Android/Rust/registry passed, strict gate failed. Added explicit persistent exact IP/plain UDP DNS question block rules to both monitored VPN data paths; no default block or comprehensive domain blocking. Fixed alert ledger retention and redundant GeoIP publication. Source validation pending. No APK.

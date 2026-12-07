@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
     }
     Text(tr("Only one VPN can be active at a time. Selecting a mode does not start or disconnect a VPN.","একসঙ্গে একটি VPN সক্রিয় থাকতে পারে। মোড নির্বাচন করলে নিজে থেকে VPN চালু বা বন্ধ হবে না।"),style=MaterialTheme.typography.bodySmall)
     VpnBrowsingProtectionPanel(global.active||monitor.active||local.target!=null)
+    NetworkRulePanel(global.active||monitor.active||local.target!=null)
     if(normal){
         ActiveLocalVpnPanel()
         if(monitor.active)LiveNetworkPanel(apps)

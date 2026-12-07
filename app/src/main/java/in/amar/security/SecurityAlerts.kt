@@ -57,7 +57,7 @@ internal object SecurityAlerts {
                 .put("category",r.category).put("pkg",r.pkg.orEmpty()).put("uid",r.uid).put("signer",r.signer.orEmpty())
                 .put("updated",r.updated).put("time",r.time).put("danger",r.danger)
             val e=p.edit().putString(id,j.toString())
-            val others=records(c).filter{it.id!=id}
+            val others=p.all.entries.mapNotNull{(storedId,value)->(value as? String)?.let(::decode)?.takeIf{it.id==storedId&&storedId!=id}}.sortedByDescending{it.time}
             others.drop(LIMIT-1).forEach{e.remove(it.id)}
             if(!e.commit())return
             changes.value=changes.value+1

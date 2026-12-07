@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal object LocalMonitorNative{
     val available=runCatching{System.loadLibrary("amar_local_monitor")}.isSuccess
-    external fun run(fd:Int,service:LocalMonitorService):Int
+    external fun run(fd:Int,service:LocalMonitorService,rules:String):Int
 }
 internal data class MonitorStatus(val phase:String="idle",val active:Boolean=false)
 
@@ -75,13 +75,14 @@ class LocalMonitorService:VpnService(){
                 .addAddress("10.223.0.2",32).addAddress("fd71:616d:6172::2",128)
                 .addRoute("0.0.0.0",0).addRoute("::",0).setUnderlyingNetworks(arrayOf(net))
             dns.forEach{builder.addDnsServer(it)}
+            val rules=NetworkRuleStore.read(this).encoded()
             val fd=builder.establish()?:error("VPN establishment failed")
             tun=fd;running.set(true)
             LiveNetworkEvidence.begin("local")
             mutable.value=MonitorStatus("running",true)
             getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION,notification("running"))
             worker=Thread({
-                val result=runCatching{LocalMonitorNative.run(fd.fd,this)}.getOrDefault(-1)
+                val result=runCatching{LocalMonitorNative.run(fd.fd,this,rules)}.getOrDefault(-1)
                 val wasRunning=running.getAndSet(false)
                 runCatching{fd.close()}
                 Handler(mainLooper).post{

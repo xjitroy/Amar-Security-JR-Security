@@ -100,6 +100,7 @@ class GuardedVpnService:VpnService(){
         val packet=ByteArray(1501)
         val encrypted=ByteBuffer.allocate(2049)
         try{
+            val rules=NetworkRuleStore.read(this)
             val first=configs.first()
             val initial=shape(first)
             val addresses=first.getInterface().addresses
@@ -234,15 +235,16 @@ class GuardedVpnService:VpnService(){
                                             if(f!=null&&f.generation==g&&t!=null&&t.protocol==6&&t.local==f.local&&t.remote==f.remote&&NativeCore.observedFlow(packet,n)!=null&&ownerEvidence(this,packet,n,android.os.Process.myUid())==OwnerEvidence.MATCHED)
                                                 output(native.operate(2,g,packet,n,""))
                                         }else{
+                                            val dnsQuestion=if(t?.protocol==17&&t.remote.port==53)NativeCore.observedDnsQuestion(packet,n) else null
                                             if(t!=null&&NativeCore.observedFlow(packet,n)!=null){
                                                 val last=sampleTimes[t]
                                                 if(last==null||now-last>=1000){
                                                     if(sampleTimes.size>=1024)sampleTimes.entries.iterator().let{it.next();it.remove()}
                                                     sampleTimes[t]=now
-                                                    LiveNetworkEvidence.observe(this,t.protocol,t.local.address.hostAddress.orEmpty(),t.local.port,t.remote.address.hostAddress.orEmpty(),t.remote.port,n,NativeCore.observedDnsQuestion(packet,n).orEmpty())
+                                                    LiveNetworkEvidence.observe(this,t.protocol,t.local.address.hostAddress.orEmpty(),t.local.port,t.remote.address.hostAddress.orEmpty(),t.remote.port,n,dnsQuestion.orEmpty())
                                                 }
                                             }else LiveNetworkEvidence.unsupported()
-                                            output(native.operate(1,g,packet,n,""))
+                                            if(!rules.blocks(addr(packet,n,false),dnsQuestion))output(native.operate(1,g,packet,n,""))
                                         }
                                     }finally{packet.fill(0,0,n)}
                                 }

@@ -101,7 +101,8 @@ internal object PublicNetworkIntelligence {
                 nextIp=now+15*60000L
                 runCatching{
                     val data=fetch(IP_URL,1024*1024).toString(Charsets.UTF_8)
-                    ips=parseIpFeed(data);ipAt=SystemClock.elapsedRealtime()
+                    val checked=parseIpFeed(data)
+                    ips=checked;ipAt=SystemClock.elapsedRealtime()
                     update{it.copy(ipCount=ips?.size,ipUpdated=System.currentTimeMillis())}
                 }
             }
@@ -139,6 +140,7 @@ internal object PublicNetworkIntelligence {
     @Synchronized private fun rememberCountry(s:Sample,code:String){
         if(!current(s.session))return
         val rows=mutable.value.countries
+        if(rows[s.ip]==code)return
         if(rows.size<2048||rows.containsKey(s.ip))mutable.value=mutable.value.copy(countries=rows+(s.ip to code))
     }
     private fun lookup(ip:String):String?{
