@@ -14,7 +14,7 @@ import java.nio.channels.DatagramChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long)
+internal data class UdpReport(val target:String,val destination:String,val flows:Int,val sent:Long,val replies:Long,val dropped:Long,val foregroundAllowed:Boolean?=null)
 internal object UdpEvidence{
     private val mutable=MutableStateFlow<UdpReport?>(null)
     val state=mutable.asStateFlow()
@@ -27,7 +27,7 @@ internal object UdpEvidence{
 /** One explicit IPv4 host, one selected app. No DNS resolution, TCP, IPv6,
  * payload retention, background restart or forwarding to an intermediary. */
 internal class UdpForwarder(private val service:VpnService,private val pkg:String,private val host:String,
-    private val network:Network,private val tun:FileDescriptor,private val token:Long):AutoCloseable{
+    private val network:Network,private val tun:FileDescriptor,private val token:Long,private val foregroundOnly:Boolean):AutoCloseable{
     private val address=InetAddress.getByAddress(host.split('.').map{it.toInt().toByte()}.toByteArray())
     private val addressBytes=address.address
     private val remote=ByteBuffer.wrap(addressBytes).int
@@ -40,6 +40,8 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
     private var dropped=0L
     private var nextReport=0L
     private var nextNetworkCheck=0L
+    private var nextForegroundCheck=0L
+    private var foregroundAllowed=false
     private fun port(data:ByteArray,index:Int)=((data[index].toInt() and 255) shl 8) or (data[index+1].toInt() and 255)
     private fun drop(){if(dropped<Long.MAX_VALUE)dropped++}
     private fun socket(key:Key):Flow?{
@@ -55,6 +57,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
         }catch(_:Exception){runCatching{channel.close()};return null}
     }
     fun submit(data:ByteArray,length:Int){
+        if(foregroundOnly&&!foregroundAllowed){drop();return}
         val dest=NativeCore.udpPort(data,length)
         if(dest==0||!addressBytes.indices.all{data[16+it]==addressBytes[it]}){drop();return}
         val key=Key(port(data,20),dest)
@@ -74,6 +77,11 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
             val manager=service.getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
             val caps=manager.getNetworkCapabilities(network) ?: error("Network disconnected")
             check(manager.activeNetwork==network&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){"Network changed"}
+        }
+        if(foregroundOnly&&now>=nextForegroundCheck){
+            nextForegroundCheck=now+1000L
+            foregroundAllowed=recentForegroundEvidence(service,pkg)
+            if(!foregroundAllowed){flows.values.forEach{runCatching{it.channel.close()}};flows.clear()}
         }
         val iterator=flows.entries.iterator()
         while(iterator.hasNext()){
@@ -100,7 +108,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
         }
         if(now>=nextReport){
             nextReport=now+1000L
-            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped))
+            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped,if(foregroundOnly)foregroundAllowed else null))
         }
     }
     override fun close(){
