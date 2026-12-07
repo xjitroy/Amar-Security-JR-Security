@@ -44,6 +44,8 @@ object NativeCore {
     private external fun batteryEvidence(raw:String,uid:Int,updated:Long):String?
     fun parseBatteryEvidence(raw:String,uid:Int,updated:Long):String?=
         if(loaded)runCatching{batteryEvidence(raw,uid,updated)}.getOrNull()else null
+    private external fun uploadReview(previous:Long,recent:Long):String?
+    fun compareUpload(previous:Long,recent:Long):String?=if(loaded)runCatching{uploadReview(previous,recent)}.getOrNull()else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
