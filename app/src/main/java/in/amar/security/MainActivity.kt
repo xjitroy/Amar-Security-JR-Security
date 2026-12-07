@@ -212,7 +212,8 @@ class MainActivity: ComponentActivity() {
                         item { FirewallStatusPanel() }
                         item { Tile("Time Machine","Private configuration snapshot and diff"){page="Time Machine"} }
                         item { Tile("Recovery Center","Saved background change records"){page="Recovery Center"} }
-                        item { Tile("Network & power","Battery data; network engine not implemented"){page="Monitor"} }
+                        item { Tile("Network & power","Device counters and app history"){page="Monitor"} }
+                        item { Tile("Power history & automation","Opt-in battery checks and suggestions"){page="Power History"} }
                     }
                     "Apps","Background Activity","Notifications","Power Saver" -> {
                         item { Text(page,style=MaterialTheme.typography.titleLarge)
@@ -325,6 +326,7 @@ class MainActivity: ComponentActivity() {
                     "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
                     "Notification Review" -> { item { NotificationReviewPanel(reviewTargets){page=reviewOrigin} } }
                     "Recovery Center" -> { item { RecoveryCenter(onOpen={selected=it},onBack={page="Home"}) } }
+                    "Power History" -> { item { PowerHistoryPanel{page="Home"} } }
                     "Time Machine" -> { item { SnapshotPanel() } }
                     "Capabilities" -> { item { CapabilityPanel() } }
                     "Settings" -> {
