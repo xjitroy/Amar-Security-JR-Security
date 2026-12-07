@@ -13,6 +13,8 @@ ORIGINAL = "3f169cb8e760bfa178439f11e69ed8ca097388292a7462abf12773d404560def"
 BASE = ["feature_id", "original_priority", "original_module", "original_feature", "original_test_ids"]
 SOURCES = {"UNMAPPED", "RELATED_SOURCE", "IMPLEMENTED"}
 ACCEPTANCE = {"UNTESTED", "PARTIAL", "VERIFIED", "UNSUPPORTED", "BLOCKED"}
+# Exact owner-approved exclusions; not implementation or test certification.
+OWNER_EXCLUDED = {"F082", "F123"}
 
 def require(condition, message):
     if not condition:
@@ -36,7 +38,8 @@ def test_ids(value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--release", action="store_true")
+    parser.add_argument("--release", action="store_true", help="Require all active-scope features and all 26 acceptance tests")
+    parser.add_argument("--original-scope", action="store_true", help="With --release, also require both excluded original capabilities")
     args = parser.parse_args()
     rows, tests = read("feature-map.tsv"), read("acceptance-map.tsv")
     expected = [f"F{i:03d}" for i in range(1, 184)]
@@ -63,6 +66,9 @@ def main():
             require(bool(r["evidence"].strip()), fid + ": missing source or acceptance evidence")
         if r["acceptance_status"] == "VERIFIED":
             require(r["source_status"] == "IMPLEMENTED" and all(test_map[t]["status"] == "VERIFIED" for t in ids), fid + ": missing test certification")
+        if fid in OWNER_EXCLUDED:
+            require(r["source_status"] == "UNMAPPED" and r["acceptance_status"] == "UNTESTED", fid + ": excluded capability must not be represented as implemented")
+            require(r["evidence"].startswith("Owner scope decision 2026-12-07:") and r["blocker"].startswith("Explicitly excluded original capability by owner."), fid + ": missing owner scope record")
         if r["source_status"] != "IMPLEMENTED" or r["acceptance_status"] != "VERIFIED":
             require(bool(r["blocker"].strip()), fid + ": missing remaining work or blocker")
     print("Original feature matrix: 183/183 intact; 26/26 acceptance IDs present")
@@ -71,8 +77,12 @@ def main():
     for stream in sorted({r["workstream"] for r in rows}):
         subset = [r for r in rows if r["workstream"] == stream]
         print(stream, "total", len(subset), "unmapped", sum(r["source_status"] == "UNMAPPED" for r in subset), "unverified", sum(r["acceptance_status"] != "VERIFIED" for r in subset))
+    active = rows if args.original_scope else [r for r in rows if r["feature_id"] not in OWNER_EXCLUDED]
+    remaining = [r["feature_id"] for r in active if r["source_status"] != "IMPLEMENTED" or r["acceptance_status"] != "VERIFIED"]
+    print("Owner-excluded capabilities:", ", ".join(sorted(OWNER_EXCLUDED)))
+    print("Active-scope requirements:", len(active), "; unverified/incomplete:", len(remaining))
     if args.release:
-        require(all(r["source_status"] == "IMPLEMENTED" and r["acceptance_status"] == "VERIFIED" for r in rows), "Final release blocked by incomplete/unverified requirements")
+        require(not remaining, "Final release blocked by incomplete/unverified active requirements: " + ", ".join(remaining))
         require(all(t["status"] == "VERIFIED" for t in tests), "Final release blocked by acceptance tests")
     return 0
 

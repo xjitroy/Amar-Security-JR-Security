@@ -270,3 +270,5 @@ Foreground manual/visible app scan service, per-attempt progress notification, p
 Audit: 181 RELATED_SOURCE, 2 UNMAPPED, all 26 device tests UNTESTED; cbbfbdf9 Android/Rust/registry passed, strict gate failed. Added explicit persistent exact IP/plain UDP DNS question block rules to both monitored VPN data paths; no default block or comprehensive domain blocking. Fixed alert ledger retention and redundant GeoIP publication. Source validation pending. No APK.
 
 Owner scope: F082 direct OEM autostart and F123 always-on excluded; 181 active original requirements, not 181 completed. Strict release gate unchanged. Guarded VPN default when available, firewall rules cannot silently fall back to standard VPN, periodic same-session exit verification gates traffic. Validation pending; no APK.
+
+Scope gate clarification: 181 active requirements, 2 explicit owner exclusions (not certified), all 26 tests required. `--release --original-scope` retains full original audit. Exact earlier CI 47888529783 (680a85d8) Rust, Android compile/unit/lint and feature registry passed; strict release failed. New firewall/guarded verification batches pending. No APK.
