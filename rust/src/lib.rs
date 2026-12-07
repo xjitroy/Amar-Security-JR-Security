@@ -13,3 +13,5 @@ pub mod profiles;
 pub mod snapshots;
 
 pub mod firewall;
+
+pub mod network;
