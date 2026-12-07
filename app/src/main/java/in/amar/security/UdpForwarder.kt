@@ -18,15 +18,16 @@ internal data class UdpReport(val target:String,val destination:String,val flows
 internal object UdpEvidence{
     private val mutable=MutableStateFlow<UdpReport?>(null)
     val state=mutable.asStateFlow()
-    @Synchronized fun begin(target:String,destination:String){mutable.value=UdpReport(target,destination,0,0,0,0)}
-    @Synchronized fun update(report:UdpReport){if(mutable.value?.target==report.target&&mutable.value?.destination==report.destination)mutable.value=report}
-    @Synchronized fun clear(){mutable.value=null}
+    private var generation=0L
+    @Synchronized fun begin(target:String,destination:String):Long{generation++;mutable.value=UdpReport(target,destination,0,0,0,0);return generation}
+    @Synchronized fun update(token:Long,report:UdpReport){if(token==generation&&mutable.value!=null)mutable.value=report}
+    @Synchronized fun clear(){generation++;mutable.value=null}
 }
 
 /** One explicit IPv4 host, one selected app. No DNS resolution, TCP, IPv6,
  * payload retention, background restart or forwarding to an intermediary. */
 internal class UdpForwarder(private val service:VpnService,private val pkg:String,private val host:String,
-    private val network:Network,private val tun:FileDescriptor):AutoCloseable{
+    private val network:Network,private val tun:FileDescriptor,private val token:Long):AutoCloseable{
     private val address=InetAddress.getByAddress(host.split('.').map{it.toInt().toByte()}.toByteArray())
     private val addressBytes=address.address
     private val remote=ByteBuffer.wrap(addressBytes).int
@@ -38,6 +39,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
     private var received=0L
     private var dropped=0L
     private var nextReport=0L
+    private var nextNetworkCheck=0L
     private fun port(data:ByteArray,index:Int)=((data[index].toInt() and 255) shl 8) or (data[index+1].toInt() and 255)
     private fun drop(){if(dropped<Long.MAX_VALUE)dropped++}
     private fun socket(key:Key):Flow?{
@@ -67,9 +69,12 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
     }
     fun tick(){
         val now=SystemClock.elapsedRealtime()
-        val manager=service.getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
-        val caps=manager.getNetworkCapabilities(network) ?: error("Network disconnected")
-        check(manager.activeNetwork==network&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){"Network changed"}
+        if(now>=nextNetworkCheck){
+            nextNetworkCheck=now+250L
+            val manager=service.getSystemService(ConnectivityManager::class.java) ?: error("Network unavailable")
+            val caps=manager.getNetworkCapabilities(network) ?: error("Network disconnected")
+            check(manager.activeNetwork==network&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){"Network changed"}
+        }
         val iterator=flows.entries.iterator()
         while(iterator.hasNext()){
             val (key,f)=iterator.next()
@@ -95,7 +100,7 @@ internal class UdpForwarder(private val service:VpnService,private val pkg:Strin
         }
         if(now>=nextReport){
             nextReport=now+1000L
-            UdpEvidence.update(UdpReport(pkg,host,flows.size,sent,received,dropped))
+            UdpEvidence.update(token,UdpReport(pkg,host,flows.size,sent,received,dropped))
         }
     }
     override fun close(){
