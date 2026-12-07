@@ -204,6 +204,7 @@ class MainActivity: ComponentActivity() {
                             SystemReviewPanel(a)
                             AppLifecyclePanel(a)
                             StorageControlPanel(a,setupState==ShizukuState.READY)
+                            ComponentReviewPanel(a)
                             FreezePanel(a,setupState==ShizukuState.READY)
                         }
                         if(notificationAccess && notificationCounts.active) {
