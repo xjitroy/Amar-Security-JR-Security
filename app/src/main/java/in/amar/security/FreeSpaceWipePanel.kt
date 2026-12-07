@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
     val bn=ExperiencePreferences.language(c)=="bn"
     fun tr(e:String,b:String)=if(bn)b else e
     val s by FreeSpaceWipeService.state.collectAsState()
-    var passes by remember { mutableIntStateOf(1) }
+    var passes by remember { mutableIntStateOf(2) }
     var dialog by remember { mutableStateOf(false) }
     var accepted by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
         ElevatedCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(tr("Permanent Delete","পার্মানেন্ট ডিলিট"),style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.error)
-                Text(tr("Advanced free space sanitization","উন্নত খালি স্টোরেজ স্যানিটাইজেশন"))
+                Text(tr("Previously deleted data only · Free space overwrite","শুধু আগে মোছা ডেটার জন্য · খালি স্টোরেজে লেখা"))
                 Text(tr("Your existing files will not be deleted by this tool.","এই টুল আপনার বর্তমান কোনো ফাইল মুছবে না।"),style=MaterialTheme.typography.titleMedium)
                 Text(tr("Only temporary random data is written to unused internal storage to reduce recovery of previously deleted files. No factory reset or personal file access. Android may independently reclaim caches.","আগে মোছা ফাইল পুনরুদ্ধারের সম্ভাবনা কমাতে শুধু খালি ইন্টারনাল স্টোরেজে অস্থায়ী র‍্যান্ডম ডেটা লেখা হয়। ফ্যাক্টরি রিসেট বা ব্যক্তিগত ফাইল অ্যাক্সেস নয়। Android নিজে ক্যাশ পরিষ্কার করতে পারে।"))
             }
@@ -57,19 +57,19 @@ import kotlinx.coroutines.withContext
         }
         if(!s.active) {
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                (1..3).forEach { n ->
+                (2..3).forEach { n ->
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         RadioButton(selected=passes==n,onClick={passes=n})
-                        Text(when(n){1->tr("Quick · 1 pass","কুইক · ১ ধাপ");2->tr("Deep · 2 passes","ডিপ · ২ ধাপ");else->tr("Advanced · 3 passes","অ্যাডভান্সড · ৩ ধাপ")})
+                        Text(if(n==2)tr("Deep · 2 passes","ডিপ · ২ ধাপ") else tr("Advanced · 3 passes","অ্যাডভান্সড · ৩ ধাপ"))
                     }
                 }
-                Text(tr("More passes increase flash wear; they do not guarantee better erasure.","অতিরিক্ত ধাপে স্টোরেজের ক্ষয় বাড়ে; বেশি সুরক্ষার নিশ্চয়তা নেই।"),style=MaterialTheme.typography.bodySmall)
+                Text(tr("Deep and Advanced differ in write passes, not guaranteed security. This is not a file cleaner, factory reset, or certified erase. Trash, backups, and inaccessible flash blocks are not erased.","ডিপ ও অ্যাডভান্সডে লেখার ধাপ আলাদা, নিরাপত্তার নিশ্চয়তা নয়। এটি ফাইল ক্লিনার, ফ্যাক্টরি রিসেট বা সার্টিফায়েড ইরেজ নয়। ট্র্যাশ, ব্যাকআপ ও অপ্রবেশযোগ্য ফ্ল্যাশ ব্লক মুছবে না।"),style=MaterialTheme.typography.bodySmall)
             }
             Button(enabled=space?.let{FreeSpaceWipePolicy.budget(it.first,it.second)>0}==true,onClick={accepted=false;dialog=true;error=""},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,onContainerColor=MaterialTheme.colorScheme.onError)) {
                 Text(tr("Start Secure Wipe","সিকিউর ওয়াইপ শুরু করুন"))
             }
         } else {
-            val pct=FreeSpaceWipePolicy.progress(s.written,s.target)
+            val pct=FreeSpaceWipePolicy.progress(s.written,s.target).coerceAtMost(99)
             Text("$pct% · "+tr("Pass","ধাপ")+" ${s.pass}/${s.passes}",style=MaterialTheme.typography.titleLarge)
             LinearProgressIndicator(progress={pct/100f},modifier=Modifier.fillMaxWidth())
             Text(formatWipeBytes(s.written)+" / "+formatWipeBytes(s.target))

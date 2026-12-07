@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal data class WipeSnapshot(
     val active: Boolean = false, val paused: Boolean = false,
-    val pass: Int = 0, val passes: Int = 1, val written: Long = 0,
+    val pass: Int = 0, val passes: Int = 2, val written: Long = 0,
     val target: Long = 0, val bytesPerSecond: Long = 0, val outcome: String = "idle"
 )
 
@@ -37,7 +37,7 @@ class FreeSpaceWipeService : Service() {
             if (!f.exists()) true else f.isFile && f.delete()
         }
         internal fun start(c: Context, passes: Int) {
-            require(passes in 1..3)
+            require(passes in 2..3)
             c.startForegroundService(Intent(c, FreeSpaceWipeService::class.java).setAction(START).putExtra("passes", passes))
         }
         internal fun control(c: Context, pause: Boolean) {
@@ -70,11 +70,11 @@ class FreeSpaceWipeService : Service() {
             } else if (worker == null) stopSelf()
             STOP -> { stopped.set(true); worker?.interrupt(); if (worker == null) stopSelf() }
             START -> {
-                val passes = intent.getIntExtra("passes", 0)
+                val passes = intent?.getIntExtra("passes", 0) ?: 0
                 synchronized(lock) {
                     if (mutable.value.active) return START_NOT_STICKY
                     prepareChannel(this)
-                    if (passes !in 1..3 || !notificationReady(this)) { stopSelf(); return START_NOT_STICKY }
+                    if (passes !in 2..3 || !notificationReady(this)) { stopSelf(); return START_NOT_STICKY }
                     stopped.set(false); paused.set(false)
                     mutable.value = WipeSnapshot(active = true, passes = passes, outcome = "running")
                 }
@@ -100,7 +100,7 @@ class FreeSpaceWipeService : Service() {
         val open = PendingIntent.getActivity(this, 7413, Intent(this, MainActivity::class.java)
             .putExtra("open_free_space_wipe", true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val percent = FreeSpaceWipePolicy.progress(s.written, s.target)
+        val percent = FreeSpaceWipePolicy.progress(s.written, s.target).let { if(s.active) it.coerceAtMost(99) else it }
         val title = if (s.active) tr("Permanent Delete in progress", "পার্মানেন্ট ডিলিট চলছে") else tr("Permanent Delete report", "পার্মানেন্ট ডিলিট রিপোর্ট")
         val detail = if (s.active) tr("Pass", "ধাপ") + " ${s.pass}/${s.passes} · $percent% · " + formatWipeBytes(s.written) +
             if (s.paused) tr(" · Paused", " · বিরতি") else " · ${formatWipeBytes(s.bytesPerSecond)}/s"
@@ -116,8 +116,9 @@ class FreeSpaceWipeService : Service() {
             }.build()
     }
     private fun publish(s: WipeSnapshot) {
-        mutable.value = s
-        if (notificationReady(this)) nm.notify(ID, notification(s))
+        val current = s.copy(paused = paused.get())
+        mutable.value = current
+        if (notificationReady(this)) nm.notify(ID, notification(current))
     }
     private fun powerSafe(): Boolean {
         val b = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
@@ -149,6 +150,7 @@ class FreeSpaceWipeService : Service() {
             var lastTime = SystemClock.elapsedRealtime()
             var lastBytes = 0L
             var limited = false
+            var nextSafetyCheck = 0L
             for (p in 1..passes) {
                 pass = p
                 if (stopped.get()) { outcome = "stopped"; return }
@@ -158,8 +160,12 @@ class FreeSpaceWipeService : Service() {
                 FileOutputStream(f).use { stream ->
                     while(inPass < perPass) {
                         if(stopped.get()) { outcome = "stopped"; return }
-                        if(!powerSafe()) { outcome = "power"; return }
-                        if(!notificationReady(this)) { outcome = "notification"; return }
+                        val tick = SystemClock.elapsedRealtime()
+                        if(tick >= nextSafetyCheck) {
+                            if(!powerSafe()) { outcome = "power"; return }
+                            if(!notificationReady(this)) { outcome = "notification"; return }
+                            nextSafetyCheck = tick + 1000
+                        }
                         if(paused.get()) { Thread.sleep(300); continue }
                         val size = FreeSpaceWipePolicy.nextWrite(total, StatFs(f.parentFile!!.path).availableBytes, perPass - inPass)
                         if(size == 0) {

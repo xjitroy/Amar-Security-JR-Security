@@ -231,3 +231,5 @@ A running network session should behave like an ordinary VPN foreground service 
 
 ## X002 — Permanent Delete source batch
 Added bounded private-file free-space overwrite prototype, localized dashboard/confirmation and dataSync foreground service, progress and stop/pause, safety policy tests. No physical erasure claim; source CI and disposable-device acceptance pending. See docs/PERMANENT-DELETE.md. Original registry unchanged. No APK assembled.
+
+Owner follow-up: Quick removed, Deep default and Advanced optional; clarified UI scope and capped active percentage, reduced safety polling to once per second. Source validation pending.
