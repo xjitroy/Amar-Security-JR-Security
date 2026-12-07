@@ -76,7 +76,7 @@ private fun reviewUsage(context:Context,app:AppEntry,days:Int):UsageReview?=runC
             Text("Activity foreground: "+formatUsage(r.foreground))
             Text("Foreground service: "+formatUsage(r.service))
             Text("Last reported use: "+(r.last?.let{java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))} ?: "Unavailable"))
-            Text("Granted dangerous permissions: ${r.grantedDangerous}")
+            Text("Detected granted dangerous permissions: ${r.grantedDangerous}")
             Text(r.note)
         }
         TextButton(onClick={
