@@ -1,0 +1,27 @@
+test_id	test_name	status	evidence
+T01	Scan/filters/roles	UNTESTED	
+T02	Shizuku startup/deny/disconnect/reboot	UNTESTED	
+T03	Background three modes	UNTESTED	
+T04	Notification toggle API 33+ and older	UNTESTED	
+T05	Bulk controls	UNTESTED	
+T06	Undo and external drift	UNTESTED	
+T07	Messenger/WhatsApp	UNTESTED	
+T08	Profiles/critical protection	UNTESTED	
+T09	Runtime/AppOps/special access	UNTESTED	
+T10	Freeze/disable/uninstall/cache/data	UNTESTED	
+T11	APK backup/verify	UNTESTED	
+T12	VPN permission/traffic	UNTESTED	
+T13	UID and endpoint attribution	UNTESTED	
+T14	Firewall	UNTESTED	
+T15	Threat list	UNTESTED	
+T16	Security scanner	UNTESTED	
+T17	Power/diagnostics	UNTESTED	
+T18	Battery A/B	UNTESTED	
+T19	Automation	UNTESTED	
+T20	UI and localization	UNTESTED	
+T21	Security of own app	UNTESTED	
+T22	Privacy/export	UNTESTED	
+T23	Battery hardware	UNTESTED	
+T24	App update/drift	UNTESTED	
+T25	Build release	UNTESTED	
+T26	Non-essential system apps	UNTESTED	
