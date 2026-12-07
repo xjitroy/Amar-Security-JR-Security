@@ -15,6 +15,8 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
     val context=LocalContext.current
     val store=remember(context){BackgroundChangeStore(context)}
     val freezeStore=remember(context){FreezeStore(context)}
+    val notificationStore=remember(context){NotificationChangeStore(context)}
+    var notificationRecords by remember{mutableStateOf<NotificationChangeStore.Listing?>(null)}
     val scope=rememberCoroutineScope()
     var freezes by remember{mutableStateOf<FreezeStore.Listing?>(null)}
     var usage by remember{mutableStateOf<UsageEvidence?>(null)}
@@ -29,6 +31,7 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
         try{
             listing=store.listRecovery()
             freezes=freezeStore.listRecovery()
+            notificationRecords=notificationStore.listRecovery()
             usage=withContext(Dispatchers.IO){readUsageEvidence(context)}
             apps=withContext(Dispatchers.IO){inventory(context).associateBy{it.packageName}}
         }catch(e:kotlinx.coroutines.CancellationException){throw e}
@@ -67,6 +70,26 @@ internal fun RecoveryCenter(onOpen:(AppEntry)->Unit,onBack:()->Unit){
                         OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open freeze recovery")}
                     }
                 }
+            }
+        }
+        notificationRecords?.let{data->
+            Text("Notification recovery",style=MaterialTheme.typography.titleMedium)
+            Text("${data.records.size} saved · ${data.unreadable} unreadable")
+            OutlinedButton(enabled=!busy,onClick={
+                busy=true
+                scope.launch{
+                    try{val n=notificationStore.reconcileExpired();recoveryMessage="$n expired notification records resolved."}
+                    catch(e:kotlinx.coroutines.CancellationException){throw e}
+                    catch(_:Exception){recoveryMessage="Notification recovery unavailable; records retained"}
+                    finally{busy=false;revision++}
+                }
+            }){Text("Restore eligible expired notification changes")}
+            if(recoveryMessage.isNotBlank())Text(recoveryMessage,style=MaterialTheme.typography.bodySmall)
+            for(r in data.records){
+                val app=apps[r.pkg]
+                Text(app?.label ?: r.pkg)
+                Text("${r.before.substringBefore('|')} → ${r.after.substringBefore('|')} · ${r.phase}"+if(r.expiresElapsed!=null)" · timed" else "")
+                OutlinedButton(enabled=!busy&&!error&&app!=null&&r.matches(app),onClick={app?.let(onOpen)}){Text("Open notification recovery")}
             }
         }
         listing?.let{data->
