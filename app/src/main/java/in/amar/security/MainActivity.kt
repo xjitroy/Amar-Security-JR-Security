@@ -197,6 +197,7 @@ class MainActivity: ComponentActivity() {
                             AppNetworkPanel(a)
                             NetworkPolicyPanel(a,setupState==ShizukuState.READY)
                             PermissionAuditPanel(a)
+                            SpecialAccessPanel(a,setupState==ShizukuState.READY)
                             ActivityHistoryPanel(a)
                             SystemReviewPanel(a)
                             AppLifecyclePanel(a)
