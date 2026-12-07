@@ -39,6 +39,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
     var progress by remember{mutableIntStateOf(0)}
     var setupError by remember{mutableStateOf(false)}
     var menu by remember{mutableStateOf(false)}
+    var networkHistory by remember{mutableStateOf(false)}
     val ready=status==ShizukuState.READY
     LaunchedEffect(refresh){status=withContext(Dispatchers.IO){ShizukuSetup.state(c)}}
     LaunchedEffect(inventoryRefresh){
@@ -53,7 +54,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
         if(scanJob!=null)return
         page=Page.SCAN;scan=null;progress=0
         scanJob=scope.launch{
-            try{scan=scanSimple(c,list,ready){progress=it}}
+            try{scan=scanSimple(c,list,ready){done->withContext(Dispatchers.Main.immediate){progress=done}}}
             catch(e:CancellationException){throw e}
             catch(_:Exception){scan=SimpleScanResult(null,list.size,emptyList(),listOf("Scan unavailable"))}
             finally{scanJob=null}
@@ -92,7 +93,7 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
                 when(page){
                     Page.HOME->LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
                         item{
-                            ElevatedCard(onClick={if(scanJob!=null||scan!=null)page=Page.SCAN else startScan()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
+                            ElevatedCard(onClick={page=Page.SCAN;if(scanJob==null&&scan==null)startScan()},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(32.dp)){
                                 Column(Modifier.fillMaxWidth().padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
                                     Box(Modifier.size(138.dp),contentAlignment=Alignment.Center){
                                         CircularProgressIndicator(progress={(scan?.score?:0)/100f},modifier=Modifier.fillMaxSize(),strokeWidth=10.dp,trackColor=MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -142,11 +143,13 @@ private enum class Page { HOME, NOTIFY, POWER, DATA, SCAN, DNS }
                             item{Text(tr("Coverage limits","পরীক্ষার সীমা"),style=MaterialTheme.typography.titleMedium);r.limits.forEach{Text("• "+it,style=MaterialTheme.typography.bodySmall)}}
                         }
                         item{SimpleScanSchedule()}
+                        if(networkHistory)item{SimpleNetworkReview(apps)}
                         item{
                             OutlinedCard(Modifier.fillMaxWidth()){
                                 Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                     Text(tr("Network security tracking","নেটওয়ার্ক সিকিউরিটি ট্র্যাকিং"),style=MaterialTheme.typography.titleMedium)
                                     Text(tr("Device-wide live endpoint tracking is not enabled until a non-disruptive VPN forwarding engine is qualified. Private DNS does not identify all app connections.","নিরাপদ VPN forwarding যাচাই না হওয়া পর্যন্ত পুরো ফোনের live endpoint tracking চালু নয়। Private DNS সব অ্যাপের কানেকশন শনাক্ত করে না।"),style=MaterialTheme.typography.bodySmall)
+                                    Button(onClick={networkHistory=!networkHistory},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(tr("Network usage review","নেটওয়ার্ক ব্যবহার যাচাই"))}
                                     TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}}){Text(tr("Grant Usage Access","Usage Access দিন"))}
                                     TextButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}}){Text(tr("Grant notification count access","নোটিফিকেশন গণনার অনুমতি দিন"))}
                                 }

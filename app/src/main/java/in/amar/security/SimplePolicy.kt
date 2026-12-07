@@ -78,6 +78,23 @@ internal class SimplePolicyStore(context:Context){
         val sig=app.signatureSha256 ?: return null
         return withBackgroundService(c){it.readSimplePolicy(app.packageName,app.uid,sig,app.lastUpdated,kind)}?.takeIf{validSimpleState(kind,it)}
     }
+    suspend fun restore(app:AppEntry,kind:Int,snapshot:String):String=simpleMutex.withLock{
+        val r=withContext(Dispatchers.IO){load(app,kind)} ?: return@withLock "NO_RECORD"
+        if(r.json().toString()!=snapshot)return@withLock "STALE"
+        if(kind==0&&BackgroundChangeStore(c).read(app)!=null)return@withLock "RECOVERY"
+        val actual=current(app,kind) ?: return@withLock "UNKNOWN"
+        if(actual==r.original){withContext(Dispatchers.IO){file(app,kind).delete()};return@withLock "VERIFIED"}
+        val neutral=if(kind==0)"smart" else "default"
+        val candidates=if(r.phase=="VERIFIED")setOf(r.desired)else setOf(r.before,r.desired,neutral)
+        if(actual !in candidates)return@withLock "STALE"
+        val pending=r.copy(before=actual,desired=r.original,phase="PENDING")
+        withContext(Dispatchers.IO){save(app,pending)}
+        val outcome=withBackgroundService(c){it.changeSimplePolicy(r.pkg,r.uid,r.sig,r.updated,kind,actual,r.original)}
+        withContext(Dispatchers.IO){
+            if(outcome=="VERIFIED")file(app,kind).delete()else save(app,pending.copy(phase="UNCERTAIN"))
+        }
+        outcome ?: "UNCERTAIN"
+    }
     suspend fun change(app:AppEntry,kind:Int,expected:String,desired:String):String=simpleMutex.withLock{
         val sig=app.signatureSha256 ?: return@withLock "REJECTED"
         if(!validSimpleState(kind,expected)||!validSimpleState(kind,desired)||expected==desired)return@withLock "REJECTED"

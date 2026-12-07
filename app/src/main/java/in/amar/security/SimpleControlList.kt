@@ -15,7 +15,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class RowState(val app:AppEntry,val mode:String)
+private data class RowState(val app:AppEntry,val mode:String,val recovery:Boolean=false)
 @Composable internal fun SimpleControlList(notification:Boolean,kind:Int,apps:List<AppEntry>?,ready:Boolean,refresh:Int,connect:()->Unit){
     val c=LocalContext.current
     val bn=ExperiencePreferences.language(c)=="bn"
@@ -31,6 +31,7 @@ private data class RowState(val app:AppEntry,val mode:String)
     var message by remember{mutableStateOf("")}
     var confirm by remember{mutableStateOf<String?>(null)}
     var reload by remember{mutableIntStateOf(0)}
+    var restoreRow by remember{mutableStateOf<RowState?>(null)}
     LaunchedEffect(apps,ready,refresh,reload){
         rows=emptyList();selected=emptySet();pending=emptyMap()
         if(!ready||apps==null)return@LaunchedEffect
@@ -45,12 +46,18 @@ private data class RowState(val app:AppEntry,val mode:String)
                         val state=if(notification){
                             if(!notifications.canChange(a))null else service.readNotifications(a.packageName)
                         }else service.readSimplePolicy(a.packageName,a.uid,sig,a.lastUpdated,kind)
-                        if(state!=null&&(if(notification)state.substringBefore('|') in setOf("on","off") else validSimpleState(kind,state)))add(RowState(a,state))
+                        if(state!=null&&(if(notification)state.substringBefore('|') in setOf("on","off") else validSimpleState(kind,state))){
+                            val hasRecovery=runCatching{
+                                if(notification)notifications.read(a)!=null else policy.record(a,kind)!=null||
+                                    kind==0&&BackgroundChangeStore(c).read(a)!=null
+                            }.getOrDefault(true)
+                            add(RowState(a,state,hasRecovery))
+                        }
                     }
                 }
             }
             rows=observed.orEmpty()
-            message=if(observed==null)tr("Control evidence unavailable","কন্ট্রোল তথ্য পাওয়া যায়নি")else ""
+            if(observed==null)message=tr("Control evidence unavailable","কন্ট্রোল তথ্য পাওয়া যায়নি")
         }finally{busy=false}
     }
     val visible=remember(rows,search){rows.filter{it.app.label.contains(search,true)||it.app.packageName.contains(search,true)}}
@@ -97,6 +104,7 @@ private data class RowState(val app:AppEntry,val mode:String)
                     Column(Modifier.weight(1f)){
                         Text(r.app.label,style=MaterialTheme.typography.bodyMedium)
                         if(notification)Text(label(r.mode.substringBefore('|')),style=MaterialTheme.typography.labelSmall)
+                        if(r.recovery)TextButton(enabled=!busy,onClick={restoreRow=r},contentPadding=PaddingValues(0.dp),modifier=Modifier.heightIn(min=48.dp)){Text(tr("Undo","ফেরান"),style=MaterialTheme.typography.labelSmall)}
                     }
                     if(!notification)for(m in modes)Box(Modifier.width(72.dp),contentAlignment=Alignment.Center){
                         Checkbox(checked=(pending[r.app.packageName]?:r.mode)==m,enabled=!busy,onCheckedChange={v->
@@ -108,13 +116,37 @@ private data class RowState(val app:AppEntry,val mode:String)
             }
         }
     }
+    restoreRow?.let{r->
+        AlertDialog(onDismissRequest={restoreRow=null},title={Text(tr("Restore original settings?","আগের সেটিং ফিরিয়ে আনবেন?"))},
+            text={Text(r.app.label+" · "+tr("Identity and current state must match recovery evidence. No external changes will be overwritten knowingly.","পরিচয় ও বর্তমান অবস্থা সংরক্ষিত তথ্যের সঙ্গে মিলতে হবে।"))},
+            confirmButton={TextButton(onClick={
+                restoreRow=null;busy=true
+                scope.launch{
+                    try{
+                        message=if(notification){
+                            val rec=notifications.read(r.app)
+                            if(rec==null)"No saved record"else notifications.undo(r.app,rec.json().toString())
+                        }else{
+                            val rec=policy.record(r.app,kind)
+                            if(rec!=null)policy.restore(r.app,kind,rec.json().toString())
+                            else if(kind==0)BackgroundChangeStore(c).undo(r.app)else "No saved record"
+                        }
+                    }catch(e:CancellationException){throw e}catch(_:Exception){message=tr("Restore unavailable; record retained","ফেরানো সম্ভব নয়; রেকর্ড রাখা হয়েছে")}
+                    finally{busy=false;reload++}
+                }
+            }){Text(tr("Restore","ফেরান"))}},dismissButton={TextButton(onClick={restoreRow=null}){Text(tr("Cancel","বাতিল"))}})
+    }
     confirm?.let{action->
         val plan=rows.mapNotNull{r->
             val target=if(notification){if(r.app.packageName in selected)action else null}else pending[r.app.packageName]
             if(target==null||target==r.mode.substringBefore('|'))null else r to target
         }
         AlertDialog(onDismissRequest={confirm=null},title={Text(tr("Confirm ${plan.size} changes"," ${plan.size} পরিবর্তন নিশ্চিত করুন"))},
-            text={Text(tr("Messages, sync or background work may be affected. Only supported targets are changed; original settings are recorded.","মেসেজ, সিঙ্ক বা ব্যাকগ্রাউন্ড কাজ ব্যাহত হতে পারে। শুধু সমর্থিত অ্যাপ বদলাবে; আগের সেটিং সংরক্ষিত হবে।"))},
+            text={Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+                Text(tr("Messages, sync or background work may be affected. Only supported targets are changed; original settings are recorded.","মেসেজ, সিঙ্ক বা ব্যাকগ্রাউন্ড কাজ ব্যাহত হতে পারে। শুধু সমর্থিত অ্যাপ বদলাবে; আগের সেটিং সংরক্ষিত হবে।"))
+                val important=plan.filter{(r,target)->target in setOf("off","restricted","blocked")&&autostartWarning(r.app.packageName,r.app.protectionStatus,r.app.system)}
+                if(important.isNotEmpty())Text(tr("Important apps: ","গুরুত্বপূর্ণ অ্যাপ: ")+important.take(5).joinToString(", "){it.first.app.label},color=MaterialTheme.colorScheme.error)
+            }},
             confirmButton={TextButton(enabled=plan.isNotEmpty(),onClick={
                 confirm=null;busy=true
                 scope.launch{

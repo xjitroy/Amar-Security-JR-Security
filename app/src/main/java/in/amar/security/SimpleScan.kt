@@ -31,7 +31,7 @@ internal fun localReviewScore(checks:List<Boolean?>,appReviews:Int):Int?{
 internal fun excessiveNotifications(count:Long,elapsed:Long):Boolean =
     elapsed>=3600000L&&count>=20&&count.toDouble()*3600000.0/elapsed>=20.0
 
-private suspend fun dataReview(c:Context,apps:List<AppEntry>,now:Long):Map<Int,Long>?{
+internal suspend fun dataReview(c:Context,apps:List<AppEntry>,now:Long):Map<Int,Long>?{
     val manager=c.getSystemService(NetworkStatsManager::class.java) ?: return null
     val start=now-86400000L
     val allowed=apps.filter{it.uniqueUid&&currentUser(it.uid)&&it.lastUpdated<=start&&it.signatureSha256!=null}.map{it.uid}.toSet()
@@ -133,6 +133,8 @@ internal suspend fun scanSimple(c:Context,apps:List<AppEntry>,ready:Boolean,onPr
         limits.add("Battery estimate: $measured/${candidates.size} eligible apps measured (max 20 prioritized per scan).")
     }else limits.add("Battery attribution needs an authorized foreground Shizuku scan.")
     if(reviewed!=apps.size)limits.add("Verified current identity for $reviewed/${apps.size} visible apps.")
+    if(access==null||listeners==null||admins==null)limits.add("Some active role evidence unavailable.")
+    limits.add("Score uses local lock, security patch and observed app review indicators only; missing checks are not proof of safety.")
     if(findings.size==250)limits.add("Finding display capped at 250.")
     limits.add("No complete live endpoint or malware detection yet. Server country alone is not a threat verdict.")
     limits.add("VirusTotal is an optional existing-hash report review; no APK upload or bundled API key.")
