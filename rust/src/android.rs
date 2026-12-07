@@ -260,17 +260,6 @@ pub extern "system" fn Java_in_amar_security_NativeCore_udpReply(env:JNIEnv,_obj
     result.and_then(|mut p|{let result=env.byte_array_from_slice(&p).ok();p.fill(0);result}).map(|v|v.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
-#[no_mangle]
-pub extern "system" fn Java_in_amar_security_NativeCore_udpReply(env:JNIEnv,_obj:JObject,remote:jint,source_port:jint,dest_port:jint,raw:jni::objects::JByteArray,length:jint)->jni::sys::jbyteArray{
-    if !(0..=1472).contains(&length)||!(1..=65535).contains(&source_port)||!(1..=65535).contains(&dest_port){return std::ptr::null_mut();}
-    let Ok(size)=env.get_array_length(&raw)else{return std::ptr::null_mut();};
-    if length>size{return std::ptr::null_mut();}
-    let mut b=vec![0i8;length as usize];
-    if env.get_byte_array_region(&raw,0,&mut b).is_err(){return std::ptr::null_mut();}
-    let data:Vec<u8>=b.iter().map(|x|*x as u8).collect();
-    crate::udp_forward::reply(remote.to_be_bytes(),[198,18,0,1],source_port as u16,dest_port as u16,&data)
-        .and_then(|p|env.byte_array_from_slice(&p).ok()).map(|v|v.into_raw()).unwrap_or(std::ptr::null_mut())
-}
 
 #[no_mangle]
 pub extern "system" fn Java_in_amar_security_NativeCore_systemTrialState(mut env:JNIEnv,_obj:JObject,raw:JString)->jstring{
