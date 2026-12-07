@@ -222,3 +222,28 @@ pub extern "system" fn Java_in_amar_security_NativeCore_sensorPermissionState(mu
     let permission:String=match env.get_string(&permission){Ok(v)=>v.into(),Err(_)=>return std::ptr::null_mut()};
     crate::notification::permission_state(&raw,&pkg,&permission).and_then(|s|env.new_string(s).ok()).map(|s|s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_udpRequest(env:JNIEnv,_obj:JObject,raw:jni::objects::JByteArray,length:jint)->jint{
+    if !(28..=1500).contains(&length){return 0;}
+    let Ok(size)=env.get_array_length(&raw)else{return 0;};
+    if length>size{return 0;}
+    let mut b=vec![0i8;length as usize];
+    if env.get_byte_array_region(&raw,0,&mut b).is_err(){return 0;}
+    let data:Vec<u8>=b.iter().map(|x|*x as u8).collect();
+    let Some(r)=crate::udp_forward::request(&data)else{return 0;};
+    if r.source!=[198,18,0,1]{return 0;}
+    // Nonzero means structurally valid. Kotlin checks the pinned destination.
+    r.destination_port as jint
+}
+#[no_mangle]
+pub extern "system" fn Java_in_amar_security_NativeCore_udpReply(env:JNIEnv,_obj:JObject,remote:jint,source_port:jint,dest_port:jint,raw:jni::objects::JByteArray,length:jint)->jni::sys::jbyteArray{
+    if !(0..=1472).contains(&length)||!(1..=65535).contains(&source_port)||!(1..=65535).contains(&dest_port){return std::ptr::null_mut();}
+    let Ok(size)=env.get_array_length(&raw)else{return std::ptr::null_mut();};
+    if length>size{return std::ptr::null_mut();}
+    let mut b=vec![0i8;length as usize];
+    if env.get_byte_array_region(&raw,0,&mut b).is_err(){return std::ptr::null_mut();}
+    let data:Vec<u8>=b.iter().map(|x|*x as u8).collect();
+    crate::udp_forward::reply(remote.to_be_bytes(),[198,18,0,1],source_port as u16,dest_port as u16,&data)
+        .and_then(|p|env.byte_array_from_slice(&p).ok()).map(|v|v.into_raw()).unwrap_or(std::ptr::null_mut())
+}
