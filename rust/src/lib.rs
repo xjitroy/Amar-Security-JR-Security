@@ -23,3 +23,5 @@ pub mod notification;
 pub mod automation;
 
 pub mod lifecycle;
+
+pub mod netpolicy;
