@@ -60,7 +60,7 @@ class GlobalVpnControllerService:Service() {
         internal fun notificationReady(c:Context):Boolean {
             val nm=c.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL,"Global VPN",NotificationManager.IMPORTANCE_LOW))
-            return nm.areNotificationsEnabled()&&nm.getNotificationChannel(CHANNEL)?.importance!=NotificationManager.IMPORTANCE_NONE &&
+            return nm.areNotificationsEnabled()&&(nm.getNotificationChannel(CHANNEL)?.importance?:NotificationManager.IMPORTANCE_NONE)!=NotificationManager.IMPORTANCE_NONE &&
                 (Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
         }
         internal fun start(c:Context,country:VpnCountry) {
@@ -85,7 +85,7 @@ class GlobalVpnControllerService:Service() {
             .setContentText(globalVpnPhase(s.phase,bn)).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null,if(bn)"বন্ধ করুন" else "Disconnect",stop).build()).build()
     }
-    private fun publish(s:GlobalVpnStatus){mutable.value=s;nm.notify(NOTIFICATION,notification(s))}
+    private fun publish(s:GlobalVpnStatus){mutable.value=s;runCatching{nm.notify(NOTIFICATION,notification(s))}}
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action==STOP){stopping.set(true);worker?.interrupt();if(worker==null)stopSelf();return START_NOT_STICKY}
         if(intent?.action!=START){if(worker==null)stopSelf();return START_NOT_STICKY}
