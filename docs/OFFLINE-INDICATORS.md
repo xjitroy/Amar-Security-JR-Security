@@ -6,3 +6,5 @@ JSON schema 1, maximum 512 KiB, 2000 entries, required source/license/version an
 
 `domain_exact` additionally accepts a valid ASCII DNS name without trailing dot. Case-insensitive exact match only, against separately opted-in sampled plain UDP DNS questions of the selected app's active discard session. No suffix matching, DNS answer association, traffic forwarding or automatic tracker verdict. Queries can contain sensitive information; names are in-memory only until the session stops. No bundled tracker dataset.
 Reference: https://www.rfc-editor.org/rfc/rfc1035.html .
+
+`geoip_cidr`: value is a canonical IPv4/IPv6 network CIDR (nonzero prefix, host bits zero); label is a two-letter uppercase country code from the supplied licensed dataset. Most-specific matching prefix wins, duplicates are rejected, unmatched addresses have no country inference. This existing 512 KiB/2000-entry import supports a selected range subset, not a bundled global database. Country code validity/accuracy and list provenance are the publisher's responsibility.
