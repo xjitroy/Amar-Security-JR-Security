@@ -4,6 +4,15 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import java.io.BufferedReader
 
+/** The public profile is held only for this explicit connection attempt.
+ * No data-class toString, disk persistence or secret export. */
+internal class GateCandidate(val relay:FreeRelay,private val profile:ByteArray):AutoCloseable{
+    fun <T> withProfile(block:(ByteArray)->T):T{
+        val copy=profile.copyOf()
+        try{return block(copy)}finally{copy.fill(0)}
+    }
+    override fun close(){profile.fill(0)}
+}
 internal data class FreeRelay(val host:String,val country:String,val score:Long,val ping:Int?,val speed:Long,val profileMetadata:GateProfileMetadata?=null)
 
 /** Official VPN Gate metadata with narrow, non-executing OpenVPN profile inspection.
@@ -13,7 +22,8 @@ internal object FreeRelayDirectory {
     private const val HEADER="#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64"
     private const val MAX_CHARS=8*1024*1024
     private const val MAX_ROWS=4096
-    fun parse(reader:BufferedReader):List<FreeRelay>{
+    fun parse(reader:BufferedReader):List<FreeRelay> = parseInternal(reader,null,null)
+    private fun parseInternal(reader:BufferedReader,selected:VpnCountry?,candidates:MutableList<GateCandidate>?):List<FreeRelay>{
         check(reader.readLine()=="*vpn_servers")
         check(reader.readLine()==HEADER)
         val rows=linkedMapOf<String,FreeRelay>()
@@ -36,14 +46,32 @@ internal object FreeRelayDirectory {
             val country=fields[6].takeIf{it.matches(Regex("[A-Z]{2}"))}?:continue
             val encoded=line.substringAfterLast(',')
             val profile=if(line.count{it==','}>=14)VpnGateProfilePreflight.inspect(encoded,fields[1],host)else null
-            rows.putIfAbsent("$country:$host",FreeRelay(host,country,score,ping,speed,profile))
+            val relay=FreeRelay(host,country,score,ping,speed,profile)
+            rows.putIfAbsent("$country:$host",relay)
+            if(candidates!=null&&selected?.code==country&&profile!=null&&candidates.none{it.relay.host==host}){
+                val bytes=VpnGateProfilePreflight.decodeCandidate(encoded,fields[1],host)
+                if(bytes!=null){
+                    candidates.add(GateCandidate(relay,bytes))
+                    candidates.sortWith(compareBy<GateCandidate>{it.relay.ping?:Int.MAX_VALUE}
+                        .thenByDescending{it.relay.score}.thenByDescending{it.relay.speed})
+                    while(candidates.size>10)candidates.removeAt(candidates.lastIndex).close()
+                }
+            }
         }
         check(ended){"Incomplete directory"}
         return rows.values.toList()
     }
     fun ranked(rows:List<FreeRelay>,country:VpnCountry):List<FreeRelay> =
         rows.filter{it.country==country.code}.sortedWith(compareBy<FreeRelay>{it.ping?:Int.MAX_VALUE}.thenByDescending{it.score}.thenByDescending{it.speed})
-    fun fetch():List<FreeRelay>{
+    internal fun parseCandidates(reader:BufferedReader,country:VpnCountry):List<GateCandidate>{
+        val selected=mutableListOf<GateCandidate>()
+        try{parseInternal(reader,country,selected);return selected.toList()}
+        catch(e:Exception){selected.forEach{it.close()};throw e}
+    }
+    fun fetch():List<FreeRelay> = fetchBody{parse(it)}
+    /** Fresh country-locked public profiles only. Caller must close every candidate. */
+    fun fetchCandidates(country:VpnCountry):List<GateCandidate> = fetchBody{parseCandidates(it,country)}
+    private fun <T> fetchBody(parseBody:(BufferedReader)->T):T{
         val connection=URL(URL_STRING).openConnection() as HttpsURLConnection
         try {
             connection.connectTimeout=8000
@@ -64,7 +92,7 @@ internal object FreeRelayDirectory {
                 }
                 out.toString()
             }
-            return text.reader().buffered().use(::parse)
+            return text.reader().buffered().use(parseBody)
         } finally {connection.disconnect()}
     }
 }
