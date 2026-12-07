@@ -16,11 +16,12 @@ import androidx.compose.ui.unit.dp
     fun tr(en:String,b:String)=if(bn)b else en
     val global by GlobalVpnControllerService.status.collectAsState()
     val local by FirewallState.state.collectAsState()
+    val monitor by LocalMonitorService.status.collectAsState()
     var normal by rememberSaveable{mutableStateOf(global.active)}
     var selectedPackage by rememberSaveable{mutableStateOf<String?>(null)}
     var query by rememberSaveable{mutableStateOf("")}
     var expanded by rememberSaveable{mutableStateOf(false)}
-    LaunchedEffect(global.active,local.target){if(global.active)normal=true else if(local.target!=null)normal=false}
+    LaunchedEffect(global.active,local.target,monitor.active){if(global.active)normal=true else if(local.target!=null||monitor.active)normal=false}
     Text(tr("VPN & Network Security","VPN ও নেটওয়ার্ক সিকিউরিটি"),style=MaterialTheme.typography.titleLarge)
     MotionCard(onClick={normal=false},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp)){
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -39,7 +40,9 @@ import androidx.compose.ui.unit.dp
     Text(tr("Only one VPN can be active at a time. Selecting a mode does not start or disconnect a VPN.","একসঙ্গে একটি VPN সক্রিয় থাকতে পারে। মোড নির্বাচন করলে নিজে থেকে VPN চালু বা বন্ধ হবে না।"),style=MaterialTheme.typography.bodySmall)
     if(normal){
         ActiveLocalVpnPanel()
+        if(monitor.active)LiveNetworkPanel(apps)
         GlobalVpnPanel()
+        SimpleNetworkReview(apps,refresh,usageGranted)
         Text(tr("Normal VPN changes the exit IP. Built-in per-app traffic observation inside its WireGuard tunnel is not available yet.","সাধারণ VPN exit IP পরিবর্তন করে। এর WireGuard টানেলের মধ্যে বিল্ট-ইন অ্যাপভিত্তিক ট্রাফিক পর্যবেক্ষণ এখনও নেই।"),style=MaterialTheme.typography.bodySmall)
     }else{
         if(global.active){
@@ -53,8 +56,8 @@ import androidx.compose.ui.unit.dp
         }
         ActiveLocalVpnPanel()
         SimpleNetworkReview(apps,refresh,usageGranted)
-        Text(tr("Live monitoring","লাইভ মনিটরিং"),style=MaterialTheme.typography.titleMedium)
-        Text(tr("Full transparent local monitoring currently uses the optional separate PCAPdroid app. Built-in tests below are limited and may block selected traffic. They are not full internet forwarding.","পূর্ণ স্বচ্ছ লোকাল মনিটরিং বর্তমানে ঐচ্ছিক পৃথক PCAPdroid অ্যাপ দিয়ে হয়। নিচের বিল্ট-ইন পরীক্ষা সীমিত এবং নির্বাচিত ট্রাফিক বন্ধ করতে পারে। এগুলি পূর্ণ ইন্টারনেট ফরওয়ার্ডিং নয়।"),style=MaterialTheme.typography.bodySmall)
+        LiveNetworkPanel(apps)
+        Text(tr("Optional companion and advanced diagnostics","ঐচ্ছিক companion ও উন্নত পরীক্ষা"),style=MaterialTheme.typography.titleMedium)
         NetworkCompanionPanel(refresh)
         MotionTextButton(onClick={expanded=!expanded}){Text(if(expanded)tr("Hide advanced local review","উন্নত লোকাল রিভিউ লুকান") else tr("Advanced local review","উন্নত লোকাল রিভিউ"))}
         if(expanded){

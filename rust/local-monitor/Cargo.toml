@@ -1,0 +1,15 @@
+[package]
+name = "amar_local_monitor"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[lib]
+crate-type = ["rlib", "cdylib"]
+[dependencies]
+netstack-smoltcp = "=0.2.4"
+tokio = { version = "1", features = ["rt","net","io-util","sync","time","macros"] }
+futures = "0.3"
+libc = "0.2"
+amar_security = { path = ".." }
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.21.1"

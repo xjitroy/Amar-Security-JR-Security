@@ -43,6 +43,8 @@ val buildRust by tasks.registering(Exec::class) {
     inputs.dir(rootProject.file("rust/yara-engine/src"))
     inputs.dir(rootProject.file("rust/yara-engine/rules"))
     inputs.file(rootProject.file("rust/yara-engine/Cargo.toml"))
+    inputs.dir(rootProject.file("rust/local-monitor/src"))
+    inputs.file(rootProject.file("rust/local-monitor/Cargo.toml"))
     outputs.dir(project.file("src/main/jniLibs"))
 }
 tasks.named("preBuild") { dependsOn(buildRust) }

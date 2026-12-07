@@ -1,0 +1,53 @@
+package `in`.amar.security
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.InetAddresses
+import android.os.SystemClock
+import java.net.InetSocketAddress
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal data class LiveEndpoint(val uid:Int,val ip:String,val protocol:String,val port:Int,val domain:String?,val samples:Long,val sampledBytes:Long,val seen:Long)
+internal data class LiveNetworkSnapshot(val mode:String="idle",val active:Boolean=false,val endpoints:List<LiveEndpoint> = emptyList(),val unsupported:Long=0,val omitted:Long=0)
+internal object LiveNetworkEvidence{
+    private data class Key(val uid:Int,val ip:String,val proto:Int,val port:Int,val domain:String?)
+    private val entries=linkedMapOf<Key,LiveEndpoint>()
+    private val mutable=MutableStateFlow(LiveNetworkSnapshot())
+    val state=mutable.asStateFlow()
+    private var mode="idle"
+    private var active=false
+    private var unsupportedCount=0L
+    private var omitted=0L
+    private var lastPublish=0L
+    @Synchronized fun begin(modeName:String){
+        entries.clear();unsupportedCount=0;omitted=0;lastPublish=0;mode=modeName;active=true;publish()
+    }
+    @Synchronized fun end(){active=false;publish()}
+    @Synchronized fun clear(){entries.clear();unsupportedCount=0;omitted=0;publish()}
+    @Synchronized fun unsupported(){
+        if(!active)return
+        unsupportedCount=(unsupportedCount+1).coerceAtMost(Long.MAX_VALUE-1)
+        maybePublish()
+    }
+    fun observe(c:Context,proto:Int,src:String,sp:Int,dst:String,dp:Int,bytes:Int,domain:String){
+        if(proto !in listOf(6,17)||sp !in 1..65535||dp !in 1..65535||bytes !in 20..1500)return
+        val uid=runCatching{
+            val manager=c.getSystemService(ConnectivityManager::class.java)?:return@runCatching -1
+            manager.getConnectionOwnerUid(proto,InetSocketAddress(InetAddresses.parseNumericAddress(src),sp),InetSocketAddress(InetAddresses.parseNumericAddress(dst),dp))
+        }.getOrDefault(-1).coerceAtLeast(-1)
+        val name=domain.takeIf{it.length in 1..253&&it.matches(Regex("[a-z0-9.-]+"))}
+        record(uid,dst,proto,dp,bytes,name)
+    }
+    @Synchronized private fun record(uid:Int,dst:String,proto:Int,dp:Int,bytes:Int,domain:String?){
+        if(!active)return
+        val k=Key(uid,dst,proto,dp,domain)
+        val old=entries[k]
+        if(old==null&&entries.size>=512){omitted=(omitted+1).coerceAtMost(Long.MAX_VALUE-1);maybePublish();return}
+        entries[k]=LiveEndpoint(uid,dst,if(proto==6)"TCP" else "UDP",dp,domain,
+            ((old?.samples?:0)+1).coerceAtMost(Long.MAX_VALUE-1),((old?.sampledBytes?:0)+bytes).coerceAtMost(Long.MAX_VALUE-1500),SystemClock.elapsedRealtime())
+        maybePublish()
+    }
+    private fun maybePublish(){if(SystemClock.elapsedRealtime()-lastPublish>=1000)publish()}
+    private fun publish(){lastPublish=SystemClock.elapsedRealtime();mutable.value=LiveNetworkSnapshot(mode,active,entries.values.sortedByDescending{it.seen},unsupportedCount,omitted)}
+}

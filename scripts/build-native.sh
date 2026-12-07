@@ -11,3 +11,6 @@ cargo ndk -t arm64-v8a -t x86_64 -p 30 -o ../app/src/main/jniLibs build --releas
 
 cd yara-engine
 cargo ndk -t arm64-v8a -t x86_64 -p 30 -o ../../app/src/main/jniLibs build --release --lib
+
+cd ../local-monitor
+cargo ndk -t arm64-v8a -t x86_64 -p 30 -o ../../app/src/main/jniLibs build --release --lib
