@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oem_title">অটোস্টার্ট</string>
+    <string name="oem_unknown">বর্তমান OEM অবস্থা: অজানা (স্বাধীনভাবে যাচাই সম্ভব নয়)।</string>
+    <string name="oem_direct_unavailable">সমর্থিত OEM ইন্টারফেস ছাড়া স্বয়ংক্রিয় On/Off সম্ভব নয়। অ্যাপ নিজে সমর্থিত সেটিংস খুঁজে খুলবে; পরিবর্তনটি সেখানে নিশ্চিত করতে হবে।</string>
+    <string name="oem_enable_request">ফোনের সেটিংসে চালু করুন</string>
+    <string name="oem_disable_request">ফোনের সেটিংসে বন্ধ করুন</string>
+    <string name="oem_enable_instruction">নেটিভ Autostart পেজে %1$s খুঁজে সুইচ চালু করুন। পেজ না পেলে সেটিংসে Autostart খুঁজুন। ফলাফল এই অ্যাপ যাচাই করতে পারে না।</string>
+    <string name="oem_disable_instruction">নেটিভ Autostart পেজে %1$s খুঁজে সুইচ বন্ধ করুন। পেজ না পেলে সেটিংসে Autostart খুঁজুন। ফলাফল এই অ্যাপ যাচাই করতে পারে না।</string>
+    <string name="oem_app_settings">নির্বাচিত অ্যাপের সেটিংস খুলুন</string>
+    <string name="oem_open">সেটিংস খুলুন</string>
+    <string name="oem_return">সেটিংস থেকে ফিরেছেন। অটোস্টার্টের অবস্থা এখনও যাচাই করা যায়নি।</string>
+    <string name="oem_unavailable">অ্যাপ অথবা সমর্থিত সিস্টেম সেটিংস পাওয়া যায়নি।</string>
+    <string name="oem_bulk_detail">একাধিক অ্যাপ নির্বাচন করে একসঙ্গে অটোস্টার্ট On/Off যাচাই করুন।</string>
+    <string name="oem_bulk_review">অটোস্টার্ট · %1$dটি অ্যাপ</string>
+    <string name="oem_bulk_manual">নির্বাচিত অ্যাপগুলি একটি তালিকা। ফোনের Autostart পেজ একবার খুলে তাদের সুইচ পরিবর্তন করুন; স্বয়ংক্রিয় bulk write এখনও সম্ভব নয়।</string>
+    <string name="oem_important_warning">সতর্কতা: মেসেজ, কল, অ্যালার্ম বা ব্যাকগ্রাউন্ড সিঙ্কের জন্য গুরুত্বপূর্ণ অ্যাপের অটোস্টার্ট প্রয়োজন হতে পারে। বন্ধ করলে কাজ দেরিতে হতে পারে বা বন্ধ হতে পারে।</string>
+    <string name="oem_confirm_risk">দ্বিতীয় সতর্কতা: অটোস্টার্ট পরিবর্তনে গুরুত্বপূর্ণ কাজ ব্যাহত হতে পারে। ঝুঁকি মেনে নিলে এগিয়ে যান।</string>
+    <string name="oem_continue">তবুও এগিয়ে যান</string>
+    <string name="oem_risk_count">গুরুত্বপূর্ণ অথবা সিস্টেম অ্যাপ: %1$dটি</string>
+    <string name="oem_risk_label">গুরুত্বপূর্ণ · বন্ধ করার আগে যাচাই করুন</string>
+    <string name="oem_more">আরও %1$dটি অ্যাপ</string>
+    <string name="oem_bulk_enable">নির্বাচিত %1$dটি অ্যাপের অটোস্টার্ট ফোনের সেটিংসে চালু করুন।</string>
+    <string name="oem_bulk_disable">নির্বাচিত %1$dটি অ্যাপের অটোস্টার্ট ফোনের সেটিংসে বন্ধ করুন।</string>
+    <string name="oem_bulk_stale">নির্বাচন বদলেছে অথবা পরিচয় যাচাই করা যায়নি। ফিরে অ্যাপগুলি আবার নির্বাচন করুন।</string>
+    <string name="oem_select_filtered">ফিল্টারের সব অ্যাপ নির্বাচন করুন (%1$d)</string>
+    <string name="oem_selected">%1$dটি নির্বাচিত · ফিল্টারে %2$dটি</string>
+    <string name="oem_clear">সব নির্বাচন মুছুন</string>
+    <string name="oem_selection_notice">সার্চ বা ফিল্টার বদলালেও নির্বাচন থাকবে। আপডেট বা সরানো অ্যাপ নিজে থেকে নির্বাচিত হবে না।</string>
+    <string name="oem_identity_unknown">অ্যাপের পরিচয় পাওয়া যায়নি; তালিকায় যোগ করা যাচ্ছে না।</string>
+    <string name="oem_important_only">শুধু গুরুত্বপূর্ণ অ্যাপ</string>
+    <string name="oem_show_more">আরও দেখুন (%1$dটি বাকি)</string>
+</resources>

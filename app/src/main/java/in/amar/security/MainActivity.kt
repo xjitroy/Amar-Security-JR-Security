@@ -95,6 +95,7 @@ class MainActivity: ComponentActivity() {
         var notificationCounts by remember { mutableStateOf(NotificationEvidence.snapshot()) }
         var notificationAccess by remember { mutableStateOf(false) }
         var checked by remember { mutableStateOf(setOf<String>()) }
+        var oemSelection by remember { mutableStateOf(OemSelection()) }
         var reviewTargets by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
         val systemReviewStore=remember { SystemReviewStore(this@MainActivity) }
         var reviewedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -108,6 +109,7 @@ class MainActivity: ComponentActivity() {
             }
         }
         val filtered=remember(matches,sort){if(sort=="Recent")matches.sortedByDescending{it.lastUpdated}else matches}
+        val oemSelected=remember(list,oemSelection){list.orEmpty().filter{oemSelection.contains(it)}}
         var reviewOrigin by remember { mutableStateOf("Background Activity") }
         LaunchedEffect(page,detailSection,refresh,sampleRequest) {
             if(page in setOf("Notifications","Settings")||selected!=null&&detailSection=="notifications"){
@@ -116,6 +118,7 @@ class MainActivity: ComponentActivity() {
             }
         }
         LaunchedEffect(page,filter,query) { checked=emptySet() }
+        LaunchedEffect(page){if(page!="Autostart"&&page!="Bulk Autostart")oemSelection=OemSelection()}
         LaunchedEffect(selected?.packageName,selected?.lastUpdated,detailSection,refresh) {
             inspection=null
             val pkg=selected?.packageName
@@ -136,8 +139,9 @@ class MainActivity: ComponentActivity() {
             }
             result.onSuccess { refreshed->
                 list=refreshed
+                oemSelection=oemSelection.retainMatching(refreshed)
                 selected?.let{old->selected=refreshed.firstOrNull{it.packageName==old.packageName && it.uid==old.uid && it.signatureSha256==old.signatureSha256}}
-            }.onFailure { list=null;selected=null;message="Inventory unavailable" }
+            }.onFailure { list=null;selected=null;oemSelection=OemSelection();message="Inventory unavailable" }
         }
         val needsUsage=if(selected!=null)detailSection in setOf("overview","activity") else page in setOf("Background Activity","Power Saver","Bulk Background","Settings")
         LaunchedEffect(needsUsage,inventoryRefresh){
@@ -171,7 +175,7 @@ class MainActivity: ComponentActivity() {
         val compact=screenWidth<380 || fontScale>1.35f
         val sidePadding=maxOf(16.dp,((screenWidth-840)/2).dp)
         BackHandler(enabled=selected!=null||page!="Home") {
-            if(selected!=null){selected=null;recoverySection=null} else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review"))reviewOrigin else "Home";filter="All";query=""}
+            if(selected!=null){selected=null;recoverySection=null} else {page=if(page in setOf("Bulk Background","Bulk Notifications","Notification Review","Bulk Autostart","Bulk Force Stop","Bulk Freeze"))reviewOrigin else "Home";filter="All";query=""}
         }
         val browseListState=rememberLazyListState()
         val detailListState=key(selected?.packageName,selected?.lastUpdated,detailSection){rememberLazyListState()}
@@ -315,6 +319,7 @@ class MainActivity: ComponentActivity() {
                             }
                         }
                         item { Tile(stringResource(R.string.exp_power_saver),stringResource(R.string.exp_power_detail)){page="Power Saver"} }
+                        item { Tile(stringResource(R.string.oem_title),stringResource(R.string.oem_bulk_detail)){page="Autostart"} }
                         item { Text("Battery: $percent · Installed packages: ${list?.size?.toString() ?: "Not yet read"}"); Text("Device-reported battery level; no estimated savings.") }
                         item { Tile(stringResource(R.string.exp_security),stringResource(R.string.exp_security_detail)){page="Security"} }
                         item { FirewallStatusPanel() }
@@ -326,9 +331,10 @@ class MainActivity: ComponentActivity() {
                         item { Tile(stringResource(R.string.exp_network_power),stringResource(R.string.exp_network_power_detail)){page="Monitor"} }
                         item { Tile(stringResource(R.string.exp_power_history),stringResource(R.string.exp_power_history_detail)){page="Power History"} }
                     }
-                    "Apps","Background Activity","Notifications","Power Saver" -> {
-                        item { Text(stringResource(pageLabel(page)),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
-                            if(page!="Apps") Text("Scoped AOSP background control is available for eligible targets; device support remains unverified. Native settings remain available.")
+                    "Apps","Background Activity","Notifications","Power Saver","Autostart" -> {
+                        item { Text(stringResource(if(page=="Autostart")R.string.oem_title else pageLabel(page)),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
+                            if(page=="Autostart") Text(stringResource(R.string.oem_bulk_detail))
+                            else if(page!="Apps") Text("Scoped AOSP background control is available for eligible targets; device support remains unverified. Native settings remain available.")
                             if(page=="Power Saver") {
                                 Text("Profile preview",style=MaterialTheme.typography.titleMedium)
                                 listOf(listOf("Balanced","Intelligent"),listOf("Maximum","Custom"),listOf("Gaming","Work","Night")).forEach { group ->
@@ -362,7 +368,22 @@ class MainActivity: ComponentActivity() {
                                 TextButton(onClick={sort=if(sort=="Name") "Recent" else "Name"}) { Text("Sort: $sort") }
                             }
                         }
-                        if(page!="Apps") {
+                        if(page=="Autostart") {
+                            item {
+                                val selectable=remember(filtered){filtered.filter{it.signatureSha256!=null}}
+                                val allSelected=selectable.isNotEmpty()&&selectable.all{oemSelection.contains(it)}
+                                Row(verticalAlignment=Alignment.CenterVertically){
+                                    Checkbox(checked=allSelected,onCheckedChange={v->oemSelection=oemSelection.set(selectable,v)})
+                                    Text(stringResource(R.string.oem_select_filtered,selectable.size))
+                                }
+                                Text(stringResource(R.string.oem_selected,oemSelected.size,filtered.count{oemSelection.contains(it)}),style=MaterialTheme.typography.bodySmall)
+                                val riskCount=remember(oemSelected){oemSelected.count{autostartWarning(it.packageName,it.protectionStatus,it.system)}}
+                                if(riskCount>0)Text(stringResource(R.string.oem_risk_count,riskCount),color=MaterialTheme.colorScheme.error)
+                                Button(enabled=oemSelected.isNotEmpty(),onClick={reviewTargets=oemSelected.toList();reviewOrigin=page;page="Bulk Autostart"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(stringResource(R.string.oem_bulk_review,oemSelected.size))}
+                                TextButton(enabled=oemSelected.isNotEmpty(),onClick={oemSelection=OemSelection()}){Text(stringResource(R.string.oem_clear))}
+                                Text(stringResource(R.string.oem_selection_notice),style=MaterialTheme.typography.bodySmall)
+                            }
+                        } else if(page!="Apps") {
                             item {
                                 val targets=filtered.map { it.packageName }.toSet()
                                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -381,6 +402,12 @@ class MainActivity: ComponentActivity() {
                                             page=if(page=="Notifications")"Notification Review" else "Bulk Background"
                                         }) {Text(if(page=="Notifications")"Review notification settings" else "Preview bulk AOSP changes")}
                                     }
+                                    if(page=="Background Activity" || page=="Power Saver") OutlinedButton(onClick={
+                                        reviewTargets=selection.toList();reviewOrigin=page;page="Bulk Force Stop"
+                                    }) {Text(stringResource(R.string.bulk_stop_title))}
+                                    if(page=="Background Activity" || page=="Power Saver") OutlinedButton(onClick={
+                                        reviewTargets=selection.toList();reviewOrigin=page;page="Bulk Freeze"
+                                    }) {Text(stringResource(R.string.bulk_freeze_title))}
                                     if(page=="Notifications") OutlinedButton(onClick={
                                         reviewTargets=selection.toList();reviewOrigin=page;page="Bulk Notifications"
                                     }) {Text("Preview direct notification changes")}
@@ -390,8 +417,15 @@ class MainActivity: ComponentActivity() {
                         }
                         items(filtered,key={it.packageName}) { a ->
                             Row(verticalAlignment=Alignment.CenterVertically) {
-                            if(page!="Apps") Checkbox(checked=a.packageName in checked,onCheckedChange={enabled->checked=if(enabled) checked+a.packageName else checked-a.packageName})
-                            Tile(a.label, when(page) {
+                            if(page=="Autostart") Checkbox(checked=oemSelection.contains(a),enabled=a.signatureSha256!=null,onCheckedChange={v->oemSelection=oemSelection.set(listOf(a),v)})
+                            else if(page!="Apps") Checkbox(checked=a.packageName in checked,onCheckedChange={enabled->checked=if(enabled) checked+a.packageName else checked-a.packageName})
+                            if(page=="Autostart") {
+                                Column(Modifier.weight(1f)){
+                                    Tile(a.label,a.packageName,modifier=Modifier.fillMaxWidth()){selected=a}
+                                    if(autostartWarning(a.packageName,a.protectionStatus,a.system))Text(stringResource(R.string.oem_risk_label),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelMedium)
+                                    if(a.signatureSha256==null)Text(stringResource(R.string.oem_identity_unknown),style=MaterialTheme.typography.bodySmall)
+                                }
+                            } else Tile(a.label, when(page) {
                                 "Power Saver" -> remember(powerProfile,a.packageName,a.protectionStatus,a.system,usage.foregroundMs?.get(a.packageName)){NativeCore.profile(powerProfile,a.packageName,a.protectionStatus?.startsWith("Protected")!=false,a.system,usage.foregroundMs?.get(a.packageName)) ?: "Policy engine unavailable"}
                                 "Notifications" -> if(notificationAccess && notificationCounts.active) "Observed post events: ${notificationCounts.counts[a.packageName] ?: 0}" else "Notification event history unavailable"
                                 "Background Activity" -> "Foreground use: ${formatUsage(usage.foregroundMs?.get(a.packageName))} · ${if(a.system) "System · review required" else "User"}"
@@ -436,6 +470,9 @@ class MainActivity: ComponentActivity() {
                         if(findings.isEmpty()) item { Text("No reported indicators; this is not a clean-device guarantee.") }
                         if(list?.any{it.findings==null}!=false) item { Text("Coverage incomplete: native audit unavailable for some or all apps.") }
                     }
+                    "Bulk Freeze" -> { item { BulkFreezePanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
+                    "Bulk Force Stop" -> { item { BulkForceStopPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }
+                    "Bulk Autostart" -> { item { OemBulkPanel(reviewTargets){page=reviewOrigin} } }
                     "Bulk Background" -> { item { BulkBackgroundPanel(reviewTargets,setupState==ShizukuState.READY,if(reviewOrigin=="Power Saver")powerProfile else null,usage.foregroundMs){page=reviewOrigin} } }
                     "Notification Review" -> { item { NotificationReviewPanel(reviewTargets){page=reviewOrigin} } }
                     "Bulk Notifications" -> { item { BulkNotificationPanel(reviewTargets,setupState==ShizukuState.READY){page=reviewOrigin} } }

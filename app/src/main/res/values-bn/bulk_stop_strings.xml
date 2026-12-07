@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bulk_stop_title">একসঙ্গে ফোর্স স্টপ</string>
+    <string name="bulk_stop_notice">শুধু যোগ্য সাধারণ অ্যাপ। সুরক্ষিত, সিস্টেম ও অজানা অ্যাপ বাদ থাকবে। অসমাপ্ত কাজ ও নোটিফিকেশন ব্যাহত হতে পারে; চলমান কাজ ফেরানোর সুবিধা নেই।</string>
+    <string name="bulk_stop_count">নির্বাচিত: %1$d</string>
+    <string name="bulk_stop_auth">প্রথমে ADB Shizuku অনুমোদন দিন।</string>
+    <string name="bulk_stop_limit">এক ব্যাচে ১–২০টি অ্যাপ নির্বাচন করুন।</string>
+    <string name="bulk_stop_preview">অবস্থা যাচাই ও প্রিভিউ</string>
+    <string name="bulk_stop_apply">যোগ্য %1$dটি অ্যাপ ফোর্স স্টপ</string>
+    <string name="bulk_stop_ready">নিশ্চিতকরণের জন্য প্রস্তুত</string>
+    <string name="bulk_stop_already">আগেই বন্ধ হিসেবে চিহ্নিত</string>
+    <string name="bulk_stop_protected">সুরক্ষিত, নিষ্ক্রিয় অথবা অসমর্থিত</string>
+    <string name="bulk_stop_recovery">প্রথমে ফ্রিজ রিকভারি সমাধান করুন</string>
+    <string name="bulk_stop_unknown">অবস্থা বা ফলাফল অজানা; আবার চেষ্টা করার আগে যাচাই করুন</string>
+    <string name="bulk_stop_verified">Android stopped flag যাচাই হয়েছে</string>
+    <string name="bulk_stop_cancel">বাকি কাজ বাতিল করুন</string>
+    <string name="bulk_stop_cancelled">বাতিলের অনুরোধ করা হয়েছে; চলমান অ্যাপের অবস্থা আবার যাচাই করুন।</string>
+    <string name="bulk_stop_halted">ব্যাচ থেমেছে: ফলাফল প্রত্যাখ্যাত বা অনিশ্চিত। পরবর্তী অ্যাপ পরিবর্তন করা হয়নি।</string>
+    <string name="bulk_stop_done">যেসব অ্যাপে চেষ্টা করা হয়েছে সবগুলিতে বন্ধ অবস্থার ফলাফল পাওয়া গেছে।</string>
+    <string name="bulk_stop_confirm">চলমান কাজ ও ব্যাকগ্রাউন্ড মেসেজ ব্যাহত হতে পারে। ফোর্স স্টপের আগে প্রতিটি যোগ্য অ্যাপ বিদ্যমান সার্ভিসে আবার যাচাই হবে। অ্যাপের ডেটা মোছা হবে না।</string>
+    <string name="bulk_stop_confirm_button">ফোর্স স্টপ নিশ্চিত করুন</string>
+</resources>

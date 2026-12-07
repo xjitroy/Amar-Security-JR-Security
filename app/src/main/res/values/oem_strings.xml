@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oem_title">Autostart</string>
+    <string name="oem_unknown">Current OEM state: unknown (not independently readable).</string>
+    <string name="oem_direct_unavailable">Direct automatic On/Off is unavailable without a qualified OEM interface. The app can automatically locate supported native settings; you confirm the actual change there.</string>
+    <string name="oem_enable_request">Enable in device settings</string>
+    <string name="oem_disable_request">Disable in device settings</string>
+    <string name="oem_enable_instruction">Find %1$s on the native Autostart page and turn its switch on. If the page is unavailable, search Settings for Autostart. This app cannot verify the result.</string>
+    <string name="oem_disable_instruction">Find %1$s on the native Autostart page and turn its switch off. If the page is unavailable, search Settings for Autostart. This app cannot verify the result.</string>
+    <string name="oem_app_settings">Open selected app settings</string>
+    <string name="oem_open">Open settings</string>
+    <string name="oem_return">Returned from settings. Autostart state remains unverified.</string>
+    <string name="oem_unavailable">Matching app or accessible system settings unavailable.</string>
+    <string name="oem_bulk_detail">Select multiple apps and review Autostart On/Off together.</string>
+    <string name="oem_bulk_review">Review Autostart · %1$d apps</string>
+    <string name="oem_bulk_manual">Selected apps are a review list. Open the native Autostart page once and change their switches there; automatic bulk writes are not available.</string>
+    <string name="oem_important_warning">Warning: important apps may need Autostart for messages, calls, alarms or background sync. Disabling it may delay or stop these functions.</string>
+    <string name="oem_confirm_risk">Second warning: changing Autostart may interrupt important functions. Continue only if you accept this risk.</string>
+    <string name="oem_continue">Continue anyway</string>
+    <string name="oem_risk_count">Important or system apps: %1$d</string>
+    <string name="oem_risk_label">Important · review before disabling</string>
+    <string name="oem_more">%1$d more apps</string>
+    <string name="oem_bulk_enable">Turn Autostart on for these %1$d selected apps in native Settings.</string>
+    <string name="oem_bulk_disable">Turn Autostart off for these %1$d selected apps in native Settings.</string>
+    <string name="oem_bulk_stale">Selection changed or identity could not be verified. Return and select the apps again.</string>
+    <string name="oem_select_filtered">Select all matching apps (%1$d)</string>
+    <string name="oem_selected">%1$d selected · %2$d visible in filter</string>
+    <string name="oem_clear">Clear all selections</string>
+    <string name="oem_selection_notice">Selections are retained while searching or changing filters. Updated or removed packages are not silently selected.</string>
+    <string name="oem_identity_unknown">App identity unavailable; cannot add to review.</string>
+    <string name="oem_important_only">Important apps only</string>
+    <string name="oem_show_more">Show more (%1$d remaining)</string>
+</resources>

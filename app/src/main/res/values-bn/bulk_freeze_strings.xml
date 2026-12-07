@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bulk_freeze_title">একসঙ্গে ফ্রিজ / আনফ্রিজ</string>
+    <string name="bulk_freeze_notice">শুধু যোগ্য সাধারণ অ্যাপ। ফ্রিজ করলে অ্যাপ ও নোটিফিকেশন বন্ধ হতে পারে। রিকভারি রেকর্ডে আসল enabled setting থাকে। অ্যাপের ডেটা মোছা হয় না।</string>
+    <string name="bulk_freeze_now">ফ্রিজ</string>
+    <string name="bulk_freeze_timed">সাময়িক ফ্রিজ</string>
+    <string name="bulk_freeze_restore">আনফ্রিজ / Undo</string>
+    <string name="bulk_freeze_minutes">%1$d মিনিট</string>
+    <string name="bulk_freeze_timed_notice">সময়মতো ফেরানো নিশ্চিত নয়; Android বা Shizuku দেরি করতে পারে। ম্যানুয়াল Undo থাকবে।</string>
+    <string name="bulk_freeze_apply">যোগ্য %1$dটি পরিবর্তন যাচাই করুন</string>
+    <string name="bulk_freeze_verified">নির্ধারিত অবস্থা যাচাই হয়েছে</string>
+    <string name="bulk_freeze_already">আসল অবস্থা আগেই রয়েছে</string>
+    <string name="bulk_freeze_stale">অবস্থা বা রিকভারি বদলেছে; আবার প্রিভিউ করুন</string>
+    <string name="bulk_freeze_unchanged">আসল অবস্থা অপরিবর্তিত</string>
+    <string name="bulk_freeze_excluded">বাদ: অসমর্থিত অবস্থা, পরিচয় বা রিকভারি রেকর্ড</string>
+    <string name="bulk_freeze_confirm_restore">পরিচয় ও রিকভারি রেকর্ড মিললে শুধু সংরক্ষিত enabled setting ফেরানো হবে। বাইরে থেকে বন্ধ করা অ্যাপ অনুমান করে চালু করা হবে না।</string>
+    <string name="bulk_freeze_confirm_disable">ফেরানো পর্যন্ত নির্বাচিত অ্যাপ বন্ধ থাকতে পারে। প্রতিটি যোগ্য পরিবর্তন আবার যাচাই করে আসল অবস্থা সংরক্ষণ করা হবে। ডেটা মোছা হবে না।</string>
+    <string name="bulk_freeze_confirm">পরিবর্তন নিশ্চিত করুন</string>
+    <string name="bulk_freeze_done">যেসব পরিবর্তন চেষ্টা করা হয়েছে সেগুলির যাচাইকৃত বা আগেই ফেরানো অবস্থা পাওয়া গেছে।</string>
+</resources>

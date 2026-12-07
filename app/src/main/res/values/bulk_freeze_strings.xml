@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bulk_freeze_title">Bulk Freeze / Unfreeze</string>
+    <string name="bulk_freeze_notice">Eligible ordinary apps only. Freeze disables the app and may interrupt notifications. Recovery records preserve the original enabled setting. No app data is deleted.</string>
+    <string name="bulk_freeze_now">Freeze</string>
+    <string name="bulk_freeze_timed">Temporary</string>
+    <string name="bulk_freeze_restore">Unfreeze / Undo</string>
+    <string name="bulk_freeze_minutes">%1$d min</string>
+    <string name="bulk_freeze_timed_notice">Timed restore is best-effort; Android or Shizuku may delay it. Manual Undo remains available.</string>
+    <string name="bulk_freeze_apply">Review %1$d eligible changes</string>
+    <string name="bulk_freeze_verified">Requested state verified</string>
+    <string name="bulk_freeze_already">Original state already reported</string>
+    <string name="bulk_freeze_stale">State or recovery changed; preview again</string>
+    <string name="bulk_freeze_unchanged">Original state unchanged</string>
+    <string name="bulk_freeze_excluded">Excluded: unsupported state, identity or recovery record</string>
+    <string name="bulk_freeze_confirm_restore">Restore the exact saved enabled setting only when current identity and recovery record still match. No guessed enabling of externally disabled apps.</string>
+    <string name="bulk_freeze_confirm_disable">Selected apps may stop working until restored. Each eligible change is rechecked, and the original state is saved before writing. No data deletion.</string>
+    <string name="bulk_freeze_confirm">Confirm changes</string>
+    <string name="bulk_freeze_done">All attempted changes reported a verified or already-restored state.</string>
+</resources>
