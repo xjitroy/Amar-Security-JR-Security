@@ -1,0 +1,9 @@
+# Performance release gate
+Source changes: initial Home composition no longer waits on the former 650 ms branded screen. The real screen receives a 220 ms one-shot scale/fade entrance using a graphics layer; system disabled animations are respected. Full inventory is deferred to a frame boundary and runs on IO; usage history is requested only by relevant screens; notification evidence runs off main; Shizuku binder changes do not trigger a full package rescan; filtering is memoized. Do not fake data while reads are pending. Keep all original protection and state verification checks.
+
+## Targets, not measured results
+On representative Android 12–16 hardware, including Vivo T4 5G: cold initial display median <= 800 ms, warm median <= 400 ms, interactive Home <= 1.2 s; aim for <= 16.7 ms frame time at 60 Hz and <= 8.3 ms at 120 Hz, low jank; no UI-thread package scan or network lookup. No artificial splash delay, no progress overlay that prevents navigation; real privileged operations may require accurate per-operation progress. No animation loops or background polling for startup.
+
+## Acceptance
+Use release-like builds with actual device traces and Android startup metrics; record cold/warm/hot medians and p95, first usable Home, Apps list readiness, scroll frame timing, memory, battery and APK size; test 100/300/500 installed apps, English/Bengali, light/dark/AMOLED, reduced motion, disconnected Shizuku, app resume and low memory. Investigate slow binder calls, expensive package detail compositions and IO; add Baseline Profiles and R8 release configuration only after benchmark and regression checks. Unit tests and compile/lint alone do not establish performance. No APK assembled by source validation.
+Official guidance: https://developer.android.com/topic/performance/issues/launch-time and https://developer.android.com/topic/performance/baselineprofiles/create-baselineprofile .
