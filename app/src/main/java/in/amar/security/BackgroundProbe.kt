@@ -345,6 +345,29 @@ class BackgroundProbeService(private val context: Context) : IBackgroundProbe.St
         }catch(_:Exception){return "UNCERTAIN"}
         finally{Binder.restoreCallingIdentity(token)}
     }
+    @Synchronized override fun changePrivateDns(expected:String,desired:String):String{
+        if(!callerAllowed())return "REJECTED"
+        val before=DnsState.parse(expected) ?: return "REJECTED"
+        val after=DnsState.parse(desired) ?: return "REJECTED"
+        val token=Binder.clearCallingIdentity()
+        try{
+            if(!dnsMayWrite(context))return "REJECTED"
+            if(readDnsState(context)!=before)return "STALE"
+            var actual=before
+            for((key,next) in dnsSteps(before,after)){
+                if(!dnsMayWrite(context)||readDnsState(context)!=actual)return "UNCERTAIN"
+                val value=if(key=="private_dns_mode")next.mode else next.host
+                val args=if(value==null)listOf("/system/bin/settings","delete","global",key)
+                    else listOf("/system/bin/settings","put","global",key,value)
+                runBounded(args,8192)
+                val state=readDnsState(context)
+                if(state!=next)return if(state==before)"UNCHANGED"else "UNCERTAIN"
+                actual=next
+            }
+            return if(readDnsState(context)==after)"VERIFIED"else "UNCERTAIN"
+        }catch(_:Exception){return "UNCERTAIN"}
+        finally{Binder.restoreCallingIdentity(token)}
+    }
     override fun destroy() {
         if(Binder.getCallingUid()==appUid || Binder.getCallingUid()==2000 || Binder.getCallingUid()==0)kotlin.system.exitProcess(0)
     }
@@ -356,7 +379,7 @@ internal suspend fun <T> withBackgroundService(context:Context,action:suspend (I
     if(!runCatching{Shizuku.getUid()==2000 && Shizuku.getVersion()>=13}.getOrDefault(false))return@withLock null
     val result=CompletableDeferred<IBackgroundProbe?>()
     val args=Shizuku.UserServiceArgs(ComponentName(context,BackgroundProbeService::class.java))
-        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(14)
+        .daemon(false).processNameSuffix("background_probe").tag("background_probe").version(15)
     val connection=object:ServiceConnection{
         override fun onServiceConnected(name:ComponentName,binder:IBinder){result.complete(IBackgroundProbe.Stub.asInterface(binder))}
         override fun onServiceDisconnected(name:ComponentName){result.complete(null)}
