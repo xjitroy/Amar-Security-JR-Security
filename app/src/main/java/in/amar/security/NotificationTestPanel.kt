@@ -64,7 +64,7 @@ internal object SelfNotificationTest {
                 manager.createNotificationChannel(NotificationChannel(channel,"Delivery test",NotificationManager.IMPORTANCE_DEFAULT))
                 manager.notify(t,SelfNotificationTest.ID,Notification.Builder(c,channel)
                     .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Amar Security test")
-                    .setContentText("User-requested local notification test").setAutoCancel(true).build())
+                    .setContentText("User-requested local notification test").setAutoCancel(true).setTimeoutAfter(120000L).build())
                 refresh()
             }.onFailure{result="Test notification could not be posted"}
         }){Text("Send test")}
