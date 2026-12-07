@@ -32,6 +32,8 @@ object NativeCore {
     private external fun automationDecision(rule:String,sample:String):String?
     fun evaluateAutomation(rule:String,sample:String):String? =
         if(loaded)runCatching{automationDecision(rule,sample)}.getOrNull() else null
+    private external fun lifecycleCommand(before:Int,after:Int):String?
+    fun lifecycleTransition(before:Int,after:Int):String?=if(loaded)runCatching{lifecycleCommand(before,after)}.getOrNull() else null
     private external fun audit(debug: Boolean, sdk: Int, permissions: String): String?
     private external fun suggestion(packageName: String): String?
     private external fun classify(system:Boolean, protectedRole:Boolean, coreUid:Boolean, currentUser:Boolean, singleUid:Boolean, signingKnown:Boolean, rolesComplete:Boolean): String?
