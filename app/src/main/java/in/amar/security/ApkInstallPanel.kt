@@ -144,9 +144,15 @@ private suspend fun checkCandidate(context:Context,c:ApkCandidate):Boolean{
                             .onFailure{message="Install-source settings unavailable"}
                     }else{
                         val uri=FileProvider.getUriForFile(context,context.packageName+".apkfiles",c.file)
-                        val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+                        @Suppress("DEPRECATION")
+                        val intent=Intent(Intent.ACTION_INSTALL_PACKAGE).setData(uri)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        context.startActivity(intent)
+                        @Suppress("DEPRECATION")
+                        val installers=context.packageManager.queryIntentActivities(intent,PackageManager.MATCH_DEFAULT_ONLY)
+                            .filter{it.activityInfo.applicationInfo.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)!=0}
+                            .map{android.content.ComponentName(it.activityInfo.packageName,it.activityInfo.name)}.distinct()
+                        check(installers.size==1){"Trusted system installer not uniquely identified"}
+                        context.startActivity(intent.setComponent(installers.single()))
                         handedOff=true;message="Handed to Android installer. Installation result is not yet verified."
                     }
                 }catch(e:kotlinx.coroutines.CancellationException){throw e}
