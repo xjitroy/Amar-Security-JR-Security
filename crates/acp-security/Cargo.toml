@@ -1,0 +1,15 @@
+[package]
+name = "acp-security"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acp-core = { path = "../acp-core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+zip.workspace = true
+x509-parser.workspace = true

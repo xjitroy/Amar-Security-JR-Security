@@ -1,0 +1,46 @@
+[package]
+name = "acp-offline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+zip.workspace = true
+sha1 = "0.10.6"
+md-5 = "0.10.6"
+
+# YARA-X runs rule conditions as WebAssembly under wasmtime. The `pulley`
+# feature selects wasmtime's Pulley interpreter (see src/wasm/mod.rs CONFIG
+# in yara-x: config.target("pulley64")), which never maps executable
+# memory and therefore works under Android's W^X / SELinux execmem policy
+# for targetSdk 29+ apps, unlike the Cranelift JIT. Cranelift itself has
+# no 32-bit ARM host backend, so the engine is compiled only for
+# aarch64/x86_64; armeabi-v7a builds hash/indicator matching only.
+[dev-dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+zip.workspace = true
+sha1 = "0.10.6"
+md-5 = "0.10.6"
+
+[target.'cfg(any(target_arch = "aarch64", target_arch = "x86_64"))'.dependencies]
+yara-x = { version = "1.25.0", default-features = false, features = [
+    "pulley",
+    "dex-module",
+    "hash-module",
+    "math-module",
+    "string-module",
+    "time-module",
+    "elf-module",
+    "zip-module",
+    "console-module",
+    "constant-folding",
+    "exact-atoms",
+    "fast-regexp",
+] }
