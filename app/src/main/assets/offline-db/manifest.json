@@ -1,0 +1,96 @@
+{
+  "packVersion": "2026.12.08-2",
+  "builtMs": 1796697796216,
+  "sources": [
+    {
+      "id": "eset",
+      "name": "ESET Research malware-ioc",
+      "license": "BSD-2-Clause",
+      "commit": "1889c1d8eecdf4cf2b4e936a380d5d8ceceda281",
+      "fetchedMs": 1796653980000,
+      "counts": {
+        "rules": 0,
+        "sha256": 177,
+        "sha1": 209,
+        "md5": 177,
+        "hashes": 563,
+        "domains": 216,
+        "ips": 48,
+        "packages": 0,
+        "certs": 0
+      }
+    },
+    {
+      "id": "amnesty",
+      "name": "Amnesty International investigations",
+      "license": "CC-BY-2.0",
+      "commit": "3d8f248a0d015f183724ae7d096a5c46a8bb5fc7",
+      "fetchedMs": 1796653980000,
+      "counts": {
+        "rules": 0,
+        "sha256": 273,
+        "sha1": 0,
+        "md5": 0,
+        "hashes": 273,
+        "domains": 4512,
+        "ips": 638,
+        "packages": 4,
+        "certs": 3
+      }
+    },
+    {
+      "id": "echap",
+      "name": "Échap stalkerware-indicators",
+      "license": "CC-BY-4.0",
+      "commit": "426156175adc84af7fbdd41486c046f9ecb40436",
+      "fetchedMs": 1796653980000,
+      "counts": {
+        "rules": 12,
+        "sha256": 3228,
+        "sha1": 0,
+        "md5": 0,
+        "hashes": 3228,
+        "domains": 1566,
+        "ips": 70,
+        "packages": 700,
+        "certs": 996
+      }
+    },
+    {
+      "id": "amar",
+      "name": "Amar Security heuristic rules",
+      "license": "Amar Security",
+      "commit": "",
+      "fetchedMs": 1796697796216,
+      "counts": {
+        "rules": 13,
+        "sha256": 0,
+        "sha1": 0,
+        "md5": 0,
+        "hashes": 0,
+        "domains": 0,
+        "ips": 0,
+        "packages": 0,
+        "certs": 0
+      }
+    },
+    {
+      "id": "amar-trusted",
+      "name": "Amar Security trusted-apps list",
+      "license": "Amar Security",
+      "commit": "",
+      "fetchedMs": 1796697796216,
+      "counts": {
+        "trusted": 40
+      }
+    }
+  ],
+  "files": {
+    "rules.yar": "c173aa44f285b45186df6d88b2f20461b09729a87cf508d5fbd3f492c4ea1c31",
+    "amar-rules.yar": "8c543e5528e66cf76ab9c41f6f1747e65cf9e780754c2256249802e5aa8f1d87",
+    "hashes.bin": "a925a9031752cb3989c40e518c068891356939359abe1ddbb3b67657af9e2a28",
+    "indicators.json": "5c1ef108e05cff72f0133ecf6abcf0b8becef4d817cd853870efa27486047a7a",
+    "NOTICES.txt": "50e0fbd8a1bf1ea9c2400925987a1b725899e962b438f20fc0c39bd97f0fd70f",
+    "trusted-apps.json": "1c1f0ab8b27824b4e65341e312d6348d81d139bcfeb445de94e1c6e7ca851556"
+  }
+}

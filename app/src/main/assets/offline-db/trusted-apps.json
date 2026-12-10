@@ -1,0 +1,351 @@
+{
+  "listVersion": "2026.12.08-2",
+  "note": "Trusted-apps list for Amar Security (Jit, 8 Dec 2026). Trust = package + signing-certificate SHA-256 match ONLY. Google rule: packages under googlePrefixes signed with any googleCertSha256 are trusted; per-package entries add app-specific official certs (key rotation / Play App Signing). Sources: see offline-db-src/trusted/SOURCES.md.",
+  "googleCertSha256": [
+    "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+    "7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053",
+    "e6a1604a39f8c655231f3554870554edabd68c2b837550bdc9bb85a94b65adc5",
+    "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a"
+  ],
+  "googlePrefixes": [
+    "com.google",
+    "com.android"
+  ],
+  "entries": [
+    {
+      "package": "com.google.android.youtube",
+      "name": "YouTube",
+      "category": "google",
+      "certSha256": [
+        "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a",
+        "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6"
+      ]
+    },
+    {
+      "package": "com.google.android.gms",
+      "name": "Google Play services",
+      "category": "google",
+      "certSha256": [
+        "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+        "7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053",
+        "5f2391277b1dbd489000467e4c2fa6af802430080457dce2f618992e9dfb5402"
+      ]
+    },
+    {
+      "package": "com.google.android.gsf",
+      "name": "Google Services Framework",
+      "category": "google",
+      "certSha256": [
+        "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+        "7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053",
+        "5f2391277b1dbd489000467e4c2fa6af802430080457dce2f618992e9dfb5402"
+      ]
+    },
+    {
+      "package": "com.google.android.apps.nbu.paisa.user",
+      "name": "Google Pay",
+      "category": "google",
+      "certSha256": [
+        "c17b8e3e427bfcd99cc65ec24ff53ae917424292d723615b74636468e3223c0b"
+      ]
+    },
+    {
+      "package": "com.google.android.markup",
+      "name": "Markup",
+      "category": "google",
+      "certSha256": [
+        "ba835740b0898dbb0ffdcb00f53f9c90d3194b64c39a5588478f9a1aad79144f"
+      ]
+    },
+    {
+      "package": "com.google.android.apps.jam",
+      "name": "Google Chat",
+      "category": "google",
+      "certSha256": [
+        "9db7ff389ab6a30d5f5c92a8629ff0baa93fa8430f0503c04d72640a1cf323f5"
+      ]
+    },
+    {
+      "package": "com.google.android.apps.tasks",
+      "name": "Google Tasks",
+      "category": "google",
+      "certSha256": [
+        "99f6cc5308e6f3318a3bf168bf106d5b5defe2b4b9c561e5ddd7924a7a2ba1e2"
+      ]
+    },
+    {
+      "package": "com.google.android.apps.kids.familylink",
+      "name": "Google Family Link",
+      "category": "google",
+      "certSha256": [
+        "6b58bb84c1c6d081d950448ff5c051a34769d7fd8d415452c86efeb808716c0e"
+      ]
+    },
+    {
+      "package": "com.fitbit.FitbitMobile",
+      "name": "Fitbit",
+      "category": "google",
+      "certSha256": [
+        "fa6a198803aac1939fed6bab9295e5184c00966bf912f8c5faff26576cc770ff"
+      ]
+    },
+    {
+      "package": "com.whatsapp",
+      "name": "WhatsApp",
+      "category": "meta",
+      "certSha256": [
+        "3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44",
+        "fb920d381bee1b2093f27dc8f13d994da629dc91887d0529b35c9a2dc4f4a6c2"
+      ]
+    },
+    {
+      "package": "com.whatsapp.w4b",
+      "name": "WhatsApp Business",
+      "category": "meta",
+      "certSha256": [
+        "3987d043d10aefaf5a8710b3671418fe57e0e19b653c9df82558feb5ffce5d44",
+        "fb920d381bee1b2093f27dc8f13d994da629dc91887d0529b35c9a2dc4f4a6c2"
+      ]
+    },
+    {
+      "package": "com.facebook.katana",
+      "name": "Facebook",
+      "category": "meta",
+      "certSha256": [
+        "e3f9e1e0cf99d0e56a055ba65e241b3399f7cea524326b0cdd6ec1327ed0fdc1",
+        "911d604446084ca7f4760b775bfc160fa8702441240a7258645d7a72c4312d27"
+      ]
+    },
+    {
+      "package": "com.facebook.orca",
+      "name": "Messenger",
+      "category": "meta",
+      "certSha256": [
+        "e3f9e1e0cf99d0e56a055ba65e241b3399f7cea524326b0cdd6ec1327ed0fdc1",
+        "911d604446084ca7f4760b775bfc160fa8702441240a7258645d7a72c4312d27"
+      ]
+    },
+    {
+      "package": "com.instagram.android",
+      "name": "Instagram",
+      "category": "meta",
+      "certSha256": [
+        "3a10c50c18ba937506c2875e9047be74f8fd8b86fae2ff9feaa50a81fcb4c014",
+        "5f3e50f435583c9ae626302a71f7340044087a7e2c60adacfc254205a993e305"
+      ]
+    },
+    {
+      "package": "com.microsoft.office.outlook",
+      "name": "Microsoft Outlook",
+      "category": "microsoft",
+      "certSha256": [
+        "b925136f3ea7c0a1951690a1ab313910da81f40994a85342ec622888f1287051"
+      ]
+    },
+    {
+      "package": "com.microsoft.teams",
+      "name": "Microsoft Teams",
+      "category": "microsoft",
+      "certSha256": [
+        "b925136f3ea7c0a1951690a1ab313910da81f40994a85342ec622888f1287051"
+      ]
+    },
+    {
+      "package": "com.microsoft.office.word",
+      "name": "Microsoft Word",
+      "category": "microsoft",
+      "certSha256": [
+        "b925136f3ea7c0a1951690a1ab313910da81f40994a85342ec622888f1287051"
+      ]
+    },
+    {
+      "package": "com.microsoft.office.excel",
+      "name": "Microsoft Excel",
+      "category": "microsoft",
+      "certSha256": [
+        "b925136f3ea7c0a1951690a1ab313910da81f40994a85342ec622888f1287051"
+      ]
+    },
+    {
+      "package": "com.microsoft.office.powerpoint",
+      "name": "Microsoft PowerPoint",
+      "category": "microsoft",
+      "certSha256": [
+        "b925136f3ea7c0a1951690a1ab313910da81f40994a85342ec622888f1287051"
+      ]
+    },
+    {
+      "package": "com.microsoft.office.onenote",
+      "name": "Microsoft OneNote",
+      "category": "microsoft",
+      "certSha256": [
+        "b925136f3ea7c0a1951690a1ab313910da81f40994a85342ec622888f1287051"
+      ]
+    },
+    {
+      "package": "com.microsoft.office.officehubrow",
+      "name": "Microsoft 365",
+      "category": "microsoft",
+      "certSha256": [
+        "b925136f3ea7c0a1951690a1ab313910da81f40994a85342ec622888f1287051"
+      ]
+    },
+    {
+      "package": "com.microsoft.skydrive",
+      "name": "Microsoft OneDrive",
+      "category": "microsoft",
+      "certSha256": [
+        "a0794215278a567e887af6cde015a5e88414ef640f7dab3855a3e779658be778"
+      ]
+    },
+    {
+      "package": "com.microsoft.emmx",
+      "name": "Microsoft Edge",
+      "category": "microsoft",
+      "certSha256": [
+        "a0794215278a567e887af6cde015a5e88414ef640f7dab3855a3e779658be778",
+        "f6a17139956be7c7dd0e537710025dd21690ae805b20b619eed9d6678ac46b28"
+      ]
+    },
+    {
+      "package": "com.azure.authenticator",
+      "name": "Microsoft Authenticator",
+      "category": "microsoft",
+      "certSha256": [
+        "a0794215278a567e887af6cde015a5e88414ef640f7dab3855a3e779658be778"
+      ]
+    },
+    {
+      "package": "org.mozilla.firefox",
+      "name": "Mozilla Firefox",
+      "category": "browser",
+      "certSha256": [
+        "a78b62a5165b4494b2fead9e76a280d22d937fee6251aece599446b2ea319b04"
+      ]
+    },
+    {
+      "package": "com.brave.browser",
+      "name": "Brave Browser",
+      "category": "browser",
+      "certSha256": [
+        "9c2db70513515fdbfbbc585b3edf3d7123d4dc67c94ffd306361c1d79bbf18ac"
+      ]
+    },
+    {
+      "package": "in.org.npci.upiapp",
+      "name": "BHIM UPI",
+      "category": "payments",
+      "certSha256": [
+        "dfc31887e1b4c91ff18cc757de348beec88eae98500a5f7cc2c4095d4c27421a"
+      ]
+    },
+    {
+      "package": "net.one97.paytm",
+      "name": "Paytm",
+      "category": "payments",
+      "certSha256": [
+        "6cc26cfce7ef3e839102d19da83be4caa855120b351d949287d05a06a2ea65ca"
+      ]
+    },
+    {
+      "package": "com.phonepe.stockbroking",
+      "name": "Share.Market by PhonePe",
+      "category": "payments",
+      "certSha256": [
+        "3cc7b5d2cb9ca7cf36c0b095a79c2a5244e03dae490e4d137b007f9a624aaf4e"
+      ]
+    },
+    {
+      "package": "com.Version1",
+      "name": "PNB ONE",
+      "category": "banking",
+      "certSha256": [
+        "46f36adbdc93a10e8d2d5570672ea4ffcf607f33cd0c43c382712724df91201b"
+      ]
+    },
+    {
+      "package": "com.boi.ua.android",
+      "name": "BOI Mobile",
+      "category": "banking",
+      "certSha256": [
+        "018672474e1b89cfcef70ffd3f96ef40c2502ec7564213a072b62d7aabb962f9"
+      ]
+    },
+    {
+      "package": "com.sbi.SBIFreedomPlus",
+      "name": "Yono Lite SBI",
+      "category": "banking",
+      "certSha256": [
+        "7a86d216271581d908e9362bc32d50e0a0c487831206c3b8e017db33494745ce"
+      ]
+    },
+    {
+      "package": "com.yono.sbimerchant",
+      "name": "YONO SBI Merchant",
+      "category": "banking",
+      "certSha256": [
+        "51355a8e55b5da3c119a7d62e509c59cb9d3d04d1cd078ea29d62cf294c8ef24"
+      ]
+    },
+    {
+      "package": "com.freecharge.android",
+      "name": "Freecharge",
+      "category": "payments",
+      "certSha256": [
+        "44de06ef8a92fa78518fc228a3542f357b54a9582cc356456dbac8521954a429"
+      ]
+    },
+    {
+      "package": "com.zerodha.kite3",
+      "name": "Zerodha Kite",
+      "category": "banking",
+      "certSha256": [
+        "8ac49e2ace647398b898ead0200f52466d95714896b92e8ab4cfaf4a21978822"
+      ]
+    },
+    {
+      "package": "com.amazon.mShop.android.shopping",
+      "name": "Amazon Shopping",
+      "category": "commerce",
+      "certSha256": [
+        "2f19adeb284eb36f7f07786152b9a1d14b21653203ad0b04ebbf9c73ab6d7625"
+      ]
+    },
+    {
+      "package": "com.jio.myjio",
+      "name": "MyJio",
+      "category": "telecom",
+      "certSha256": [
+        "fbbd7cc8e99bf58cdc03d6fc006b9dabfb5d2b7aea00b69dbcbc783a15aa455b"
+      ],
+      "source": "APK-read cert (CN=Sameer Anand, O=jio): apkcube com.jio.myjio + APKMirror fingerprint search returns MyJio releases for this hash. Verified 2026-12-08 (2 independent sources)."
+    },
+    {
+      "package": "com.bt.bms",
+      "name": "BookMyShow",
+      "category": "entertainment",
+      "certSha256": [
+        "d016b5d6df662c7ae92ba56805084cb242c111bd29dc4785a9dfd2254a9c1170"
+      ],
+      "source": "APK-read cert (CN=BookMyShow, O=Bigtree Entertainment Pvt. Ltd.): apkcube com.bt.bms + APKMirror fingerprint search returns only BookMyShow releases (2013-2026). Verified 2026-12-08 (2 independent sources)."
+    },
+    {
+      "package": "com.facebook.aura",
+      "name": "Muse",
+      "category": "assistant",
+      "certSha256": [
+        "a16bbe0247a738bc8f09fef50d890dc177ec875a83a121f877329b1b89667e99"
+      ],
+      "source": "APK-read cert (CN=Meta Platforms Inc.): apkcube com.facebook.aura + freeapkonline com.facebook.aura agree; Play package confirmed. Verified 2026-12-08 (2 independent sources)."
+    },
+    {
+      "package": "in.amazon.mShop.android.shopping",
+      "name": "Amazon India",
+      "category": "commerce",
+      "certSha256": [
+        "2f19adeb284eb36f7f07786152b9a1d14b21653203ad0b04ebbf9c73ab6d7625"
+      ],
+      "source": "Same Amazon Services LLC cert as global shopping entry: AAPKs lists cert SHA-1 a183524c3c8f8153aad02c0a346aef505fd397ea for in.amazon.mShop.android.shopping; apkcafe pairs that SHA-1 with SHA-256 2f19adeb...; apkcube/filetomob show SHA-256 2f19adeb for Amazon apps. Verified 2026-12-08 (SHA-1 chain + 2 SHA-256 sources)."
+    }
+  ]
+}
