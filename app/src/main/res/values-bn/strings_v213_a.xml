@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.3 Worker A: স্ক্যান চলাকালীন লাইভ থ্রেট (একটাই সত্য অবস্থা)।
+         থ্রেট অংশটি চলমান স্ক্যানের সঙ্গে মিলে চলে: থ্রেট পাওয়া মাত্রই
+         দেখা যায়, আর "আপনি সুরক্ষিত আছেন" শুধু সম্পূর্ণ স্ক্যানে কোনো
+         থ্রেট না পেলেই দেখানো হয়। -->
+
+    <!-- স্ক্যান চলাকালীন থ্রেট হেডারের সংখ্যা। -->
+    <plurals name="v213_threats_found_so_far">
+        <item quantity="one">স্ক্যান চলছে — এখন পর্যন্ত %1$dটি থ্রেট পাওয়া গেছে</item>
+        <item quantity="other">স্ক্যান চলছে — এখন পর্যন্ত %1$dটি থ্রেট পাওয়া গেছে</item>
+    </plurals>
+
+    <!-- স্ক্যান চলাকালীন লাইভ তালিকার উপরের অবস্থা-লাইন। -->
+    <string name="v213_threats_scanning_live_note">থ্রেট পেলেই দেখা যাবে। বিস্তারিতে ট্যাপ করুন।</string>
+    <string name="v213_threats_scanning_none_yet">স্ক্যান চলছে… এখন পর্যন্ত কোনো থ্রেট পাওয়া যায়নি।</string>
+
+    <!-- স্ক্যান থেমে গেছে (বাতিল বা ব্যর্থ) — আংশিক ফলাফল। -->
+    <string name="v213_threats_partial_title">স্ক্যান থেমে গেছে — এখন পর্যন্তের ফলাফল</string>
+    <string name="v213_threats_partial_checked_fmt">স্ক্যান থামার আগে %2$dটি অ্যাপের মধ্যে %1$dটি পরীক্ষা করা হয়েছে। বাকি পরীক্ষা শেষ করতে আবার Smart Scan চালান।</string>
+    <string name="v213_threats_partial_rerun">বাকি পরীক্ষা শেষ করতে আবার Smart Scan চালান।</string>
+    <string name="v213_threats_partial_none_fmt">এখন পর্যন্ত %2$dটি অ্যাপের মধ্যে %1$dটি পরীক্ষা করা হয়েছে — কোনো থ্রেট পাওয়া যায়নি। বাকি পরীক্ষা শেষ করতে আবার Smart Scan চালান।</string>
+    <string name="v213_threats_partial_none_unstarted">কোনো অ্যাপ পরীক্ষা করার আগেই স্ক্যান থেমে গেছে। আপনার অ্যাপগুলো পরীক্ষা করতে Smart Scan চালান।</string>
+
+    <!-- এখনো কোনো স্ক্যান সম্পূর্ণ হয়নি: সুরক্ষার দাবি কখনো নয়। -->
+    <string name="v213_threats_never_scanned">আপনার অ্যাপগুলোতে থ্রেট আছে কিনা পরীক্ষা করতে Smart Scan চালান।</string>
+
+    <!-- থ্রেটের বিবরণ: নিয়ন্ত্রণ / বিকল্প ব্যবস্থা (জিত)। -->
+    <string name="v213_containment_title">এই থ্রেট নিয়ন্ত্রণ করুন</string>
+    <string name="v213_other_actions_title">অন্যান্য ব্যবস্থা</string>
+    <string name="v213_action_block_destination">এই ঠিকানা ব্লক করুন</string>
+</resources>

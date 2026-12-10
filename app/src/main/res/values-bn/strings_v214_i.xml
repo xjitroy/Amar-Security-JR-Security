@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 Worker I: History redesign strings (BN). -->
+<resources>
+    <!-- Date group headers -->
+    <string name="v214i_history_today">আজ</string>
+    <string name="v214i_history_yesterday">গতকাল</string>
+
+    <!-- Filter chips -->
+    <string name="v214i_filter_all">সব</string>
+    <string name="v214i_filter_malware">ম্যালওয়্যার</string>
+    <string name="v214i_filter_warnings">সতর্কতা</string>
+    <string name="v214i_filter_resolved">বন্ধ হয়েছে</string>
+    <string name="v214i_history_filter_empty">এই তালিকায় এখনো কিছু নেই।</string>
+    <string name="v214i_show_all">সব দেখান</string>
+
+    <!-- Status chips -->
+    <string name="v214i_outcome_resolved">সমাধান হয়েছে</string>
+    <!-- Deleted/Contained chips reuse Worker H's v214h_outcome_* strings. -->
+    <string name="v214i_outcome_marked_non_threat">বিশ্বস্ত</string>
+    <string name="v214i_outcome_kept_safe">নিরাপদ রাখা হয়েছে</string>
+    <string name="v214i_outcome_allowed">অনুমতি দেওয়া</string>
+    <string name="v214i_outcome_checked_safe">নিরাপদ</string>
+
+    <!-- Row meta is time-only (I-1): the status chip states the outcome, so no verb strings. -->
+
+    <!-- Simple score effect -->
+    <string name="v214i_points_deducted_fmt">−%1$d পয়েন্ট</string>
+    <string name="v214i_points_restored">পয়েন্ট ফিরেছে</string>
+
+    <!-- Finding line: plain label + plain capability -->
+    <string name="v214i_finding_with_cap_fmt">%1$s: %2$s</string>
+    <string name="v214i_finding_allowed_fmt">ঝুঁকিপূর্ণ connection-এ অনুমতি দেওয়া হয়েছে · %1$s</string>
+    <string name="v214i_finding_checked_new">নতুন অ্যাপ পরীক্ষা হয়েছে · নিরাপদ</string>
+    <string name="v214i_finding_checked_update">অ্যাপ update পরীক্ষা হয়েছে · নিরাপদ</string>
+    <string name="v214i_revoke_allow">আবার block করুন</string>
+    <string name="v214i_revoke_failed">এই connection-টি আবার block করা যায়নি। এটি এখনো অনুমোদিত আছে।</string>
+
+    <!-- Status badge content descriptions -->
+    <string name="v214i_badge_deleted_cd">Danger Mode দিয়ে মুছে ফেলা হয়েছে</string>
+    <string name="v214i_badge_contained_cd">Danger Mode দিয়ে আটকে রাখা হয়েছে</string>
+    <string name="v214i_badge_kept_safe_cd">আপনার Safe List দিয়ে নিরাপদ রাখা হয়েছে</string>
+
+    <string name="v214i_badge_allowed_cd">ঝুঁকিপূর্ণ connection-এ আপনি অনুমতি দিয়েছেন</string>
+
+    <!-- Recorded-details outcome line for a Kept safe record -->
+    <string name="v214i_detail_kept_safe">এই অ্যাপটি আপনার Safe List-এ আছে, তাই এই permission finding-টি শুধু তথ্য হিসেবে রাখা হয়েছে — কোনো হুমকি নয়, score-ও কমেনি।</string>
+    <string name="v214i_detail_allowed_fmt">আপনি %1$s-এ এই ঝুঁকিপূর্ণ connection-এ অনুমতি দিয়েছেন। History বা network screen থেকে আবার block না করা পর্যন্ত এটি অনুমোদিতই থাকবে।</string>
+    <string name="v214i_badge_checked_safe_cd">পরীক্ষা হয়েছে — ঝুঁকিপূর্ণ কিছু পাওয়া যায়নি</string>
+    <string name="v214i_check_title_new">নতুন অ্যাপ পরীক্ষা হয়েছে</string>
+    <string name="v214i_check_title_update">অ্যাপ update পরীক্ষা হয়েছে</string>
+    <string name="v214i_check_reason">এই পরীক্ষায় কোনো malware বা ঝুঁকিপূর্ণ permission পাওয়া যায়নি।</string>
+    <string name="v214i_detail_checked_safe_fmt">Amar Security %1$s-এ এই অ্যাপটি পরীক্ষা করেছে এবং ঝুঁকিপূর্ণ কিছু পায়নি।</string>
+</resources>

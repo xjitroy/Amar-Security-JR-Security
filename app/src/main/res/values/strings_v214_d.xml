@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.4 Worker D: compact, plain-language threat cards.
+         Every string here is written for a non-technical user:
+         no raw permission names, no risk scores, no
+         "purpose/confidence" jargon. The technical evidence
+         stays behind Threat Details -> Technical details. -->
+
+    <!-- Joiners for plain capability lists. -->
+    <string name="v214_join_comma">", "</string>
+    <string name="v214_join_and">" and "</string>
+    <string name="v214_join_more">" and more"</string>
+
+    <!-- Card / details chrome. -->
+    <string name="v214_mark_non_threat_short">Trust</string>
+    <string name="v214_detail_access_title">Access that doesn\'t fit</string>
+    <string name="v214_cap_line_fmt">Can %1$s</string>
+    <string name="v214_technical_details">Technical details</string>
+    <string name="v214_suggested_action">Suggested action</string>
+
+    <!-- Short plain labels (card face + history rows). -->
+    <string name="v214_label_risky_permissions">Risky permissions</string>
+    <string name="v214_label_sideloaded">Installed outside a store</string>
+    <string name="v214_label_cert_changed">App signature changed</string>
+    <string name="v214_label_local_threat_list">On your threat list</string>
+    <string name="v214_label_debuggable">Test (debuggable) app</string>
+    <string name="v214_label_exported">Exposed app parts</string>
+    <string name="v214_label_outdated">Outdated app</string>
+    <string name="v214_label_fake_app">Possible fake app</string>
+    <string name="v214_label_accessibility">Accessibility is on</string>
+    <string name="v214_label_device_admin">Device admin access</string>
+    <string name="v214_label_malware">Malware found</string>
+    <string name="v214_label_possible_malware">Possible malware</string>
+    <string name="v214_label_spyware">Spyware found</string>
+    <string name="v214_label_stalkerware">Stalkerware found</string>
+    <string name="v214_label_monitoring_app">Monitoring app found</string>
+    <string name="v214_label_flagged_country">Flagged-country servers</string>
+    <string name="v214_label_banking_server">Banking app, suspicious server</string>
+    <string name="v214_label_spyware_server">Spyware server contact</string>
+    <string name="v214_label_blocked_address">Blocked threat address</string>
+    <string name="v214_label_threat_list_address">Threat-list address</string>
+    <string name="v214_label_hidden">Hidden app</string>
+    <string name="v214_label_excess_notifications">Too many notifications</string>
+    <string name="v214_label_excess_bg_data">Heavy background data</string>
+    <string name="v214_label_excess_bg_battery">Heavy background battery</string>
+    <string name="v214_label_unusual_behavior">Unusual behavior</string>
+    <string name="v214_label_bg_active_unused">Active while unused</string>
+    <string name="v214_label_bg_upload_heavy">Heavy background uploads</string>
+    <string name="v214_label_behavior_spike">Sudden behavior change</string>
+    <string name="v214_label_active_before_open">Active before first open</string>
+    <string name="v214_label_frequent_wakeups">Wakes the phone often</string>
+    <string name="v214_label_notif_burst">Notification bursts</string>
+    <string name="v214_label_permission_change_activity">New permission, then activity</string>
+    <string name="v214_label_rare_destination">Rare server contact</string>
+    <string name="v214_label_hidden_dns">Hidden server lookups</string>
+    <string name="v214_label_odd_hour">Odd-hour activity</string>
+    <string name="v214_label_phone_setting">Phone setting to review</string>
+    <string name="v214_label_posture_adb">USB debugging is on</string>
+    <string name="v214_label_posture_patch">Old security update</string>
+    <string name="v214_label_posture_screen_lock">No screen lock</string>
+    <string name="v214_label_posture_testkeys">Test system build</string>
+    <string name="v214_label_posture_proxy">Proxy is set</string>
+    <string name="v214_label_posture_other_vpn">Another VPN is active</string>
+    <string name="v214_label_posture_dns_off">Private DNS is off</string>
+    <string name="v214_label_vpn_wrong_country">VPN country mismatch</string>
+    <string name="v214_label_posture_db_unverified">Database not verified</string>
+
+    <!-- Card-face WHY sentences: permission-driven. -->
+    <string name="v214_why_caps_purpose">Can %1$s — unusual for %2$s.</string>
+    <string name="v214_why_caps_unknown">Can %1$s. Most apps don\'t need this access.</string>
+    <string name="v214_why_combo_purpose">Can %1$s — unusual for %2$s.</string>
+    <string name="v214_why_combo_unknown">Can %1$s. Most apps don\'t need this.</string>
+    <string name="v214_why_sideloaded_caps_purpose">Installed outside an app store. Can %1$s — unusual for %2$s.</string>
+    <string name="v214_why_sideloaded_caps_unknown">Installed outside an app store. Can %1$s — most apps don\'t need this access.</string>
+    <string name="v214_why_sideloaded_combo_purpose">Installed outside an app store. Can %1$s — unusual for %2$s.</string>
+    <string name="v214_why_sideloaded_combo_unknown">Installed outside an app store. Can %1$s — most apps don\'t need this.</string>
+    <string name="v214_why_perm_generic">Holds sensitive access that doesn\'t fit this app.</string>
+    <string name="v214_why_sideloaded_generic">Installed outside an app store, with sensitive access.</string>
+    <string name="v214_why_accessibility">Accessibility is on — it can read your screen and tap for you.</string>
+    <string name="v214_why_accessibility_overlay">Accessibility is on — it can read your screen and draw over other apps, a risky pair.</string>
+    <string name="v214_why_device_admin">Has device-admin power — it can lock the phone and resist removal.</string>
+
+    <!-- Card-face WHY sentences: sideloaded sub-cases. -->
+    <string name="v214_why_cert_changed">Its signing certificate changed — the app may have been replaced.</string>
+    <string name="v214_why_local_threat_list">Matches an entry in your local threat list.</string>
+    <string name="v214_why_debuggable">A test build — its data is exposed to anyone with USB access.</string>
+    <string name="v214_why_exported">Other apps can call its parts without permission checks.</string>
+    <string name="v214_why_outdated">Built for an old Android version — misses newer protections.</string>
+    <string name="v214_why_fake_app">Claims to be a well-known app, but its signature doesn\'t match.</string>
+
+    <!-- Card-face WHY sentences: malware / spyware. -->
+    <string name="v214_why_malware_exact">Exactly matches known malware in the offline database.</string>
+    <string name="v214_why_malware_pattern">Matches a known malware pattern.</string>
+    <string name="v214_why_malware_weak">Matches one malware pattern — worth a review.</string>
+    <string name="v214_why_spyware">Matches known spyware indicators.</string>
+    <string name="v214_why_stalkerware">Matches known stalkerware — secretly monitors the phone.</string>
+    <string name="v214_why_monitoring_app">A known monitoring tool — fine only with the owner\'s consent.</string>
+
+    <!-- Card-face WHY sentences: network. -->
+    <string name="v214_why_flagged_host">Sends data to %1$s in a flagged country.</string>
+    <string name="v214_why_flagged">Sends data to servers in a flagged country.</string>
+    <string name="v214_why_flagged_escalated">Sends data to a flagged country and holds risky permissions.</string>
+    <string name="v214_why_banking_server">A banking app contacted a suspicious server.</string>
+    <string name="v214_why_spyware_server">Contacts a server linked to spyware.</string>
+    <string name="v214_why_blocked_address">Tried to contact a blocked threat address.</string>
+    <string name="v214_why_threat_list_host">Contacts %1$s, an address on a threat list.</string>
+    <string name="v214_why_threat_list">Contacts an address on a threat list.</string>
+
+    <!-- Card-face WHY sentences: hidden / excess / behavior. -->
+    <string name="v214_why_hidden">Installed but hidden — no icon in your app list.</string>
+    <string name="v214_why_excess_notifications">Sends far more notifications than normal.</string>
+    <string name="v214_why_excess_bg_data">Uses a lot of data in the background.</string>
+    <string name="v214_why_excess_bg_battery">Drains battery in the background.</string>
+    <string name="v214_why_unusual_behavior">Behaves differently from its usual pattern.</string>
+    <string name="v214_why_bg_active_unused">Runs in the background even though you don\'t use it.</string>
+    <string name="v214_why_bg_upload_heavy">Uploads a lot of data in the background.</string>
+    <string name="v214_why_behavior_spike">Suddenly behaves very differently from its usual pattern.</string>
+    <string name="v214_why_active_before_open">Was active before you ever opened it.</string>
+    <string name="v214_why_frequent_wakeups">Wakes the phone up very often.</string>
+    <string name="v214_why_notif_burst">Sends bursts of notifications.</string>
+    <string name="v214_why_permission_change_activity">Got a new permission, then suddenly became active.</string>
+    <string name="v214_why_rare_destination">Contacts a server it has never contacted before.</string>
+    <string name="v214_why_hidden_dns">Hides its server lookups from normal checks.</string>
+    <string name="v214_why_odd_hour">Is active at unusual hours.</string>
+
+    <!-- Card-face WHY sentences: phone settings. -->
+    <string name="v214_why_phone_setting">A phone setting needs review.</string>
+    <string name="v214_why_posture_adb">USB debugging is on — a connected computer can control the phone.</string>
+    <string name="v214_why_posture_patch">The security update is old.</string>
+    <string name="v214_why_posture_screen_lock">No screen lock is set.</string>
+    <string name="v214_why_posture_testkeys">The phone runs a test system build.</string>
+    <string name="v214_why_posture_proxy">A proxy is set — traffic can be watched or redirected.</string>
+    <string name="v214_why_posture_other_vpn">Another VPN is active while Amar tracking is off.</string>
+    <string name="v214_why_posture_dns_off">Private DNS is off — lookups are not encrypted.</string>
+    <string name="v214_why_vpn_wrong_country">The VPN exit country doesn\'t match what was expected.</string>
+    <string name="v214_why_posture_db_unverified">The protection database could not be verified.</string>
+
+    <!-- Threat Details plain explanations. -->
+    <string name="v214_detail_perm_purpose">%1$s can %2$s. For %3$s, this access is unusual — it normally doesn\'t need it. If %1$s doesn\'t need it for a feature you use, remove the access.</string>
+    <string name="v214_detail_perm_unknown">%1$s can %2$s. Most apps don\'t need this access. If you don\'t know why %1$s needs it, remove the access — or trust the app if you are sure it is safe.</string>
+    <string name="v214_detail_sideloaded_purpose">%1$s was installed outside an app store, and it can %2$s. For %3$s, this access is unusual. Only keep sideloaded apps from sources you fully trust.</string>
+    <string name="v214_detail_sideloaded_unknown">%1$s was installed outside an app store, and it can %2$s. Most apps don\'t need this access. Only keep sideloaded apps from sources you fully trust.</string>
+        <string name="v214_detail_perm_purpose_short">For %1$s, this access is unusual — it normally doesn\'t need it. If no feature you use needs it, remove the access.</string>
+    <string name="v214_detail_perm_unknown_short">Most apps don\'t need this access. If you don\'t know why %1$s needs it, remove the access — or trust the app if you are sure it is safe.</string>
+    <string name="v214_detail_sideloaded_purpose_short">%1$s was installed outside an app store. For %2$s, this access is unusual. Only keep sideloaded apps from sources you fully trust.</string>
+    <string name="v214_detail_sideloaded_unknown_short">%1$s was installed outside an app store. Most apps don\'t need this access. Only keep sideloaded apps from sources you fully trust.</string>
+    <string name="v214_detail_perm_purpose_short_mitigation">For %1$s, this access is unusual — it normally doesn\'t need it. This access cannot be changed on this phone, so turning off its background data limits what it can do in the background.</string>
+    <string name="v214_detail_perm_unknown_short_mitigation">Most apps don\'t need this access. This access cannot be changed on this phone, so turning off its background data limits what it can do in the background.</string>
+<string name="v214_detail_perm_generic">%1$s holds sensitive access that doesn\'t fit what this app is for. Review whether it really needs it.</string>
+    <string name="v214_detail_perm_purpose_mitigation">%1$s can %2$s. For %3$s, this access is unusual — it normally doesn\'t need it. This access cannot be changed on this phone, so turning off its background data limits what it can do in the background.</string>
+    <string name="v214_detail_perm_unknown_mitigation">%1$s can %2$s. Most apps don\'t need this access. This access cannot be changed on this phone, so turning off its background data limits what it can do in the background.</string>
+    <string name="v214_detail_perm_generic_mitigation">%1$s holds sensitive access that doesn\'t fit what this app is for. This access cannot be changed on this phone, so turning off its background data limits what it can do in the background.</string>
+    <string name="v214_detail_sideloaded_generic">%1$s was installed outside an app store and holds sensitive access. Only keep sideloaded apps from sources you fully trust.</string>
+    <string name="v214_detail_accessibility">Accessibility is on for %1$s, so it can read your screen and tap for you. Only keep this on for apps you fully trust.</string>
+    <string name="v214_detail_accessibility_overlay">Accessibility is on for %1$s, so it can read your screen and tap for you — and it can also draw over other apps. Together these can fake login prompts. Only keep this on for apps you fully trust.</string>
+    <string name="v214_detail_device_admin">%1$s is a device administrator. Device admins can lock the phone, enforce policies, and block uninstall. Remove admin access for apps you don\'t fully trust.</string>
+    <string name="v214_detail_device_admin_sideloaded">%1$s is a device administrator and was installed outside an app store. Device admins can lock the phone, enforce policies, and block uninstall. Remove admin access unless you fully trust its source.</string>
+    <string name="v214_detail_cert_changed">%1$s\'s signing certificate changed since the last scan. This can mean the app was replaced by a different build — verify its source.</string>
+    <string name="v214_detail_local_threat_list">%1$s matches an entry in your local threat list. Review it independently and uninstall it if you can\'t verify it.</string>
+    <string name="v214_detail_debuggable">%1$s is a test (debuggable) build. Such apps expose their data to anyone with USB access — avoid storing sensitive data in them.</string>
+    <string name="v214_detail_exported">%1$s exposes parts that other apps can call without permission checks. Prefer apps that protect their components.</string>
+    <string name="v214_detail_outdated">%1$s was built for an old Android version and misses newer security protections. Prefer actively maintained apps.</string>
+    <string name="v214_detail_fake_app">%1$s claims to be a well-known app, but its signing certificate doesn\'t match the real one. Treat it as a possible impostor and remove it unless you can verify it.</string>
+    <string name="v214_detail_malware_exact">%1$s exactly matches a known malware sample in Amar\'s offline database. Do not open it — disable or uninstall it now.</string>
+    <string name="v214_detail_malware_pattern">Amar\'s offline scanner found a known malware pattern in %1$s. Disable or uninstall it unless you can verify it is safe.</string>
+    <string name="v214_detail_malware_weak">Amar\'s offline scanner found one malware pattern in %1$s. A single pattern can occasionally match a harmless app, so review it before removing.</string>
+    <string name="v214_detail_spyware">%1$s matches spyware indicators published by Amnesty International. Spyware can secretly read messages, track location, and record calls.</string>
+    <string name="v214_detail_stalkerware">%1$s matches the Échap stalkerware database. Stalkerware secretly monitors the phone\'s owner — location, messages, and calls.</string>
+    <string name="v214_detail_monitoring_app">%1$s is a known monitoring tool in the Échap database. Such tools can be legitimate parental controls, but only with the phone owner\'s knowledge and consent.</string>
+    <string name="v214_detail_flagged_host">%1$s sent data to %2$s, in a country you flagged. The country comes from the server address registration, so shared servers (CDNs) can make this inexact.</string>
+    <string name="v214_detail_flagged">%1$s sent data to servers in a country you flagged. The country comes from the server address registration, so shared servers (CDNs) can make this inexact.</string>
+    <string name="v214_detail_flagged_escalated">%1$s sent data to a flagged country and also holds risky permissions. Together, that is treated as high risk.</string>
+    <string name="v214_detail_banking_server">%1$s is a banking app, but it contacted a suspicious server. A real banking app should only talk to its bank\'s own servers. Do not enter banking credentials until you check this app is the genuine one from your bank, and review recent transactions.</string>
+    <string name="v214_detail_spyware_server">%1$s contacted a server linked to spyware infrastructure. Review or remove this app.</string>
+    <string name="v214_detail_blocked_address">%1$s tried to contact an address on a threat list, and Amar blocked it. Review whether you still need this app.</string>
+    <string name="v214_detail_threat_list_host">%1$s contacted %2$s, an address listed as malicious infrastructure. Review or remove this app.</string>
+    <string name="v214_detail_threat_list">%1$s contacted an address listed as malicious infrastructure. Review or remove this app.</string>
+    <string name="v214_detail_hidden">%1$s is installed but has no icon in your app list. Hidden apps are harder to notice and review.</string>
+    <string name="v214_detail_excess_notifications">%1$s sends an unusual number of notifications. You can silence it without uninstalling.</string>
+    <string name="v214_detail_excess_bg_data">%1$s uses a lot of data in the background. Turning off its background data stops that traffic right away.</string>
+    <string name="v214_detail_excess_bg_battery">%1$s drains battery in the background. Restricting its background battery use can help.</string>
+    <string name="v214_detail_unusual_behavior">%1$s behaves differently from its usual pattern. Review whether you still need it.</string>
+    <string name="v214_detail_bg_active_unused">%1$s runs in the background even though you don\'t use it. Turning off its background data or restricting its battery use can stop that.</string>
+    <string name="v214_detail_bg_upload_heavy">%1$s uploads a lot of data in the background. Turning off its background data stops those uploads.</string>
+    <string name="v214_detail_behavior_spike">%1$s suddenly behaves very differently from its usual pattern. A sudden change can follow an update — or something worse. Review it.</string>
+    <string name="v214_detail_active_before_open">%1$s was active before you ever opened it. Apps normally stay quiet until first use.</string>
+    <string name="v214_detail_frequent_wakeups">%1$s wakes the phone up very often, which drains battery. Restricting its background battery use can help.</string>
+    <string name="v214_detail_notif_burst">%1$s sends bursts of notifications. You can silence it without uninstalling.</string>
+    <string name="v214_detail_permission_change_activity">%1$s got a new permission and then suddenly became active. Check whether the new access matches a feature you use.</string>
+    <string name="v214_detail_rare_destination">%1$s contacted a server it has never contacted before. New servers can follow an update — or a compromise. Review it.</string>
+    <string name="v214_detail_hidden_dns">%1$s hides its server lookups from normal checks, which can conceal where it sends data. Review whether you trust it.</string>
+    <string name="v214_detail_odd_hour">%1$s is active at unusual hours. Review whether that matches how you use it.</string>
+    <string name="v214_detail_phone_setting">A phone setting needs review. Open the suggested settings page to check it.</string>
+    <string name="v214_detail_posture_adb">USB / wireless debugging is on. Anyone with a connected, authorized computer can control the phone. Turn it off when you are not developing.</string>
+    <string name="v214_detail_posture_patch">The phone\'s security update is old. Install the latest system update when one is available.</string>
+    <string name="v214_detail_posture_screen_lock">No screen lock is set. Anyone holding the phone can open everything on it. Set a PIN, pattern, or password.</string>
+    <string name="v214_detail_posture_testkeys">The phone runs a test system build (test-keys). Such builds are not meant for everyday use and may be less safe.</string>
+    <string name="v214_detail_posture_proxy">A system proxy is set. All traffic can pass through it and be watched or redirected. Remove it unless you set it yourself.</string>
+    <string name="v214_detail_posture_other_vpn">Another VPN is active while Amar tracking is off, so Amar cannot see that traffic. Check which VPN is running.</string>
+    <string name="v214_detail_posture_dns_off">Private DNS is off, so server lookups are not encrypted and can be watched on the network. Turn Private DNS on in network settings.</string>
+    <string name="v214_detail_vpn_wrong_country">The VPN exit country doesn\'t match what was expected. Reconnect or pick another server.</string>
+    <string name="v214_detail_posture_db_unverified">The protection database could not be verified. Retry the database update so malware checks stay trustworthy.</string>
+
+    <!-- Plain capability phrases (verb phrases). -->
+    <string name="v214_cap_accessibility">read your screen and tap for you</string>
+    <string name="v214_cap_device_admin">control the phone as an administrator</string>
+    <string name="v214_cap_notifications">read your notifications</string>
+    <string name="v214_cap_overlay">draw over other apps</string>
+    <string name="v214_cap_install_apps">install other apps</string>
+    <string name="v214_cap_read_sms">read your SMS messages</string>
+    <string name="v214_cap_send_sms">send SMS messages</string>
+    <string name="v214_cap_receive_sms">receive your SMS messages</string>
+    <string name="v214_cap_call_history">read your call history</string>
+    <string name="v214_cap_read_contacts">read your contacts</string>
+    <string name="v214_cap_change_contacts">change your contacts</string>
+    <string name="v214_cap_phone_state">read phone identifiers</string>
+    <string name="v214_cap_phone_numbers">read your phone numbers</string>
+    <string name="v214_cap_call_phone">place phone calls</string>
+    <string name="v214_cap_camera">use the camera</string>
+    <string name="v214_cap_microphone">use the microphone</string>
+    <string name="v214_cap_precise_location">track your precise location</string>
+    <string name="v214_cap_approx_location">track your approximate location</string>
+    <string name="v214_cap_bg_location">track your location in the background</string>
+    <string name="v214_cap_location_all">track your precise and approximate location, even in the background</string>
+    <string name="v214_cap_location_fine_bg">track your precise location, even in the background</string>
+    <string name="v214_cap_location_coarse_bg">track your approximate location, even in the background</string>
+    <string name="v214_cap_location_fine_coarse">track your precise and approximate location</string>
+    <string name="v214_cap_calendar">read your calendar</string>
+    <string name="v214_cap_body_sensors">read health sensors</string>
+    <string name="v214_cap_accounts">see your accounts</string>
+    <string name="v214_cap_generic">use sensitive access</string>
+
+    <!-- Plain purpose phrases. -->
+    <string name="v214_purpose_banking">a banking app</string>
+    <string name="v214_purpose_shopping">a shopping app</string>
+    <string name="v214_purpose_telecom">a telecom app</string>
+    <string name="v214_purpose_messaging">a messaging app</string>
+    <string name="v214_purpose_food_delivery">a food-delivery app</string>
+    <string name="v214_purpose_travel">a travel app</string>
+    <string name="v214_purpose_entertainment">an entertainment app</string>
+    <string name="v214_purpose_game">a game</string>
+    <string name="v214_purpose_productivity">a productivity app</string>
+    <string name="v214_purpose_assistant">an assistant app</string>
+    <string name="v214_purpose_maps">a maps app</string>
+    <string name="v214_purpose_photo">a photo app</string>
+    <string name="v214_purpose_accessibility_tool">an accessibility tool</string>
+    <string name="v214_purpose_utility">a utility app</string>
+    <string name="v214_purpose_news">a news app</string>
+    <string name="v214_purpose_health">a health app</string>
+    <string name="v214_purpose_education">an education app</string>
+
+    <!-- Combo phrases for the card WHY (verb phrases). -->
+    <string name="v214_combo_sms_send">send SMS messages and use the internet</string>
+    <string name="v214_combo_sms_internet">read your SMS and use the internet</string>
+    <string name="v214_combo_calllog_internet">read your call history and use the internet</string>
+    <string name="v214_combo_contacts_internet">read your contacts and use the internet</string>
+    <string name="v214_combo_accessibility_overlay">read your screen, tap for you, and draw over other apps</string>
+    <string name="v214_combo_accessibility_internet">read your screen and use the internet</string>
+    <string name="v214_combo_admin_internet">control the phone as an administrator and use the internet</string>
+    <string name="v214_combo_listener_internet">read your notifications and use the internet</string>
+    <string name="v214_combo_bglocation_mic">track your location in the background and use the microphone</string>
+    <string name="v214_combo_bglocation_internet">track your location in the background and send data over the internet</string>
+
+    <!-- Combo sentences for Threat Details. -->
+    <string name="v214_combo_sentence_sms_send">Sending SMS plus internet access is a known path for premium-SMS fraud and message leaks.</string>
+    <string name="v214_combo_sentence_sms_internet">Reading SMS plus internet access can leak one-time codes and private messages.</string>
+    <string name="v214_combo_sentence_calllog_internet">Call history plus internet access can expose who you talk to.</string>
+    <string name="v214_combo_sentence_contacts_internet">Contacts plus internet access can upload your address book.</string>
+    <string name="v214_combo_sentence_accessibility_overlay">Screen reading plus drawing over other apps can fake login prompts.</string>
+    <string name="v214_combo_sentence_accessibility_internet">Screen reading plus internet access can send what you see off the phone.</string>
+    <string name="v214_combo_sentence_admin_internet">Device-admin power plus internet access can resist removal.</string>
+    <string name="v214_combo_sentence_listener_internet">Reading notifications plus internet access can leak one-time codes.</string>
+    <string name="v214_combo_sentence_bglocation_mic">Background location plus microphone access can track and listen quietly.</string>
+    <string name="v214_combo_sentence_bglocation_internet">Background location plus internet access can report where you go.</string>
+
+    <!-- Action labels: direct (one tap completes it). -->
+    <string name="v214_action_remove_permission">Remove permission</string>
+    <string name="v214_action_turn_off_bg_data">Turn off background data</string>
+    <string name="v214_action_disable_app">Disable app</string>
+    <string name="v214_action_turn_off_notifications">Turn off notifications</string>
+    <string name="v214_action_restrict_bg_battery">Restrict background battery</string>
+    <string name="v214_action_uninstall">Uninstall</string>
+    <string name="v214_action_block_destination">Block destination (while monitoring is on)</string>
+        <string name="v214_action_allow_once_destination">Allow once</string>
+<string name="v214_action_allow_destination">Allow destination</string>
+
+    <!-- Action labels: guided (tap opens the exact Settings page). -->
+    <string name="v214_action_guided_remove_permission">Open settings to remove permission</string>
+    <string name="v214_action_guided_turn_off_bg_data">Open settings to turn off background data</string>
+    <string name="v214_action_guided_disable_app">Open settings to disable app</string>
+    <string name="v214_action_guided_turn_off_notifications">Open settings to turn off notifications</string>
+    <string name="v214_action_guided_restrict_bg_battery">Open settings to restrict background battery</string>
+    <string name="v214_action_guided_accessibility_off">Open settings to turn off Accessibility</string>
+    <string name="v214_action_guided_device_admin_off">Open settings to remove device admin</string>
+    <string name="v214_action_open_permission_settings">Open permission settings</string>
+    <string name="v214_action_open_accessibility_settings">Open Accessibility settings</string>
+    <string name="v214_action_open_device_admin_settings">Open device-admin settings</string>
+    <string name="v214_action_open_notification_settings">Open notification settings</string>
+    <string name="v214_action_open_security_settings">Open security settings</string>
+    <string name="v214_action_open_developer_options">Open developer options</string>
+    <string name="v214_action_open_system_update">Open system update</string>
+    <string name="v214_action_open_wifi_settings">Open Wi-Fi settings</string>
+    <string name="v214_action_open_vpn_settings">Open VPN settings</string>
+    <string name="v214_action_open_network_settings">Open network settings</string>
+    <string name="v214_action_open_about_phone">Open About phone</string>
+    <string name="v214_action_open_app_settings">Open app settings</string>
+
+    <!-- Audit B5: named remove-permission buttons + network containment -->
+    <string name="v214_action_remove_permission_named_fmt">Remove: %1$s</string>
+    <string name="v214_action_remove_permission_named_guided_fmt">Open settings to remove: %1$s</string>
+    <string name="v214_action_guided_turn_off_data_network">Open settings to turn off mobile data</string>
+    <string name="v214_action_guided_turn_off_wifi">Open settings to turn off Wi-Fi access</string>
+
+    <!-- Button access names (audit B5: name the exact access) -->
+    <string name="v214_btn_accessibility">read your screen and tap for you (Accessibility)</string>
+    <string name="v214_btn_device_admin">device-admin control</string>
+    <string name="v214_btn_notifications">read your notifications</string>
+    <string name="v214_btn_overlay">draw over other apps</string>
+    <string name="v214_btn_install_apps">install other apps</string>
+    <string name="v214_btn_read_sms">read your SMS messages</string>
+    <string name="v214_btn_send_sms">send SMS messages</string>
+    <string name="v214_btn_receive_sms">receive your SMS messages</string>
+    <string name="v214_btn_call_history">read your call history</string>
+    <string name="v214_btn_read_contacts">read your contacts</string>
+    <string name="v214_btn_change_contacts">change your contacts</string>
+    <string name="v214_btn_phone_state">see your phone state</string>
+    <string name="v214_btn_phone_numbers">see your phone numbers</string>
+    <string name="v214_btn_call_phone">make phone calls</string>
+    <string name="v214_btn_camera">use your camera</string>
+    <string name="v214_btn_microphone">use your microphone</string>
+    <string name="v214_btn_precise_location">see your precise location</string>
+    <string name="v214_btn_location">location access</string>
+    <string name="v214_btn_approx_location">see your approximate location</string>
+    <string name="v214_btn_bg_location">track your location in the background</string>
+    <string name="v214_btn_calendar">read your calendar</string>
+    <string name="v214_btn_body_sensors">read your body sensors</string>
+    <string name="v214_btn_accounts">see your accounts</string>
+    <string name="v214_btn_generic">sensitive access</string>
+
+    <!-- Audit B3: granted but currently off (details only) -->
+    <string name="v214_inactive_overlay">Has permission to draw over other apps, but it is currently off.</string>
+    <string name="v214_inactive_install_apps">Has permission to install other apps, but it is currently off.</string>
+    <string name="v214_inactive_accessibility">Has Accessibility permission, but the service is currently off.</string>
+    <string name="v214_inactive_device_admin">Has device-admin permission, but it is currently off.</string>
+    <string name="v214_inactive_notifications">Has permission to read notifications, but it is currently off.</string>
+    <string name="v214_inactive_generic">Has a sensitive permission that is currently off.</string>
+
+    <!-- Points + mitigation honesty (audit B5/C) -->
+    <string name="v214_points_short_fmt">−%1$d points</string>
+    <string name="v214_points_short_mitigated_fmt">−%1$d points · mitigated</string>
+    <string name="v214_points_mitigated_fmt">−%1$d points — mitigated: background exposure is reduced, but the access remains</string>
+    <string name="v214_points_mitigation_fmt">−%1$d points — turning off background data reduces exposure; the permissions remain</string>
+    <string name="v214_mitigated_status">Background exposure reduced — access remains</string>
+    <string name="v214_detail_mitigation_note">Turning off background data reduces background exposure. The permissions above stay in place — this limits what the app can do in the background.</string>
+    <string name="v214_label_permission_note">Permission note</string>
+    <string name="v214_action_open_overlay_settings">Open draw-over-apps settings</string>
+    <string name="v214_action_open_install_settings">Open install-apps settings</string>
+    <string name="v214_action_open_notification_access_settings">Open notification access settings</string>
+    <string name="v214_action_open_network_management">Open network management</string>
+    <string name="v214_action_open_battery_settings">Open battery settings</string>
+    <string name="v214_safe_list_badge">Safe list</string>
+
+    <!-- Cap + View all + bulk Fix all (Jit 10:50) -->
+    <string name="v214_showing_count_fmt">Showing %1$d of %2$d threats</string>
+    <string name="v214_view_all_threats_fmt">View all %1$d threats</string>
+    <string name="v214_all_threats_title">All threats</string>
+    <string name="v214_all_threats_count_fmt">%1$d threats need attention</string>
+    <string name="v214_all_threats_empty">No threats right now. Run a scan to check again.</string>
+</resources>

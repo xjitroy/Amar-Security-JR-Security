@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2.1.7 Problem 4: one Trusted apps category (sources + actions). -->
+<resources>
+    <string name="v217_source_user">Trusted by you</string>
+    <string name="v217_source_safe">Safe list</string>
+    <string name="v217_source_verified">Verified</string>
+    <string name="v217_remove_trusted">Remove from trusted</string>
+    <string name="v217_trusted_search_hint">Search trusted apps</string>
+    <string name="v217_trusted_remove_desc_fmt">Remove %1$s from trusted</string>
+    <string name="v217_trusted_row_desc_fmt">%1$s. %2$s</string>
+    <string name="v217_download_safe_title">Download checked — safe</string>
+    <string name="v217_download_safe_body_fmt">%1$s was checked. No malware was found — everything is OK.</string>
+    <string name="v217_network_protection_title">Network Protection</string>
+    <string name="v217_network_protection_subtitle">Checks the websites and apps you use and blocks dangerous connections.</string>
+    <string name="v217_history_subtitle">Everything Amar Security found, and what happened</string>
+    <string name="v217_settings_advanced_title">Advanced</string>
+    <string name="v217_settings_advanced_sub">Most people never need these. Amar Security works automatically without them.</string>
+</resources>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.4 Worker B: reversible bulk selection + usage ranking. -->
+    <string name="v214_mode_restrict">Restrict</string>
+    <string name="v214_mode_allow">Allow</string>
+    <string name="v214_mode_turn_off">Turn off</string>
+    <string name="v214_mode_turn_on">Turn on</string>
+    <string name="v214_reason_already_allowed">Already allowed — nothing to change</string>
+    <string name="v214_reason_already_on">Already on — nothing to change</string>
+    <string name="v214_restrict_again">Restrict again</string>
+    <string name="v214_turn_off_again">Turn off again</string>
+    <plurals name="v214_data_restore_button">
+        <item quantity="one">Allow 1 app</item>
+        <item quantity="other">Allow %d apps</item>
+    </plurals>
+    <plurals name="v214_data_restore_title">
+        <item quantity="one">Allow background data for 1 app?</item>
+        <item quantity="other">Allow background data for %d apps?</item>
+    </plurals>
+    <string name="v214_data_restore_body">Background data will be allowed again for the selected apps, and each app is verified after the change.</string>
+    <plurals name="v214_notif_restore_button">
+        <item quantity="one">Turn on 1 app</item>
+        <item quantity="other">Turn on %d apps</item>
+    </plurals>
+    <plurals name="v214_notif_restore_title">
+        <item quantity="one">Turn on notifications for 1 app?</item>
+        <item quantity="other">Turn on notifications for %d apps?</item>
+    </plurals>
+    <string name="v214_notif_restore_body">Notifications will be turned back on for the selected apps, and each app is verified after the change.</string>
+    <string name="v214_walkthrough_data_restore_body">Open each app, tap Mobile data &amp; Wi-Fi (on Vivo: Network management), turn ON Background data use, then tick Done.</string>
+    <string name="v214_walkthrough_notif_restore_body">Open each app, tap Notifications, turn ON Allow notifications, then tick Done.</string>
+    <string name="v214_used_today_fmt">Used %1$s today</string>
+    <string name="v214_duration_hm_fmt">%1$d h %2$d m</string>
+    <string name="v214_duration_h_fmt">%1$d h</string>
+    <string name="v214_duration_m_fmt">%1$d m</string>
+    <string name="v214_ranking_note">Highest daily use first</string>
+    <string name="v214_badge_per_day_fmt">%1$s/day</string>
+    <string name="v214_badge_approx_fmt">≈ %1$s</string>
+    <string name="v214_window_avg_fmt">%1$d-day avg</string>
+    <string name="v214_badge_notif_desc_fmt">%1$s notifications per day, %2$d-day average</string>
+    <string name="v214_badge_data_desc_fmt">%1$s background data per day, %2$d-day average</string>
+</resources>

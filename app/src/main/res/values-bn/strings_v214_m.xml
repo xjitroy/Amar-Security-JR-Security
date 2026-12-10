@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 Worker M: install checks, island Safe result, exact settings guidance (BN). -->
+<resources>
+    <!-- Install-check result notifications -->
+    <string name="v214m_install_channel_name">অ্যাপ install পরীক্ষা</string>
+    <string name="v214m_install_channel_desc">প্রতিটি নতুন বা update হওয়া অ্যাপ পরীক্ষার ফলাফল</string>
+    <string name="v214m_install_safe_title_fmt">%1$s নিরাপদ</string>
+    <string name="v214m_install_safe_new_body">নতুন অ্যাপ পরীক্ষা হয়েছে। কোনো malware বা ঝুঁকিপূর্ণ permission পাওয়া যায়নি।</string>
+    <string name="v214m_install_safe_update_body">Update হওয়া অ্যাপ পরীক্ষা হয়েছে। কোনো malware বা ঝুঁকিপূর্ণ permission পাওয়া যায়নি।</string>
+    <string name="v214m_install_safe_permission_body">Permission পরিবর্তন পরীক্ষা হয়েছে। কোনো malware বা ঝুঁকিপূর্ণ permission পাওয়া যায়নি।</string>
+    <string name="v214m_install_attention_title_fmt">%1$s-এ এখনো মনোযোগ দরকার</string>
+    <plurals name="v214m_install_attention_body">
+        <item quantity="one">%1$dটি সমস্যায় এখনো আপনার মনোযোগ দরকার। দেখতে tap করুন।</item>
+        <item quantity="other">%1$dটি সমস্যায় এখনো আপনার মনোযোগ দরকার। দেখতে tap করুন।</item>
+    </plurals>
+
+    <!-- Brief Safe island transient -->
+    <string name="v214m_island_safe_text">পরীক্ষা হয়েছে — কোনো হুমকি পাওয়া যায়নি</string>
+    <string name="v214m_island_safe_short">নিরাপদ</string>
+
+    <!-- Run-history labels for targeted install checks -->
+    <string name="v214m_run_new_app_check">নতুন অ্যাপ পরীক্ষা</string>
+    <string name="v214m_run_update_check">Update পরীক্ষা</string>
+    <string name="v214m_run_permission_check">Permission পরীক্ষা</string>
+
+    <!-- Guided Private DNS path when Shizuku cannot set it automatically -->
+    <string name="v214m_dns_guided_fmt">Private DNS hostname copy হয়েছে: %1$s। এখন খোলা Private DNS screen-এ সেটি paste করুন, তারপর Save বেছে নিন।</string>
+    <string name="v214m_dns_guided_network_fmt">Network &amp; internet খুলেছে। সেখানে Private DNS-এ tap করুন, “Private DNS provider hostname” বেছে নিন, %1$s paste করুন, তারপর Save করুন। Hostname copy করা আছে।</string>
+    <string name="v214m_dns_open_failed_fmt">এই ফোনে exact Private DNS screen খোলা যায়নি। Hostname copy হয়েছে: %1$s। Settings → Network &amp; internet → Private DNS খুলুন, “Private DNS provider hostname” বেছে নিন, hostname paste করুন, তারপর Save করুন।</string>
+    <string name="v214m_dns_auto_failed_guided_fmt">Automatic DNS set শেষ হয়নি, তাই exact Private DNS screen খোলা হয়েছে। Hostname copy হয়েছে: %1$s। সেখানে paste করুন, তারপর Save বেছে নিন।</string>
+    <string name="v214m_dns_guided_automatic">Private DNS screen খুলেছে। সেখানে “Automatic” বেছে নিন, তারপর এখানে ফিরে আসুন।</string>
+    <string name="v214m_dns_guided_network_automatic">Network &amp; internet খুলেছে। সেখানে Private DNS-এ tap করুন এবং “Automatic” বেছে নিন।</string>
+    <string name="v214m_dns_open_failed_automatic">এই ফোনে exact Private DNS screen খোলা যায়নি। Settings → Network &amp; internet → Private DNS খুলুন এবং “Automatic” বেছে নিন।</string>
+    <string name="v214m_dns_auto_failed_guided_automatic">Automatic DNS set শেষ হয়নি, তাই Private DNS screen খোলা হয়েছে। সেখানে “Automatic” বেছে নিন।</string>
+    <string name="v214m_dns_auto_failed_network_fmt">Automatic DNS set শেষ হয়নি। বদলে Network &amp; internet খুলেছে: Private DNS-এ tap করুন, “Private DNS provider hostname” বেছে নিন, %1$s paste করুন, তারপর Save করুন। Hostname copy করা আছে।</string>
+    <string name="v214m_dns_auto_failed_network_automatic">Automatic DNS set শেষ হয়নি। বদলে Network &amp; internet খুলেছে: Private DNS-এ tap করুন এবং “Automatic” বেছে নিন।</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 (Worker G): proactive defect audit — plain-language
+     state/error copy, localized scan phases, deduped status text. -->
+<resources>
+    <string name="v214g_scan_listing">অ্যাপের তালিকা তৈরি হচ্ছে…</string>
+    <string name="v214g_scan_reading_perms">অ্যাপের অনুমতি পড়া হচ্ছে…</string>
+    <string name="v214g_scan_offline">ম্যালওয়্যার ডাটাবেসের সঙ্গে মিলিয়ে দেখা হচ্ছে…</string>
+    <string name="v214g_scan_offline_fmt">ম্যালওয়্যার ডাটাবেসের সঙ্গে মিলিয়ে দেখা হচ্ছে… %1$d/%2$d</string>
+    <string name="v214g_dns_applied_unverified">প্রয়োগ হয়েছে, কিন্তু Amar এখনো নিশ্চিত হতে পারেনি। নিচের সেটিংটি দেখে নিন।</string>
+    <string name="v214g_dns_failed_generic">DNS পরিবর্তনটি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="v214g_dns_automatic_note">Automatic-এর জন্য কপি করার মতো কোনো হোস্টনেম নেই।</string>
+    <string name="v214g_hostname_copied">হোস্টনেম কপি হয়েছে</string>
+    <string name="v214g_feed_view_source">উৎস দেখুন</string>
+    <string name="v214g_feed_failed_server">উৎস সার্ভার সাড়া দেয়নি। Amar নিজে থেকে আবার চেষ্টা করবে।</string>
+    <string name="v214g_feed_failed_empty">ডাউনলোড করা তালিকা খালি ছিল, তাই Amar আগের ডেটাই রেখেছে।</string>
+    <string name="v214g_feed_failed_incomplete">ডাউনলোড করা তালিকা অসম্পূর্ণ মনে হয়েছে, তাই Amar আগের ডেটাই রেখেছে।</string>
+    <string name="v214g_feed_failed_connection">ডাউনলোড করা যায়নি। ইন্টারনেট সংযোগ দেখুন; Amar নিজে থেকে আবার চেষ্টা করবে।</string>
+    <string name="v214g_db_update_failed_plain">শেষ আপডেট শেষ হয়নি। বর্তমান ডাটাবেস এখনো সুরক্ষা দিচ্ছে — আবার চেষ্টা করতে Update চাপুন।</string>
+    <string name="v214g_dbip_credit">দেশ খোঁজার ডেটা: DB-IP (ফ্রি লাইসেন্স CC BY 4.0)</string>
+    <string name="v214g_vpn_failed_generic">VPN চালু করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</string>
+    <string name="v214g_vpn_failed_no_country">আগে একটি দেশ বেছে নিন, তারপর Connect চাপুন।</string>
+    <string name="v214g_vpn_failed_consent">আগে Android-এর VPN অনুমতি লাগবে। Connect চেপে অনুরোধটি অনুমোদন করুন।</string>
+    <string name="v214g_vpn_failed_service">VPN সার্ভিস চালু করা যায়নি। আবার চেষ্টা করুন; বারবার ব্যর্থ হলে ফোন রিস্টার্ট করুন।</string>
+    <string name="v214g_score_chip_fmt">%1$d/100</string>
+    <string name="v214g_smartrun_scanning">স্ক্যান চলছে…</string>
+    <string name="v214g_pd_error_start_plain">ওয়াইপ চালু করা যায়নি। ভারী অ্যাপ বন্ধ করে আবার চেষ্টা করুন।</string>
+    <string name="v214g_pd_error_run_plain">ওয়াইপ মাঝপথে থেমে গেছে। অস্থায়ী ফাইল সরিয়ে ফেলা হয়েছে; আবার চালাতে পারেন।</string>
+    <string name="v214g_history_open_cd">বিস্তারিত খুলুন</string>
+</resources>

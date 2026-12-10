@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Worker G (v2.1.3): context-aware permission verification —
+     explainability templates + Threat History icon badges. -->
+<resources>
+    <!-- Permission-warning explanation templates (purpose-fit why). -->
+    <string name="v213_perm_explain_anomalous">%1$s is %2$s, but can %3$s — unusual for this kind of app. Review if it needs it.</string>
+    <string name="v213_perm_explain_info">%1$s is %2$s and can %3$s — borderline for its purpose. No action needed unless unrecognized.</string>
+    <string name="v213_perm_explain_score">Permission risk score %1$d (warning at %2$d).</string>
+    <string name="v213_perm_explain_core">Android core system app — never permission-flagged.</string>
+
+    <!-- Threat History leading-icon badges (accessibility descriptions). -->
+    <string name="v213_history_badge_malware_cd">Active malware threat</string>
+    <string name="v213_history_badge_warning_cd">Active permission warning</string>
+    <string name="v213_history_badge_solved_cd">Solved</string>
+    <string name="v213_history_badge_non_threat_cd">Trusted app</string>
+    <string name="v213_history_badge_ignored_cd">Ignored</string>
+    <string name="v213_history_posture_cd">Device security finding</string>
+</resources>

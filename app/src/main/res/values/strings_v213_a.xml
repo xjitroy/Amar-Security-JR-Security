@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.3 Worker A: live threats during scan (one state truth).
+         The threats section mirrors the running scan: findings appear
+         as they are found, and "you are protected" is only ever shown
+         after a completed scan with no findings. -->
+
+    <!-- Threats header count while a scan is running. -->
+    <plurals name="v213_threats_found_so_far">
+        <item quantity="one">Scanning — %1$d threat found so far</item>
+        <item quantity="other">Scanning — %1$d threats found so far</item>
+    </plurals>
+
+    <!-- Status line above the live list while scanning. -->
+    <string name="v213_threats_scanning_live_note">Threats appear as found. Tap one for details.</string>
+    <string name="v213_threats_scanning_none_yet">Scanning… no threats found yet.</string>
+
+    <!-- Scan stopped (cancelled or failed) with partial results. -->
+    <string name="v213_threats_partial_title">Scan stopped — results so far</string>
+    <string name="v213_threats_partial_checked_fmt">Checked %1$d of %2$d apps before the scan stopped. Run Smart Scan again to finish checking.</string>
+    <string name="v213_threats_partial_rerun">Run Smart Scan again to finish checking.</string>
+    <string name="v213_threats_partial_none_fmt">No threats found in the %1$d of %2$d apps checked so far. Run Smart Scan again to finish checking.</string>
+    <string name="v213_threats_partial_none_unstarted">The scan stopped before any apps were checked. Run Smart Scan to check your apps.</string>
+
+    <!-- No scan has ever completed: never claim protection. -->
+    <string name="v213_threats_never_scanned">Run a Smart Scan to check your apps for threats.</string>
+
+    <!-- Threat Details: containment / alternative actions (Jit). -->
+    <string name="v213_containment_title">Contain this threat</string>
+    <string name="v213_other_actions_title">Other actions</string>
+    <string name="v213_action_block_destination">Block this destination</string>
+</resources>

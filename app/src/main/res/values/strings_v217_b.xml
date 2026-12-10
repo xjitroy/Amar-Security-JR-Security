@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2.1.7 Problem 3/5: simple dashboard status + protections + scan control. -->
+<resources>
+    <string name="v217_status_protected">Protected</string>
+    <string name="v217_status_action_needed">Action needed</string>
+    <string name="v217_status_scanning">Scanning…</string>
+    <string name="v217_status_not_scanned">Not scanned yet</string>
+    <string name="v217_stop_scan">Stop scan</string>
+    <string name="v217_checking_app_fmt">Checking %1$s…</string>
+    <string name="v217_checking_new_app">Checking new app…</string>
+    <string name="v217_stop_check">Stop</string>
+    <string name="v217_protections_title">Protections</string>
+    <string name="v217_needs_attention_title">Needs your attention</string>
+    <string name="v217_network_protection">Network Protection</string>
+    <string name="v217_network_protection_sub">Checks websites and blocks dangerous ones</string>
+    <string name="v217_protection_row_desc_fmt">%1$s. %2$s</string>
+</resources>

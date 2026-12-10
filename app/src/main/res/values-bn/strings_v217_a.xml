@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="v217_trusted_title">বিশ্বস্ত অ্যাপ</string>
+    <string name="v217_trusted_subtitle_fmt">%1$dটি অ্যাপ · কোনো কাজ দরকার নেই</string>
+    <string name="v217_trusted_view_all">সব দেখো</string>
+    <string name="v217_trusted_screen_subtitle_fmt">%1$dটি নোট · শুধু তথ্যের জন্য</string>
+    <string name="v217_trusted_empty">এখন বিশ্বস্ত অ্যাপের কোনো নোট নেই। যাচাই করা বিশ্বস্ত অ্যাপের আচরণের নোট এখানে দেখা যাবে।</string>
+    <string name="v217_trusted_chip_fmt">%1$s %2$d</string>
+</resources>

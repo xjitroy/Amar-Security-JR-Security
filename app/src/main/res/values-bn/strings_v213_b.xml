@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.3 Worker B: unified scheduling + Automatic protection -->
+    <string name="v213_protection_on_title">স্বয়ংক্রিয় সুরক্ষা চালু আছে</string>
+    <string name="v213_protection_how_title">স্বয়ংক্রিয় সুরক্ষা যেভাবে কাজ করে</string>
+    <string name="v213_protection_how_body">আপনার সময়সূচিতে পূর্ণ স্ক্যান চলে (সেটিংস → স্বয়ংক্রিয় পূর্ণ স্ক্যান)। নতুন ইনস্টল, ডাউনলোড ও পারমিশন বদল সঙ্গে সঙ্গে যাচাই হয়।</string>
+    <string name="v213_next_full_scan_fmt">পরের স্বয়ংক্রিয় পূর্ণ স্ক্যান: প্রতি %1$d দিনে · %2$s</string>
+    <string name="v213_full_scan_due_fmt">স্বয়ংক্রিয় পূর্ণ স্ক্যান (প্রতি %1$d দিনে) এখন বকেয়া — শীঘ্রই চলবে।</string>
+    <string name="v213_scanning_now">এখন স্ক্যান চলছে…</string>
+    <string name="v213_dashboard_summary_next_fmt">পরের স্বয়ংক্রিয় পূর্ণ স্ক্যান: %1$s</string>
+    <string name="v213_dashboard_summary_due">স্বয়ংক্রিয় পূর্ণ স্ক্যান বকেয়া</string>
+
+    <!-- Run history -->
+    <string name="v213_run_manual_full">ম্যানুয়াল পূর্ণ স্ক্যান</string>
+    <string name="v213_run_automatic_full">স্বয়ংক্রিয় পূর্ণ স্ক্যান</string>
+    <string name="v213_run_full">পূর্ণ স্ক্যান</string>
+    <string name="v213_run_targeted">নির্দিষ্ট যাচাই</string>
+    <string name="v213_run_auto_removal">স্বয়ংক্রিয় ম্যালওয়্যার অপসারণ</string>
+    <plurals name="v213_apps_checked">
+        <item quantity="one">%1$dটি অ্যাপ যাচাই হয়েছে</item>
+        <item quantity="other">%1$dটি অ্যাপ যাচাই হয়েছে</item>
+    </plurals>
+    <string name="v213_run_clean">কোনো হুমকি পাওয়া যায়নি</string>
+    <string name="v213_run_failed">স্ক্যান ব্যর্থ হয়েছে</string>
+    <string name="v213_run_cancelled">স্ক্যান বাতিল হয়েছে</string>
+    <string name="v213_run_removed">হুমকি সরানো হয়েছে</string>
+    <string name="v213_run_contained">হুমকি আটকে রাখা হয়েছে</string>
+    <string name="v213_run_needs_confirmation">আপনার নিশ্চিতকরণ দরকার</string>
+    <string name="v213_run_skipped">বাদ দেওয়া হয়েছে</string>
+    <string name="v213_run_removal_failed">সরানো ব্যর্থ হয়েছে</string>
+
+    <!-- Recorded threat details (history / deep links) -->
+    <string name="v213_detail_resolved_fmt">%1$s সমাধান হয়েছে। শনাক্তের সময়ের রেকর্ড করা প্রমাণ।</string>
+    <string name="v213_detail_ignored">আপনি এই শনাক্তকরণ উপেক্ষা করেছেন। শনাক্তের সময়ের প্রমাণ।</string>
+    <string name="v213_detail_non_threat">আপনার দ্বারা বিশ্বস্ত। সনাক্তকরণের সময়ের প্রমাণ।</string>
+    <string name="v213_detail_recorded_fmt">শেষ শনাক্ত %1$s। বর্তমান অবস্থা জানতে স্ক্যান চালান।</string>
+    <string name="v213_detail_app_gone">এই অ্যাপটি এখন আর এই ফোনে ইনস্টল করা নেই।</string>
+</resources>

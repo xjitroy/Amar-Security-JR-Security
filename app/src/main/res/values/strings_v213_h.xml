@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.3 Worker H: simplicity / copy trim -->
+    <string name="v213h_about_tagline">Offline protection for your phone — no account needed.</string>
+    <string name="v213h_details">Details</string>
+</resources>

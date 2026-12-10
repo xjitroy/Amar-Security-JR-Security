@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.4 Worker L: Shizuku connecting progress (real stages). -->
+    <string name="v214l_stage_binder">Shizuku খোঁজা হচ্ছে…</string>
+    <string name="v214l_stage_permission">Shizuku-র অনুমতি যাচাই হচ্ছে…</string>
+    <string name="v214l_stage_binding">Shizuku-তে কানেক্ট হচ্ছে…</string>
+    <string name="v214l_connected_line">Shizuku কানেক্ট হয়েছে</string>
+    <string name="v214l_percent_fmt">%1$d%%</string>
+</resources>

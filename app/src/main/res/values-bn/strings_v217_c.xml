@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2.1.7 Problem 4: one Trusted apps category (BN). -->
+<resources>
+    <string name="v217_source_user">আপনার বিশ্বস্ত</string>
+    <string name="v217_source_safe">নিরাপদ তালিকা</string>
+    <string name="v217_source_verified">যাচাইকৃত</string>
+    <string name="v217_remove_trusted">বিশ্বস্ত থেকে সরান</string>
+    <string name="v217_trusted_search_hint">বিশ্বস্ত অ্যাপ খুঁজুন</string>
+    <string name="v217_trusted_remove_desc_fmt">%1$s-কে বিশ্বস্ত থেকে সরান</string>
+    <string name="v217_trusted_row_desc_fmt">%1$s। %2$s</string>
+    <string name="v217_download_safe_title">ডাউনলোড পরীক্ষা করা হয়েছে — নিরাপদ</string>
+    <string name="v217_download_safe_body_fmt">%1$s পরীক্ষা করা হয়েছে। কোনো ম্যালওয়্যার পাওয়া যায়নি — সব ঠিক আছে।</string>
+    <string name="v217_network_protection_title">নেটওয়ার্ক সুরক্ষা</string>
+    <string name="v217_network_protection_subtitle">আপনার ব্যবহৃত ওয়েবসাইট ও অ্যাপ পরীক্ষা করে বিপজ্জনক সংযোগ বন্ধ করে।</string>
+    <string name="v217_history_subtitle">Amar Security যা যা পেয়েছে এবং তার পরে কী হয়েছে</string>
+    <string name="v217_settings_advanced_title">অ্যাডভান্সড</string>
+    <string name="v217_settings_advanced_sub">বেশিরভাগ মানুষের এগুলো দরকার হয় না। এগুলো ছাড়াই Amar Security নিজে নিজে কাজ করে।</string>
+</resources>

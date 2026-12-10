@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.4 Worker D: compact, plain-language threat cards (BN).
+         Capability phrases are full predicates ending in "পারে";
+         templates are worded to fit that shape. -->
+
+    <!-- Joiners for plain capability lists. -->
+    <string name="v214_join_comma">", "</string>
+    <string name="v214_join_and">" এবং "</string>
+    <string name="v214_join_more">" এবং আরও"</string>
+
+    <!-- Card / details chrome. -->
+    <string name="v214_mark_non_threat_short">বিশ্বাস</string>
+    <string name="v214_detail_access_title">যে অ্যাক্সেস মানায় না</string>
+    <string name="v214_cap_line_fmt">%1$s</string>
+    <string name="v214_technical_details">কারিগরি বিবরণ</string>
+    <string name="v214_suggested_action">সাজেস্ট করা অ্যাকশন</string>
+
+    <!-- Short plain labels (card face + history rows). -->
+    <string name="v214_label_risky_permissions">ঝুঁকিপূর্ণ পারমিশন</string>
+    <string name="v214_label_sideloaded">স্টোরের বাইরে থেকে ইনস্টল করা</string>
+    <string name="v214_label_cert_changed">অ্যাপের সিগনেচার বদলেছে</string>
+    <string name="v214_label_local_threat_list">আপনার হুমকির তালিকায় আছে</string>
+    <string name="v214_label_debuggable">টেস্ট (ডিবাগেবল) অ্যাপ</string>
+    <string name="v214_label_exported">উন্মুক্ত অ্যাপ-অংশ</string>
+    <string name="v214_label_outdated">পুরনো অ্যাপ</string>
+    <string name="v214_label_fake_app">সম্ভাব্য নকল অ্যাপ</string>
+    <string name="v214_label_accessibility">অ্যাক্সেসিবিলিটি চালু আছে</string>
+    <string name="v214_label_device_admin">ডিভাইস অ্যাডমিন অ্যাক্সেস</string>
+    <string name="v214_label_malware">ম্যালওয়্যার পাওয়া গেছে</string>
+    <string name="v214_label_possible_malware">সম্ভাব্য ম্যালওয়্যার</string>
+    <string name="v214_label_spyware">স্পাইওয়্যার পাওয়া গেছে</string>
+    <string name="v214_label_stalkerware">স্টকারওয়্যার পাওয়া গেছে</string>
+    <string name="v214_label_monitoring_app">নজরদারি অ্যাপ পাওয়া গেছে</string>
+    <string name="v214_label_flagged_country">ফ্ল্যাগ করা দেশের সার্ভার</string>
+    <string name="v214_label_banking_server">ব্যাংকিং অ্যাপ, সন্দেহজনক সার্ভার</string>
+    <string name="v214_label_spyware_server">স্পাইওয়্যার সার্ভারের সঙ্গে যোগাযোগ</string>
+    <string name="v214_label_blocked_address">ব্লক করা হুমকির ঠিকানা</string>
+    <string name="v214_label_threat_list_address">হুমকির তালিকার ঠিকানা</string>
+    <string name="v214_label_hidden">লুকানো অ্যাপ</string>
+    <string name="v214_label_excess_notifications">অতিরিক্ত নোটিফিকেশন</string>
+    <string name="v214_label_excess_bg_data">ব্যাকগ্রাউন্ডে বেশি ডেটা</string>
+    <string name="v214_label_excess_bg_battery">ব্যাকগ্রাউন্ডে বেশি ব্যাটারি</string>
+    <string name="v214_label_unusual_behavior">অস্বাভাবিক আচরণ</string>
+    <string name="v214_label_bg_active_unused">ব্যবহার না হলেও সক্রিয়</string>
+    <string name="v214_label_bg_upload_heavy">ব্যাকগ্রাউন্ডে বেশি আপলোড</string>
+    <string name="v214_label_behavior_spike">হঠাৎ আচরণ বদল</string>
+    <string name="v214_label_active_before_open">প্রথম খোলার আগেই সক্রিয়</string>
+    <string name="v214_label_frequent_wakeups">বারবার ফোন জাগায়</string>
+    <string name="v214_label_notif_burst">নোটিফিকেশনের ঝাঁক</string>
+    <string name="v214_label_permission_change_activity">নতুন পারমিশনের পর সক্রিয়তা</string>
+    <string name="v214_label_rare_destination">দুর্লভ সার্ভার যোগাযোগ</string>
+    <string name="v214_label_hidden_dns">লুকানো সার্ভার খোঁজ</string>
+    <string name="v214_label_odd_hour">অদ্ভুত সময়ে সক্রিয়তা</string>
+    <string name="v214_label_phone_setting">দেখার মতো ফোন সেটিং</string>
+    <string name="v214_label_posture_adb">USB ডিবাগিং চালু আছে</string>
+    <string name="v214_label_posture_patch">পুরনো সিকিউরিটি আপডেট</string>
+    <string name="v214_label_posture_screen_lock">স্ক্রিন লক নেই</string>
+    <string name="v214_label_posture_testkeys">টেস্ট সিস্টেম বিল্ড</string>
+    <string name="v214_label_posture_proxy">প্রক্সি সেট করা আছে</string>
+    <string name="v214_label_posture_other_vpn">অন্য VPN সক্রিয় আছে</string>
+    <string name="v214_label_posture_dns_off">প্রাইভেট DNS বন্ধ</string>
+    <string name="v214_label_vpn_wrong_country">VPN দেশের অমিল</string>
+    <string name="v214_label_posture_db_unverified">ডাটাবেস যাচাই হয়নি</string>
+
+    <!-- Card-face WHY sentences: permission-driven. -->
+    <string name="v214_why_caps_purpose">%1$s — %2$sের জন্য এটা অস্বাভাবিক।</string>
+    <string name="v214_why_caps_unknown">%1$s। বেশিরভাগ অ্যাপের এই অ্যাক্সেস দরকার হয় না।</string>
+    <string name="v214_why_combo_purpose">%1$s — %2$sের জন্য এটা অস্বাভাবিক।</string>
+    <string name="v214_why_combo_unknown">%1$s। বেশিরভাগ অ্যাপের এটা দরকার হয় না।</string>
+    <string name="v214_why_sideloaded_caps_purpose">অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা। %1$s — %2$sের জন্য এটা অস্বাভাবিক।</string>
+    <string name="v214_why_sideloaded_caps_unknown">অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা। %1$s — বেশিরভাগ অ্যাপের এই অ্যাক্সেস দরকার হয় না।</string>
+    <string name="v214_why_sideloaded_combo_purpose">অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা। %1$s — %2$sের জন্য এটা অস্বাভাবিক।</string>
+    <string name="v214_why_sideloaded_combo_unknown">অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা। %1$s — বেশিরভাগ অ্যাপের এটা দরকার হয় না।</string>
+    <string name="v214_why_perm_generic">এই অ্যাপের সঙ্গে মানায় না এমন সংবেদনশীল অ্যাক্সেস আছে।</string>
+    <string name="v214_why_sideloaded_generic">অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা, সংবেদনশীল অ্যাক্সেসসহ।</string>
+    <string name="v214_why_accessibility">অ্যাক্সেসিবিলিটি চালু — স্ক্রিন পড়তে ও আপনার হয়ে ট্যাপ করতে পারে।</string>
+    <string name="v214_why_accessibility_overlay">অ্যাক্সেসিবিলিটি চালু — স্ক্রিন পড়তে পারে এবং অন্য অ্যাপের ওপর আঁকতে পারে, ঝুঁকিপূর্ণ জুটি।</string>
+    <string name="v214_why_device_admin">ডিভাইস অ্যাডমিন ক্ষমতা আছে — ফোন লক করতে ও সরানো ঠেকাতে পারে।</string>
+
+    <!-- Card-face WHY sentences: sideloaded sub-cases. -->
+    <string name="v214_why_cert_changed">সাইনিং সার্টিফিকেট বদলেছে — অ্যাপটি বদলে ফেলা হয়ে থাকতে পারে।</string>
+    <string name="v214_why_local_threat_list">আপনার লোকাল হুমকির তালিকার একটি এন্ট্রির সঙ্গে মেলে।</string>
+    <string name="v214_why_debuggable">টেস্ট বিল্ড — USB অ্যাক্সেস থাকলেই এর ডেটা উন্মুক্ত।</string>
+    <string name="v214_why_exported">অন্য অ্যাপ পারমিশন যাচাই ছাড়াই এর অংশগুলো ডাকতে পারে।</string>
+    <string name="v214_why_outdated">পুরনো Android সংস্করণের জন্য তৈরি — নতুন সুরক্ষা নেই।</string>
+    <string name="v214_why_fake_app">পরিচিত অ্যাপ বলে দাবি করে, কিন্তু সিগনেচার মেলে না।</string>
+
+    <!-- Card-face WHY sentences: malware / spyware. -->
+    <string name="v214_why_malware_exact">অফলাইন ডাটাবেসের পরিচিত ম্যালওয়্যারের সঙ্গে হুবহু মেলে।</string>
+    <string name="v214_why_malware_pattern">পরিচিত ম্যালওয়্যার প্যাটার্নের সঙ্গে মেলে।</string>
+    <string name="v214_why_malware_weak">একটি ম্যালওয়্যার প্যাটার্নের সঙ্গে মেলে — দেখে নেওয়া দরকার।</string>
+    <string name="v214_why_spyware">পরিচিত স্পাইওয়্যার নির্দেশকের সঙ্গে মেলে।</string>
+    <string name="v214_why_stalkerware">পরিচিত স্টকারওয়্যারের সঙ্গে মেলে — গোপনে ফোনের নজরদারি করে।</string>
+    <string name="v214_why_monitoring_app">পরিচিত নজরদারি টুল — শুধু মালিকের সম্মতিতেই ঠিক আছে।</string>
+
+    <!-- Card-face WHY sentences: network. -->
+    <string name="v214_why_flagged_host">ফ্ল্যাগ করা দেশের %1$s-এ ডেটা পাঠায়।</string>
+    <string name="v214_why_flagged">ফ্ল্যাগ করা দেশের সার্ভারে ডেটা পাঠায়।</string>
+    <string name="v214_why_flagged_escalated">ফ্ল্যাগ করা দেশে ডেটা পাঠায় এবং ঝুঁকিপূর্ণ পারমিশনও আছে।</string>
+    <string name="v214_why_banking_server">ব্যাংকিং অ্যাপ সন্দেহজনক সার্ভারের সঙ্গে যোগাযোগ করেছে।</string>
+    <string name="v214_why_spyware_server">স্পাইওয়্যারের সঙ্গে যুক্ত সার্ভারের সঙ্গে যোগাযোগ করে।</string>
+    <string name="v214_why_blocked_address">ব্লক করা হুমকির ঠিকানায় যোগাযোগের চেষ্টা করেছে।</string>
+    <string name="v214_why_threat_list_host">হুমকির তালিকার ঠিকানা %1$s-এর সঙ্গে যোগাযোগ করে।</string>
+    <string name="v214_why_threat_list">হুমকির তালিকার ঠিকানার সঙ্গে যোগাযোগ করে।</string>
+
+    <!-- Card-face WHY sentences: hidden / excess / behavior. -->
+    <string name="v214_why_hidden">ইনস্টল করা আছে কিন্তু লুকানো — অ্যাপ তালিকায় আইকন নেই।</string>
+    <string name="v214_why_excess_notifications">স্বাভাবিকের চেয়ে অনেক বেশি নোটিফিকেশন পাঠায়।</string>
+    <string name="v214_why_excess_bg_data">ব্যাকগ্রাউন্ডে অনেক ডেটা ব্যবহার করে।</string>
+    <string name="v214_why_excess_bg_battery">ব্যাকগ্রাউন্ডে ব্যাটারি খরচ করে।</string>
+    <string name="v214_why_unusual_behavior">স্বাভাবিক ধারার চেয়ে আলাদা আচরণ করে।</string>
+    <string name="v214_why_bg_active_unused">আপনি ব্যবহার না করলেও ব্যাকগ্রাউন্ডে চলে।</string>
+    <string name="v214_why_bg_upload_heavy">ব্যাকগ্রাউন্ডে অনেক ডেটা আপলোড করে।</string>
+    <string name="v214_why_behavior_spike">হঠাৎ স্বাভাবিক ধারার চেয়ে অনেক আলাদা আচরণ করছে।</string>
+    <string name="v214_why_active_before_open">আপনি খোলার আগেই সক্রিয় ছিল।</string>
+    <string name="v214_why_frequent_wakeups">বারবার ফোন জাগিয়ে তোলে।</string>
+    <string name="v214_why_notif_burst">ঝাঁকে ঝাঁকে নোটিফিকেশন পাঠায়।</string>
+    <string name="v214_why_permission_change_activity">নতুন পারমিশন পেয়ে হঠাৎ সক্রিয় হয়ে উঠেছে।</string>
+    <string name="v214_why_rare_destination">আগে কখনো যোগাযোগ করেনি এমন সার্ভারে যোগাযোগ করে।</string>
+    <string name="v214_why_hidden_dns">স্বাভাবিক যাচাই থেকে সার্ভার খোঁজ লুকায়।</string>
+    <string name="v214_why_odd_hour">অদ্ভুত সময়ে সক্রিয় থাকে।</string>
+
+    <!-- Card-face WHY sentences: phone settings. -->
+    <string name="v214_why_phone_setting">একটি ফোন সেটিং দেখে নেওয়া দরকার।</string>
+    <string name="v214_why_posture_adb">USB ডিবাগিং চালু — সংযুক্ত কম্পিউটার ফোন নিয়ন্ত্রণ করতে পারে।</string>
+    <string name="v214_why_posture_patch">সিকিউরিটি আপডেট পুরনো।</string>
+    <string name="v214_why_posture_screen_lock">স্ক্রিন লক সেট করা নেই।</string>
+    <string name="v214_why_posture_testkeys">ফোনে টেস্ট সিস্টেম বিল্ড চলছে।</string>
+    <string name="v214_why_posture_proxy">প্রক্সি সেট করা — ট্রাফিক দেখা বা ঘুরিয়ে দেওয়া যেতে পারে।</string>
+    <string name="v214_why_posture_other_vpn">Amar ট্র্যাকিং বন্ধ থাকা অবস্থায় অন্য VPN সক্রিয়।</string>
+    <string name="v214_why_posture_dns_off">প্রাইভেট DNS বন্ধ — খোঁজগুলো এনক্রিপ্ট করা নয়।</string>
+    <string name="v214_why_vpn_wrong_country">VPN-এর দেশ প্রত্যাশার সঙ্গে মেলে না।</string>
+    <string name="v214_why_posture_db_unverified">সুরক্ষা ডাটাবেস যাচাই করা যায়নি।</string>
+
+    <!-- Threat Details plain explanations. -->
+    <string name="v214_detail_perm_purpose">%1$s %2$s। %3$sের জন্য এই অ্যাক্সেস অস্বাভাবিক — সাধারণত এর দরকার হয় না। %1$s-এর কোনো ফিচারে এটা না লাগলে অ্যাক্সেস সরিয়ে দিন।</string>
+    <string name="v214_detail_perm_unknown">%1$s %2$s। বেশিরভাগ অ্যাপের এই অ্যাক্সেস দরকার হয় না। %1$s-এর কেন এটা দরকার বুঝতে না পারলে অ্যাক্সেস সরিয়ে দিন — অ্যাপটিকে বিশ্বাস করলে হুমকি নয় হিসেবে চিহ্নিত করুন।</string>
+    <string name="v214_detail_sideloaded_purpose">%1$s অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা, এবং %2$s। %3$sের জন্য এই অ্যাক্সেস অস্বাভাবিক। শুধু পুরোপুরি বিশ্বাসের উৎসের সাইডলোড করা অ্যাপই রাখুন।</string>
+    <string name="v214_detail_sideloaded_unknown">%1$s অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা, এবং %2$s। বেশিরভাগ অ্যাপের এই অ্যাক্সেস দরকার হয় না। শুধু পুরোপুরি বিশ্বাসের উৎসের সাইডলোড করা অ্যাপই রাখুন।</string>
+        <string name="v214_detail_perm_purpose_short">%1$sের জন্য এই অ্যাক্সেস অস্বাভাবিক — সাধারণত এর দরকার হয় না। আপনার ব্যবহারের কোনো ফিচারে না লাগলে অ্যাক্সেস সরিয়ে দিন।</string>
+    <string name="v214_detail_perm_unknown_short">বেশিরভাগ অ্যাপের এই অ্যাক্সেস দরকার হয় না। %1$s-এর কেন এটা দরকার বুঝতে না পারলে অ্যাক্সেস সরিয়ে দিন — অ্যাপটিকে বিশ্বাস করলে হুমকি নয় হিসেবে চিহ্নিত করুন।</string>
+    <string name="v214_detail_sideloaded_purpose_short">%1$s অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা। %2$sের জন্য এই অ্যাক্সেস অস্বাভাবিক। শুধু পুরোপুরি বিশ্বাসের উৎসের সাইডলোড করা অ্যাপই রাখুন।</string>
+    <string name="v214_detail_sideloaded_unknown_short">%1$s অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা। বেশিরভাগ অ্যাপের এই অ্যাক্সেস দরকার হয় না। শুধু পুরোপুরি বিশ্বাসের উৎসের সাইডলোড করা অ্যাপই রাখুন।</string>
+    <string name="v214_detail_perm_purpose_short_mitigation">%1$sের জন্য এই অ্যাক্সেস অস্বাভাবিক — সাধারণত এর দরকার হয় না। এই ফোনে এই অ্যাক্সেস বদলানো যায় না, তাই ব্যাকগ্রাউন্ড ডেটা বন্ধ করলে ব্যাকগ্রাউন্ডে এর কাজ সীমিত থাকবে।</string>
+    <string name="v214_detail_perm_unknown_short_mitigation">বেশিরভাগ অ্যাপের এই অ্যাক্সেস দরকার হয় না। এই ফোনে এই অ্যাক্সেস বদলানো যায় না, তাই ব্যাকগ্রাউন্ড ডেটা বন্ধ করলে ব্যাকগ্রাউন্ডে এর কাজ সীমিত থাকবে।</string>
+<string name="v214_detail_perm_generic">%1$s-এর এমন সংবেদনশীল অ্যাক্সেস আছে যা এর কাজের সঙ্গে মানায় না। সত্যিই দরকার কিনা দেখে নিন।</string>
+    <string name="v214_detail_perm_purpose_mitigation">%1$s %2$s। %3$sের জন্য এই অ্যাক্সেস অস্বাভাবিক — সাধারণত এর দরকার হয় না। এই ফোনে এই অ্যাক্সেস বদলানো যায় না, তাই ব্যাকগ্রাউন্ড ডেটা বন্ধ করলে ব্যাকগ্রাউন্ডে এর কাজ সীমিত থাকবে।</string>
+    <string name="v214_detail_perm_unknown_mitigation">%1$s %2$s। বেশিরভাগ অ্যাপের এই অ্যাক্সেস দরকার হয় না। এই ফোনে এই অ্যাক্সেস বদলানো যায় না, তাই ব্যাকগ্রাউন্ড ডেটা বন্ধ করলে ব্যাকগ্রাউন্ডে এর কাজ সীমিত থাকবে।</string>
+    <string name="v214_detail_perm_generic_mitigation">%1$s-এর এমন সংবেদনশীল অ্যাক্সেস আছে যা এর কাজের সঙ্গে মানায় না। এই ফোনে এই অ্যাক্সেস বদলানো যায় না, তাই ব্যাকগ্রাউন্ড ডেটা বন্ধ করলে ব্যাকগ্রাউন্ডে এর কাজ সীমিত থাকবে।</string>
+    <string name="v214_detail_sideloaded_generic">%1$s অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা এবং সংবেদনশীল অ্যাক্সেস আছে। শুধু পুরোপুরি বিশ্বাসের উৎসের সাইডলোড করা অ্যাপই রাখুন।</string>
+    <string name="v214_detail_accessibility">%1$s-এর জন্য অ্যাক্সেসিবিলিটি চালু, তাই এটি স্ক্রিন পড়তে ও আপনার হয়ে ট্যাপ করতে পারে। শুধু পুরোপুরি বিশ্বাসের অ্যাপের জন্যই চালু রাখুন।</string>
+    <string name="v214_detail_accessibility_overlay">%1$s-এর জন্য অ্যাক্সেসিবিলিটি চালু, তাই এটি স্ক্রিন পড়তে ও আপনার হয়ে ট্যাপ করতে পারে — এবং অন্য অ্যাপের ওপরও আঁকতে পারে। একসঙ্গে এগুলো ভুয়া লগইন প্রম্পট বানাতে পারে। শুধু পুরোপুরি বিশ্বাসের অ্যাপের জন্যই চালু রাখুন।</string>
+    <string name="v214_detail_device_admin">%1$s একজন ডিভাইস অ্যাডমিনিস্ট্রেটর। ডিভাইস অ্যাডমিন ফোন লক করতে, নীতি জোর করতে ও আনইনস্টল আটকাতে পারে। পুরোপুরি বিশ্বাস না করলে অ্যাডমিন অ্যাক্সেস সরিয়ে দিন।</string>
+    <string name="v214_detail_device_admin_sideloaded">%1$s একজন ডিভাইস অ্যাডমিনিস্ট্রেটর এবং অ্যাপ স্টোরের বাইরে থেকে ইনস্টল করা। ডিভাইস অ্যাডমিন ফোন লক করতে, নীতি জোর করতে ও আনইনস্টল আটকাতে পারে। উৎস পুরোপুরি বিশ্বাসযোগ্য না হলে অ্যাডমিন অ্যাক্সেস সরিয়ে দিন।</string>
+    <string name="v214_detail_cert_changed">শেষ স্ক্যানের পর %1$s-এর সাইনিং সার্টিফিকেট বদলেছে। এর মানে হতে পারে অ্যাপটি অন্য বিল্ড দিয়ে বদলে ফেলা হয়েছে — উৎস যাচাই করুন।</string>
+    <string name="v214_detail_local_threat_list">%1$s আপনার লোকাল হুমকির তালিকার একটি এন্ট্রির সঙ্গে মেলে। আলাদাভাবে যাচাই করুন, যাচাই করতে না পারলে আনইনস্টল করুন।</string>
+    <string name="v214_detail_debuggable">%1$s একটি টেস্ট (ডিবাগেবল) বিল্ড। এমন অ্যাপ USB অ্যাক্সেস থাকলেই ডেটা উন্মুক্ত করে — এতে সংবেদনশীল ডেটা রাখবেন না।</string>
+    <string name="v214_detail_exported">%1$s এমন অংশ উন্মুক্ত করে যেগুলো অন্য অ্যাপ পারমিশন যাচাই ছাড়াই ডাকতে পারে। যেসব অ্যাপ নিজের অংশ সুরক্ষিত রাখে সেগুলোই পছন্দ করুন।</string>
+    <string name="v214_detail_outdated">%1$s পুরনো Android সংস্করণের জন্য তৈরি এবং নতুন সুরক্ষা নেই। নিয়মিত রক্ষণাবেক্ষণ হওয়া অ্যাপই পছন্দ করুন।</string>
+    <string name="v214_detail_fake_app">%1$s পরিচিত অ্যাপ বলে দাবি করে, কিন্তু সাইনিং সার্টিফিকেট আসলটির সঙ্গে মেলে না। সম্ভাব্য নকল ধরে নিন এবং যাচাই করতে না পারলে সরিয়ে ফেলুন।</string>
+    <string name="v214_detail_malware_exact">%1$s Amar-এর অফলাইন ডাটাবেসের পরিচিত ম্যালওয়্যার নমুনার সঙ্গে হুবহু মেলে। খুলবেন না — এখনই ডিজেবল বা আনইনস্টল করুন।</string>
+    <string name="v214_detail_malware_pattern">Amar-এর অফলাইন স্ক্যানার %1$s-এ পরিচিত ম্যালওয়্যার প্যাটার্ন পেয়েছে। নিরাপদ যাচাই করতে না পারলে ডিজেবল বা আনইনস্টল করুন।</string>
+    <string name="v214_detail_malware_weak">Amar-এর অফলাইন স্ক্যানার %1$s-এ একটি ম্যালওয়্যার প্যাটার্ন পেয়েছে। একটি প্যাটার্ন মাঝে মাঝে নিরীহ অ্যাপেও মিলতে পারে, তাই সরানোর আগে দেখে নিন।</string>
+    <string name="v214_detail_spyware">%1$s Amnesty International-এর প্রকাশিত স্পাইওয়্যার নির্দেশকের সঙ্গে মেলে। স্পাইওয়্যার গোপনে মেসেজ পড়তে, অবস্থান জানতে ও কল রেকর্ড করতে পারে।</string>
+    <string name="v214_detail_stalkerware">%1$s Échap স্টকারওয়্যার ডাটাবেসের সঙ্গে মেলে। স্টকারওয়্যার গোপনে ফোনের মালিকের নজরদারি করে — অবস্থান, মেসেজ ও কল।</string>
+    <string name="v214_detail_monitoring_app">%1$s Échap ডাটাবেসের পরিচিত নজরদারি টুল। এমন টুল বৈধ প্যারেন্টাল কন্ট্রোল হতে পারে, তবে শুধু ফোনের মালিকের জ্ঞান ও সম্মতিতেই।</string>
+    <string name="v214_detail_flagged_host">%1$s আপনার ফ্ল্যাগ করা দেশের %2$s-এ ডেটা পাঠিয়েছে। দেশটি সার্ভারের ঠিকানার নিবন্ধন থেকে আসে, তাই শেয়ার করা সার্ভারে (CDN) এটা ভুল হতে পারে।</string>
+    <string name="v214_detail_flagged">%1$s আপনার ফ্ল্যাগ করা দেশের সার্ভারে ডেটা পাঠিয়েছে। দেশটি সার্ভারের ঠিকানার নিবন্ধন থেকে আসে, তাই শেয়ার করা সার্ভারে (CDN) এটা ভুল হতে পারে।</string>
+    <string name="v214_detail_flagged_escalated">%1$s ফ্ল্যাগ করা দেশে ডেটা পাঠিয়েছে এবং ঝুঁকিপূর্ণ পারমিশনও আছে। একসঙ্গে এটা উচ্চ ঝুঁকি হিসেবে ধরা হয়।</string>
+    <string name="v214_detail_banking_server">%1$s একটি ব্যাংকিং অ্যাপ, কিন্তু সন্দেহজনক সার্ভারের সঙ্গে যোগাযোগ করেছে। আসল ব্যাংকিং অ্যাপ শুধু নিজের ব্যাংকের সার্ভারের সঙ্গেই কথা বলে। অ্যাপটি আপনার ব্যাংকের আসল অ্যাপ কিনা যাচাই না করে ব্যাংকিং তথ্য দেবেন না, এবং সাম্প্রতিক লেনদেন দেখে নিন।</string>
+    <string name="v214_detail_spyware_server">%1$s স্পাইওয়্যার অবকাঠামোর সঙ্গে যুক্ত সার্ভারের সঙ্গে যোগাযোগ করেছে। অ্যাপটি দেখে নিন বা সরিয়ে ফেলুন।</string>
+    <string name="v214_detail_blocked_address">%1$s হুমকির তালিকার ঠিকানায় যোগাযোগের চেষ্টা করেছিল, Amar সেটি ব্লক করেছে। অ্যাপটি এখনো দরকার কিনা দেখে নিন।</string>
+    <string name="v214_detail_threat_list_host">%1$s ক্ষতিকর অবকাঠামো হিসেবে তালিকাভুক্ত %2$s-এর সঙ্গে যোগাযোগ করেছে। অ্যাপটি দেখে নিন বা সরিয়ে ফেলুন।</string>
+    <string name="v214_detail_threat_list">%1$s ক্ষতিকর অবকাঠামো হিসেবে তালিকাভুক্ত ঠিকানার সঙ্গে যোগাযোগ করেছে। অ্যাপটি দেখে নিন বা সরিয়ে ফেলুন।</string>
+    <string name="v214_detail_hidden">%1$s ইনস্টল করা আছে কিন্তু অ্যাপ তালিকায় আইকন নেই। লুকানো অ্যাপ লক্ষ্য করা ও যাচাই করা কঠিন।</string>
+    <string name="v214_detail_excess_notifications">%1$s অস্বাভাবিক সংখ্যক নোটিফিকেশন পাঠায়। আনইনস্টল না করেই নীরব করা যায়।</string>
+    <string name="v214_detail_excess_bg_data">%1$s ব্যাকগ্রাউন্ডে অনেক ডেটা ব্যবহার করে। ব্যাকগ্রাউন্ড ডেটা বন্ধ করলেই সেই ট্রাফিক থেমে যাবে।</string>
+    <string name="v214_detail_excess_bg_battery">%1$s ব্যাকগ্রাউন্ডে ব্যাটারি খরচ করে। ব্যাকগ্রাউন্ড ব্যাটারি ব্যবহার সীমিত করলে উপকার হতে পারে।</string>
+    <string name="v214_detail_unusual_behavior">%1$s স্বাভাবিক ধারার চেয়ে আলাদা আচরণ করে। এখনো দরকার কিনা দেখে নিন।</string>
+    <string name="v214_detail_bg_active_unused">%1$s আপনি ব্যবহার না করলেও ব্যাকগ্রাউন্ডে চলে। ব্যাকগ্রাউন্ড ডেটা বন্ধ বা ব্যাটারি ব্যবহার সীমিত করলে তা থামতে পারে।</string>
+    <string name="v214_detail_bg_upload_heavy">%1$s ব্যাকগ্রাউন্ডে অনেক ডেটা আপলোড করে। ব্যাকগ্রাউন্ড ডেটা বন্ধ করলেই আপলোড থেমে যাবে।</string>
+    <string name="v214_detail_behavior_spike">%1$s হঠাৎ স্বাভাবিক ধারার চেয়ে অনেক আলাদা আচরণ করছে। হঠাৎ বদল আপডেটের পর হতে পারে — বা আরও খারাপ কিছুর পরেও। দেখে নিন।</string>
+    <string name="v214_detail_active_before_open">%1$s আপনি খোলার আগেই সক্রিয় ছিল। অ্যাপ সাধারণত প্রথম ব্যবহারের আগে চুপ থাকে।</string>
+    <string name="v214_detail_frequent_wakeups">%1$s বারবার ফোন জাগিয়ে তোলে, এতে ব্যাটারি খরচ হয়। ব্যাকগ্রাউন্ড ব্যাটারি ব্যবহার সীমিত করলে উপকার হতে পারে।</string>
+    <string name="v214_detail_notif_burst">%1$s ঝাঁকে ঝাঁকে নোটিফিকেশন পাঠায়। আনইনস্টল না করেই নীরব করা যায়।</string>
+    <string name="v214_detail_permission_change_activity">%1$s নতুন পারমিশন পেয়ে হঠাৎ সক্রিয় হয়ে উঠেছে। নতুন অ্যাক্সেস আপনার ব্যবহারের কোনো ফিচারের সঙ্গে মেলে কিনা দেখুন।</string>
+    <string name="v214_detail_rare_destination">%1$s আগে কখনো যোগাযোগ করেনি এমন সার্ভারে যোগাযোগ করেছে। নতুন সার্ভার আপডেটের পর হতে পারে — বা আপসের পরেও। দেখে নিন।</string>
+    <string name="v214_detail_hidden_dns">%1$s স্বাভাবিক যাচাই থেকে সার্ভার খোঁজ লুকায়, এতে কোথায় ডেটা পাঠায় তা গোপন থাকতে পারে। বিশ্বাস করেন কিনা দেখে নিন।</string>
+    <string name="v214_detail_odd_hour">%1$s অদ্ভুত সময়ে সক্রিয় থাকে। আপনার ব্যবহারের সঙ্গে মেলে কিনা দেখে নিন।</string>
+    <string name="v214_detail_phone_setting">একটি ফোন সেটিং দেখে নেওয়া দরকার। যাচাই করতে সাজেস্ট করা সেটিংস পেজ খুলুন।</string>
+    <string name="v214_detail_posture_adb">USB / ওয়্যারলেস ডিবাগিং চালু আছে। সংযুক্ত অনুমোদিত কম্পিউটার থাকলেই ফোন নিয়ন্ত্রণ করা যায়। ডেভেলপমেন্ট না করলে বন্ধ রাখুন।</string>
+    <string name="v214_detail_posture_patch">ফোনের সিকিউরিটি আপডেট পুরনো। নতুন সিস্টেম আপডেট এলে ইনস্টল করুন।</string>
+    <string name="v214_detail_posture_screen_lock">স্ক্রিন লক সেট করা নেই। ফোন হাতে পেলেই যে কেউ সব খুলতে পারে। PIN, প্যাটার্ন বা পাসওয়ার্ড সেট করুন।</string>
+    <string name="v214_detail_posture_testkeys">ফোনে টেস্ট সিস্টেম বিল্ড (test-keys) চলছে। এমন বিল্ড দৈনন্দিন ব্যবহারের জন্য নয় এবং কম নিরাপদ হতে পারে।</string>
+    <string name="v214_detail_posture_proxy">সিস্টেম প্রক্সি সেট করা আছে। সব ট্রাফিক এর মধ্য দিয়ে যেতে পারে এবং দেখা বা ঘুরিয়ে দেওয়া যেতে পারে। নিজে সেট না করে থাকলে সরিয়ে ফেলুন।</string>
+    <string name="v214_detail_posture_other_vpn">Amar ট্র্যাকিং বন্ধ থাকা অবস্থায় অন্য VPN সক্রিয়, তাই Amar সেই ট্রাফিক দেখতে পায় না। কোন VPN চলছে দেখুন।</string>
+    <string name="v214_detail_posture_dns_off">প্রাইভেট DNS বন্ধ, তাই সার্ভার খোঁজ এনক্রিপ্ট করা নয় এবং নেটওয়ার্কে দেখা যেতে পারে। নেটওয়ার্ক সেটিংসে প্রাইভেট DNS চালু করুন।</string>
+    <string name="v214_detail_vpn_wrong_country">VPN-এর দেশ প্রত্যাশার সঙ্গে মেলে না। আবার সংযোগ করুন বা অন্য সার্ভার বেছে নিন।</string>
+    <string name="v214_detail_posture_db_unverified">সুরক্ষা ডাটাবেস যাচাই করা যায়নি। ম্যালওয়্যার যাচাই বিশ্বাসযোগ্য রাখতে ডাটাবেস আপডেট আবার চেষ্টা করুন।</string>
+
+    <!-- Plain capability phrases (full predicates). -->
+    <string name="v214_cap_accessibility">আপনার স্ক্রিন পড়তে ও আপনার হয়ে ট্যাপ করতে পারে</string>
+    <string name="v214_cap_device_admin">প্রশাসক হিসেবে ফোন নিয়ন্ত্রণ করতে পারে</string>
+    <string name="v214_cap_notifications">আপনার নোটিফিকেশন পড়তে পারে</string>
+    <string name="v214_cap_overlay">অন্য অ্যাপের ওপর আঁকতে পারে</string>
+    <string name="v214_cap_install_apps">অন্য অ্যাপ ইনস্টল করতে পারে</string>
+    <string name="v214_cap_read_sms">আপনার SMS পড়তে পারে</string>
+    <string name="v214_cap_send_sms">SMS পাঠাতে পারে</string>
+    <string name="v214_cap_receive_sms">আপনার SMS গ্রহণ করতে পারে</string>
+    <string name="v214_cap_call_history">আপনার কল ইতিহাস পড়তে পারে</string>
+    <string name="v214_cap_read_contacts">আপনার কন্টাক্ট পড়তে পারে</string>
+    <string name="v214_cap_change_contacts">আপনার কন্টাক্ট বদলাতে পারে</string>
+    <string name="v214_cap_phone_state">ফোনের পরিচিতি তথ্য পড়তে পারে</string>
+    <string name="v214_cap_phone_numbers">আপনার ফোন নম্বর পড়তে পারে</string>
+    <string name="v214_cap_call_phone">ফোন কল করতে পারে</string>
+    <string name="v214_cap_camera">ক্যামেরা ব্যবহার করতে পারে</string>
+    <string name="v214_cap_microphone">মাইক্রোফোন ব্যবহার করতে পারে</string>
+    <string name="v214_cap_precise_location">আপনার সঠিক অবস্থান জানতে পারে</string>
+    <string name="v214_cap_location_all">আপনার সঠিক ও আনুমানিক অবস্থান জানতে পারে, ব্যাকগ্রাউন্ডেও</string>
+    <string name="v214_cap_location_fine_bg">আপনার সঠিক অবস্থান জানতে পারে, ব্যাকগ্রাউন্ডেও</string>
+    <string name="v214_cap_location_coarse_bg">আপনার আনুমানিক অবস্থান জানতে পারে, ব্যাকগ্রাউন্ডেও</string>
+    <string name="v214_cap_location_fine_coarse">আপনার সঠিক ও আনুমানিক অবস্থান জানতে পারে</string>
+    <string name="v214_cap_approx_location">আপনার মোটামুটি অবস্থান জানতে পারে</string>
+    <string name="v214_cap_bg_location">ব্যাকগ্রাউন্ডে আপনার অবস্থান জানতে পারে</string>
+    <string name="v214_cap_calendar">আপনার ক্যালেন্ডার পড়তে পারে</string>
+    <string name="v214_cap_body_sensors">শরীরের সেন্সর পড়তে পারে</string>
+    <string name="v214_cap_accounts">আপনার অ্যাকাউন্ট দেখতে পারে</string>
+    <string name="v214_cap_generic">সংবেদনশীল অ্যাক্সেস ব্যবহার করতে পারে</string>
+
+    <!-- Plain purpose phrases. -->
+    <string name="v214_purpose_banking">ব্যাংকিং অ্যাপ</string>
+    <string name="v214_purpose_shopping">কেনাকাটার অ্যাপ</string>
+    <string name="v214_purpose_telecom">টেলিকম অ্যাপ</string>
+    <string name="v214_purpose_messaging">মেসেজিং অ্যাপ</string>
+    <string name="v214_purpose_food_delivery">খাবার ডেলিভারির অ্যাপ</string>
+    <string name="v214_purpose_travel">ভ্রমণের অ্যাপ</string>
+    <string name="v214_purpose_entertainment">বিনোদনের অ্যাপ</string>
+    <string name="v214_purpose_game">গেম</string>
+    <string name="v214_purpose_productivity">কাজের অ্যাপ</string>
+    <string name="v214_purpose_assistant">সহায়ক অ্যাপ</string>
+    <string name="v214_purpose_maps">ম্যাপের অ্যাপ</string>
+    <string name="v214_purpose_photo">ছবির অ্যাপ</string>
+    <string name="v214_purpose_accessibility_tool">অ্যাক্সেসিবিলিটি টুল</string>
+    <string name="v214_purpose_utility">ইউটিলিটি অ্যাপ</string>
+    <string name="v214_purpose_news">খবরের অ্যাপ</string>
+    <string name="v214_purpose_health">স্বাস্থ্যের অ্যাপ</string>
+    <string name="v214_purpose_education">শিক্ষার অ্যাপ</string>
+
+    <!-- Combo phrases for the card WHY (full predicates). -->
+    <string name="v214_combo_sms_send">SMS পাঠাতে ও ইন্টারনেট ব্যবহার করতে পারে</string>
+    <string name="v214_combo_sms_internet">আপনার SMS পড়তে ও ইন্টারনেট ব্যবহার করতে পারে</string>
+    <string name="v214_combo_calllog_internet">আপনার কল ইতিহাস পড়তে ও ইন্টারনেট ব্যবহার করতে পারে</string>
+    <string name="v214_combo_contacts_internet">আপনার কন্টাক্ট পড়তে ও ইন্টারনেট ব্যবহার করতে পারে</string>
+    <string name="v214_combo_accessibility_overlay">আপনার স্ক্রিন পড়তে, আপনার হয়ে ট্যাপ করতে ও অন্য অ্যাপের ওপর আঁকতে পারে</string>
+    <string name="v214_combo_accessibility_internet">আপনার স্ক্রিন পড়তে ও ইন্টারনেট ব্যবহার করতে পারে</string>
+    <string name="v214_combo_admin_internet">প্রশাসক হিসেবে ফোন নিয়ন্ত্রণ করতে ও ইন্টারনেট ব্যবহার করতে পারে</string>
+    <string name="v214_combo_listener_internet">আপনার নোটিফিকেশন পড়তে ও ইন্টারনেট ব্যবহার করতে পারে</string>
+    <string name="v214_combo_bglocation_mic">ব্যাকগ্রাউন্ডে আপনার অবস্থান জানতে ও মাইক্রোফোন ব্যবহার করতে পারে</string>
+    <string name="v214_combo_bglocation_internet">ব্যাকগ্রাউন্ডে আপনার অবস্থান জানতে ও ইন্টারনেটে ডেটা পাঠাতে পারে</string>
+
+    <!-- Combo sentences for Threat Details. -->
+    <string name="v214_combo_sentence_sms_send">SMS পাঠানো আর ইন্টারনেট অ্যাক্সেস একসঙ্গে প্রিমিয়াম-SMS জালিয়াতি ও মেসেজ ফাঁসের পরিচিত পথ।</string>
+    <string name="v214_combo_sentence_sms_internet">SMS পড়া আর ইন্টারনেট অ্যাক্সেস একসঙ্গে ওয়ান-টাইম কোড ও ব্যক্তিগত মেসেজ ফাঁস করতে পারে।</string>
+    <string name="v214_combo_sentence_calllog_internet">কল ইতিহাস আর ইন্টারনেট অ্যাক্সেস একসঙ্গে কার সঙ্গে কথা বলেন তা প্রকাশ করতে পারে।</string>
+    <string name="v214_combo_sentence_contacts_internet">কন্টাক্ট আর ইন্টারনেট অ্যাক্সেস একসঙ্গে আপনার ঠিকানার বই আপলোড করতে পারে।</string>
+    <string name="v214_combo_sentence_accessibility_overlay">স্ক্রিন পড়া আর অন্য অ্যাপের ওপর আঁকা একসঙ্গে ভুয়া লগইন প্রম্পট বানাতে পারে।</string>
+    <string name="v214_combo_sentence_accessibility_internet">স্ক্রিন পড়া আর ইন্টারনেট অ্যাক্সেস একসঙ্গে যা দেখেন তা ফোনের বাইরে পাঠাতে পারে।</string>
+    <string name="v214_combo_sentence_admin_internet">ডিভাইস অ্যাডমিন ক্ষমতা আর ইন্টারনেট অ্যাক্সেস একসঙ্গে সরানো ঠেকাতে পারে।</string>
+    <string name="v214_combo_sentence_listener_internet">নোটিফিকেশন পড়া আর ইন্টারনেট অ্যাক্সেস একসঙ্গে ওয়ান-টাইম কোড ফাঁস করতে পারে।</string>
+    <string name="v214_combo_sentence_bglocation_mic">ব্যাকগ্রাউন্ড অবস্থান আর মাইক্রোফোন অ্যাক্সেস একসঙ্গে চুপিচুপি অনুসরণ ও শুনতে পারে।</string>
+    <string name="v214_combo_sentence_bglocation_internet">ব্যাকগ্রাউন্ড অবস্থান আর ইন্টারনেট অ্যাক্সেস একসঙ্গে কোথায় যান তা জানাতে পারে।</string>
+
+    <!-- Action labels: direct (one tap completes it). -->
+    <string name="v214_action_remove_permission">পারমিশন সরান</string>
+    <string name="v214_action_turn_off_bg_data">ব্যাকগ্রাউন্ড ডেটা বন্ধ করুন</string>
+    <string name="v214_action_disable_app">অ্যাপ ডিজেবল করুন</string>
+    <string name="v214_action_turn_off_notifications">নোটিফিকেশন বন্ধ করুন</string>
+    <string name="v214_action_restrict_bg_battery">ব্যাকগ্রাউন্ড ব্যাটারি সীমিত করুন</string>
+    <string name="v214_action_uninstall">আনইনস্টল করুন</string>
+    <string name="v214_action_block_destination">ঠিকানা ব্লক করুন (মনিটরিং চালু থাকলে)</string>
+        <string name="v214_action_allow_once_destination">একবার অনুমতি দিন</string>
+<string name="v214_action_allow_destination">ঠিকানা অনুমোদন করুন</string>
+
+    <!-- Action labels: guided (tap opens the exact Settings page). -->
+    <string name="v214_action_guided_remove_permission">পারমিশন সরাতে সেটিংস খুলুন</string>
+    <string name="v214_action_guided_turn_off_bg_data">ব্যাকগ্রাউন্ড ডেটা বন্ধ করতে সেটিংস খুলুন</string>
+    <string name="v214_action_guided_disable_app">অ্যাপ ডিজেবল করতে সেটিংস খুলুন</string>
+    <string name="v214_action_guided_turn_off_notifications">নোটিফিকেশন বন্ধ করতে সেটিংস খুলুন</string>
+    <string name="v214_action_guided_restrict_bg_battery">ব্যাকগ্রাউন্ড ব্যাটারি সীমিত করতে সেটিংস খুলুন</string>
+    <string name="v214_action_guided_accessibility_off">অ্যাক্সেসিবিলিটি বন্ধ করতে সেটিংস খুলুন</string>
+    <string name="v214_action_guided_device_admin_off">ডিভাইস অ্যাডমিন সরাতে সেটিংস খুলুন</string>
+    <string name="v214_action_open_permission_settings">পারমিশন সেটিংস খুলুন</string>
+    <string name="v214_action_open_accessibility_settings">অ্যাক্সেসিবিলিটি সেটিংস খুলুন</string>
+    <string name="v214_action_open_device_admin_settings">ডিভাইস অ্যাডমিন সেটিংস খুলুন</string>
+    <string name="v214_action_open_notification_settings">নোটিফিকেশন সেটিংস খুলুন</string>
+    <string name="v214_action_open_security_settings">সিকিউরিটি সেটিংস খুলুন</string>
+    <string name="v214_action_open_developer_options">ডেভেলপার অপশন খুলুন</string>
+    <string name="v214_action_open_system_update">সিস্টেম আপডেট খুলুন</string>
+    <string name="v214_action_open_wifi_settings">Wi-Fi সেটিংস খুলুন</string>
+    <string name="v214_action_open_vpn_settings">VPN সেটিংস খুলুন</string>
+    <string name="v214_action_open_network_settings">নেটওয়ার্ক সেটিংস খুলুন</string>
+    <string name="v214_action_open_about_phone">ফোন সম্পর্কে খুলুন</string>
+    <string name="v214_action_open_app_settings">অ্যাপ সেটিংস খুলুন</string>
+
+    <!-- Audit B5: named remove-permission buttons + network containment -->
+    <string name="v214_action_remove_permission_named_fmt">সরান: %1$s</string>
+    <string name="v214_action_remove_permission_named_guided_fmt">সরাতে সেটিংস খুলুন: %1$s</string>
+    <string name="v214_action_guided_turn_off_data_network">মোবাইল ডেটা বন্ধ করতে সেটিংস খুলুন</string>
+    <string name="v214_action_guided_turn_off_wifi">Wi-Fi অ্যাক্সেস বন্ধ করতে সেটিংস খুলুন</string>
+
+    <!-- Button access names (noun phrases after "সরান:") -->
+    <string name="v214_btn_accessibility">স্ক্রিন পড়া ও ট্যাপ করা (Accessibility)</string>
+    <string name="v214_btn_device_admin">ডিভাইস-অ্যাডমিন নিয়ন্ত্রণ</string>
+    <string name="v214_btn_notifications">নোটিফিকেশন পড়া</string>
+    <string name="v214_btn_overlay">অন্য অ্যাপের ওপর আঁকা</string>
+    <string name="v214_btn_install_apps">অন্য অ্যাপ ইনস্টল</string>
+    <string name="v214_btn_read_sms">SMS পড়া</string>
+    <string name="v214_btn_send_sms">SMS পাঠানো</string>
+    <string name="v214_btn_receive_sms">SMS গ্রহণ</string>
+    <string name="v214_btn_call_history">কল হিস্ট্রি পড়া</string>
+    <string name="v214_btn_read_contacts">কন্টাক্ট পড়া</string>
+    <string name="v214_btn_change_contacts">কন্টাক্ট বদলানো</string>
+    <string name="v214_btn_phone_state">ফোনের অবস্থা দেখা</string>
+    <string name="v214_btn_phone_numbers">ফোন নম্বর দেখা</string>
+    <string name="v214_btn_call_phone">ফোন কল করা</string>
+    <string name="v214_btn_camera">ক্যামেরা ব্যবহার</string>
+    <string name="v214_btn_microphone">মাইক্রোফোন ব্যবহার</string>
+    <string name="v214_btn_precise_location">সঠিক লোকেশন দেখা</string>
+    <string name="v214_btn_location">অবস্থানের অ্যাক্সেস</string>
+    <string name="v214_btn_approx_location">আনুমানিক লোকেশন দেখা</string>
+    <string name="v214_btn_bg_location">ব্যাকগ্রাউন্ডে লোকেশন ট্র্যাক</string>
+    <string name="v214_btn_calendar">ক্যালেন্ডার পড়া</string>
+    <string name="v214_btn_body_sensors">বডি সেনসর পড়া</string>
+    <string name="v214_btn_accounts">অ্যাকাউন্ট দেখা</string>
+    <string name="v214_btn_generic">সংবেদনশীল অ্যাক্সেস</string>
+
+    <!-- Audit B3: granted but currently off (details only) -->
+    <string name="v214_inactive_overlay">অন্য অ্যাপের ওপর আঁকার অনুমতি আছে, কিন্তু এখন বন্ধ আছে।</string>
+    <string name="v214_inactive_install_apps">অন্য অ্যাপ ইনস্টলের অনুমতি আছে, কিন্তু এখন বন্ধ আছে।</string>
+    <string name="v214_inactive_accessibility">Accessibility অনুমতি আছে, কিন্তু সার্ভিসটি এখন বন্ধ আছে।</string>
+    <string name="v214_inactive_device_admin">ডিভাইস-অ্যাডমিন অনুমতি আছে, কিন্তু এখন বন্ধ আছে।</string>
+    <string name="v214_inactive_notifications">নোটিফিকেশন পড়ার অনুমতি আছে, কিন্তু এখন বন্ধ আছে।</string>
+    <string name="v214_inactive_generic">একটি সংবেদনশীল পারমিশন আছে, কিন্তু এখন বন্ধ আছে।</string>
+
+    <!-- Points + mitigation honesty (audit B5/C) -->
+    <string name="v214_points_short_fmt">−%1$d পয়েন্ট</string>
+    <string name="v214_points_short_mitigated_fmt">−%1$d পয়েন্ট · প্রশমিত</string>
+    <string name="v214_points_mitigated_fmt">−%1$d পয়েন্ট — প্রশমিত: ব্যাকগ্রাউন্ড ঝুঁকি কমেছে, কিন্তু অ্যাক্সেস রয়ে গেছে</string>
+    <string name="v214_points_mitigation_fmt">−%1$d পয়েন্ট — ব্যাকগ্রাউন্ড ডেটা বন্ধ করলে ঝুঁকি কমবে; পারমিশনগুলো রয়ে যাবে</string>
+    <string name="v214_mitigated_status">ব্যাকগ্রাউন্ড ঝুঁকি কমেছে — অ্যাক্সেস রয়ে গেছে</string>
+    <string name="v214_detail_mitigation_note">ব্যাকগ্রাউন্ড ডেটা বন্ধ করলে ব্যাকগ্রাউন্ড ঝুঁকি কমে। উপরের পারমিশনগুলো এতে সরবে না।</string>
+    <string name="v214_label_permission_note">পারমিশন নোট</string>
+    <string name="v214_action_open_overlay_settings">অন্য অ্যাপের ওপর আঁকার সেটিংস খুলুন</string>
+    <string name="v214_action_open_install_settings">অ্যাপ ইনস্টলের সেটিংস খুলুন</string>
+    <string name="v214_action_open_notification_access_settings">নোটিফিকেশন অ্যাক্সেস সেটিংস খুলুন</string>
+    <string name="v214_action_open_network_management">নেটওয়ার্ক ম্যানেজমেন্ট খুলুন</string>
+    <string name="v214_action_open_battery_settings">ব্যাটারি সেটিংস খুলুন</string>
+    <string name="v214_safe_list_badge">নিরাপদ তালিকা</string>
+
+    <!-- Cap + View all + bulk Fix all (Jit 10:50) -->
+    <string name="v214_showing_count_fmt">%2$dটি হুমকির মধ্যে %1$dটি দেখানো হচ্ছে</string>
+    <string name="v214_view_all_threats_fmt">সব %1$dটি হুমকি দেখুন</string>
+    <string name="v214_all_threats_title">সব হুমকি</string>
+    <string name="v214_all_threats_count_fmt">%1$dটি হুমকিতে নজর দেওয়া দরকার</string>
+    <string name="v214_all_threats_empty">এখন কোনো হুমকি নেই। আবার যাচাই করতে স্ক্যান চালান।</string>
+</resources>

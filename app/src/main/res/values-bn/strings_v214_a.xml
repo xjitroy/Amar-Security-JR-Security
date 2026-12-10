@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 (Worker A): Background Apps selector/header fix,
+     No-Shizuku mode guidance, availability reasons. -->
+<resources>
+    <string name="v214_battery_tier0_banner">সরাসরি নিয়ন্ত্রণে Shizuku লাগে। না থাকলে ধাপ দেখতে বৃত্তে ট্যাপ করুন, তারপর সিস্টেম ব্যাটারি সেটিংসে মোড বদলান। বৃত্ত Android-এর পড়তে দেওয়া অবস্থা দেখায় (Restricted = Disable, Unrestricted = Allow; বৃত্ত নেই = পড়া যায়নি)।</string>
+    <string name="v214_battery_guide_title">%1$s — %2$s</string>
+    <string name="v214_battery_guide_disable">পরের স্ক্রিনে Battery-তে ট্যাপ করে Restricted বাছুন। %1$s ব্যাকগ্রাউন্ডে চলবে না; মেসেজ দেরিতে আসতে পারে।</string>
+    <string name="v214_battery_guide_smart">পরের স্ক্রিনে Battery-তে ট্যাপ করে Optimized বাছুন। Android %1$s-কে ব্যাকগ্রাউন্ডে পরিচালনা করবে (ডিফল্ট)।</string>
+    <string name="v214_battery_guide_allow">পরের স্ক্রিনে Battery-তে ট্যাপ করে Unrestricted বাছুন। %1$s সবসময় ব্যাকগ্রাউন্ডে চলতে পারবে — মেসেজিং, কল ও অ্যালার্মের জন্য সেরা।</string>
+    <string name="v214_battery_guide_common">Android এই পছন্দগুলোকে Restricted, Optimized ও Unrestricted বলে (Xiaomi-তে: Restrict background activity, Battery saver, No restrictions)। কিছু ফোনে শব্দ একটু আলাদা হতে পারে — সবচেয়ে কাছেরটি বাছুন। এখানে ফিরে এলে বৃত্ত আসল সেটিং অনুযায়ী বদলে যাবে।</string>
+    <string name="v214_battery_guide_already">%1$s ইতিমধ্যে %2$s-এ সেট করা আছে। বদলাতে চাইলেই সেটিংস খুলুন।</string>
+    <string name="v214_battery_guide_unreadable">এই ফোনে Amar %1$s-এর বর্তমান ব্যাটারি মোড পড়তে পারে না, তাই কোনো বৃত্ত নির্বাচিত দেখানো হচ্ছে না।</string>
+    <string name="v214_battery_unchangeable_system">এই ফোনে বদলানো যায় না — মূল সিস্টেম অ্যাপ; Android এর জন্য ব্যাটারি মোড দেয় না।</string>
+    <string name="v214_battery_unchangeable_persistent">এই ফোনে বদলানো যায় না — সবসময় চলমান সিস্টেম অ্যাপ।</string>
+    <string name="v214_battery_unchangeable_owner">এই ফোনে বদলানো যায় না — ডিভাইস পরিচালনার অ্যাপ; এর ব্যাকগ্রাউন্ড চলা সুরক্ষিত।</string>
+    <string name="v214_battery_unchangeable_role">এখানে বদলানো যায় না — ডিফল্ট ফোন অ্যাপ (হোম, ডায়ালার, SMS বা কীবোর্ড); কল ও মেসেজ চালু রাখতে এর ব্যাকগ্রাউন্ড চলা সুরক্ষিত।</string>
+    <string name="v214_battery_unchangeable_exempt">এই ফোনে বদলানো যায় না — Android এই অ্যাপকে সবসময় চলতে দেয় (নির্দিষ্ট ব্যাটারি ছাড়)।</string>
+    <string name="v214_battery_unchangeable_generic">এই ফোনে বদলানো যায় না।</string>
+    <string name="v214_empty_filter_unreadable">এই ফোনে Amar এই অ্যাপগুলোর ব্যাটারি মোড পড়তে পারে না, তাই এই ফিল্টার যাচাই করা যায় না। সব অ্যাপ দেখতে “সব” বাছুন।</string>
+    <string name="v214_battery_tier0_hint_line">ধাপ দেখতে বৃত্তে ট্যাপ করুন</string>
+    <string name="v214_state_on">চালু</string>
+    <string name="v214_state_off">বন্ধ</string>
+    <plurals name="v214_system_hidden_count">
+        <item quantity="one">%1$dটি সিস্টেম উপাদান লুকানো</item>
+        <item quantity="other">%1$dটি সিস্টেম উপাদান লুকানো</item>
+    </plurals>
+    <plurals name="v214_system_shown_count">
+        <item quantity="one">%1$dটি সিস্টেম উপাদান দেখানো হচ্ছে</item>
+        <item quantity="other">%1$dটি সিস্টেম উপাদান দেখানো হচ্ছে</item>
+    </plurals>
+    <string name="v214_usage_today_fmt">আজ %1$s ব্যবহার</string>
+    <string name="v214_usage_none_today">আজ ব্যবহার হয়নি</string>
+    <string name="v214_battery_badge_fmt">%1$s%% · BG %2$s%% · FG %3$s%% · %4$d দিন</string>
+    <string name="v214_battery_badge_desc">ব্যাটারি ব্যবহার পূর্ণ চার্জের %1$s শতাংশ: ব্যাকগ্রাউন্ড %2$s শতাংশ, ফোরগ্রাউন্ড %3$s শতাংশ, %4$d দিনের গড়</string>
+    <string name="v214_battery_badge_desc_estimated">আনুমানিক ব্যাটারি ব্যবহার পূর্ণ চার্জের %1$s শতাংশ: ব্যাকগ্রাউন্ড %2$s শতাংশ, ফোরগ্রাউন্ড %3$s শতাংশ, %4$d দিনের গড়</string>
+</resources>

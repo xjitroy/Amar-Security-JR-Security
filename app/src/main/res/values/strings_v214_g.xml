@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 (Worker G): proactive defect audit — plain-language
+     state/error copy, localized scan phases, deduped status text. -->
+<resources>
+    <string name="v214g_scan_listing">Listing apps…</string>
+    <string name="v214g_scan_reading_perms">Reading app permissions…</string>
+    <string name="v214g_scan_offline">Checking against the malware database…</string>
+    <string name="v214g_scan_offline_fmt">Checking against the malware database… %1$d/%2$d</string>
+    <string name="v214g_dns_applied_unverified">Applied, but Amar could not confirm it yet. Check the setting below.</string>
+    <string name="v214g_dns_failed_generic">The DNS change could not be completed. Try again.</string>
+    <string name="v214g_dns_automatic_note">Automatic needs no hostname to copy.</string>
+    <string name="v214g_hostname_copied">Hostname copied</string>
+    <string name="v214g_feed_view_source">View source</string>
+    <string name="v214g_feed_failed_server">The source server did not answer. Amar will try again automatically.</string>
+    <string name="v214g_feed_failed_empty">The downloaded list was empty, so Amar kept the previous data.</string>
+    <string name="v214g_feed_failed_incomplete">The downloaded list looked incomplete, so Amar kept the previous data.</string>
+    <string name="v214g_feed_failed_connection">Could not download. Check your internet connection; Amar will try again automatically.</string>
+    <string name="v214g_db_update_failed_plain">The last update did not finish. Your current database is still protecting you — tap Update to try again.</string>
+    <string name="v214g_dbip_credit">Country lookup data: DB-IP (free licence CC BY 4.0)</string>
+    <string name="v214g_vpn_failed_generic">The VPN could not start. Check your internet connection and try again.</string>
+    <string name="v214g_vpn_failed_no_country">Choose a country first, then tap Connect.</string>
+    <string name="v214g_vpn_failed_consent">Android needs your VPN approval first. Tap Connect and approve the request.</string>
+    <string name="v214g_vpn_failed_service">The VPN service could not start. Try again; if it keeps failing, restart the phone.</string>
+    <string name="v214g_score_chip_fmt">%1$d/100</string>
+    <string name="v214g_smartrun_scanning">Scanning…</string>
+    <string name="v214g_pd_error_start_plain">The wipe could not start. Close other heavy apps and try again.</string>
+    <string name="v214g_pd_error_run_plain">The wipe stopped early. Temporary files were removed; you can run it again.</string>
+    <string name="v214g_history_open_cd">Open details</string>
+</resources>

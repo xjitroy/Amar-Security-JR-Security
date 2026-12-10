@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.3 Worker E2: Halo / Orbit / Classic design system.
+         Halo is the default design; Classic keeps the v2.1.2 mint
+         dashboard and its strings untouched. -->
+
+    <!-- Score ring center sub-line while scanning. -->
+    <string name="v213e_ring_checking_sub">Checking app security</string>
+
+    <!-- Smart Scan button states (Halo/Orbit). -->
+    <string name="v213e_start_smart_scan">Start Smart Scan</string>
+    <string name="v213e_scan_again">Scan again</string>
+    <string name="v213e_cancel_scan">Cancel scan</string>
+    <string name="v213e_offline_scan_available">Offline scan available</string>
+
+    <!-- Scan-meta pill under the ring. -->
+    <string name="v213e_apps_checked_fmt">%1$d / %2$d apps checked</string>
+    <string name="v213e_last_checked_fmt">%1$d apps checked · %2$s</string>
+    <string name="v213e_ready_to_scan">Ready to scan</string>
+
+    <!-- Findings line (red = malware, amber = warnings, green = clean). -->
+    <plurals name="v213e_finding_malware">
+        <item quantity="one">%1$d malware threat to review</item>
+        <item quantity="other">%1$d malware threats to review</item>
+    </plurals>
+    <plurals name="v213e_finding_warnings">
+        <item quantity="one">%1$d finding to review</item>
+        <item quantity="other">%1$d findings to review</item>
+    </plurals>
+    <string name="v213e_finding_clean">No threats found</string>
+    <string name="v213e_finding_scanning_none">No threats found yet</string>
+    <string name="v213e_finding_never">No scan results yet</string>
+    <string name="v213e_finding_partial_none">No threats in the apps checked so far</string>
+
+    <!-- Threats summary card (under the tabs). -->
+    <plurals name="v213e_summary_malware_title">
+        <item quantity="one">%1$d malware threat needs review</item>
+        <item quantity="other">%1$d malware threats need review</item>
+    </plurals>
+    <plurals name="v213e_summary_warnings_title">
+        <item quantity="one">%1$d finding needs review</item>
+        <item quantity="other">%1$d findings need review</item>
+    </plurals>
+    <string name="v213e_summary_review_sub">Review the evidence before taking action.</string>
+    <string name="v213e_summary_scanning_sub">Scan in progress · Results are not final</string>
+    <string name="v213e_summary_protected_title">You are protected</string>
+    <string name="v213e_summary_protected_sub">The last scan found no threats.</string>
+    <string name="v213e_summary_never_title">No results yet</string>
+    <string name="v213e_summary_never_sub">Start a Smart Scan to check your apps.</string>
+
+    <!-- Header shield button (opens the threats tabs). -->
+    <string name="v213e_open_threats_desc">Open threats and history</string>
+
+    <!-- Tab footer links + short empty states. -->
+    <string name="v213e_view_all_non_threats">Open Trusted apps</string>
+    <string name="v213e_view_all_history">Open History</string>
+    <string name="v213e_non_threats_tab_empty">No trusted apps yet.</string>
+    <string name="v213e_history_tab_empty">No detections yet.</string>
+
+    <!-- Device controls. -->
+    <string name="v213e_device_controls">Device controls</string>
+    <string name="v213e_tools_count_fmt">%1$d tools</string>
+    <string name="v213e_tool_notif_sub">Manage alerts</string>
+    <string name="v213e_tool_battery_sub">Battery control</string>
+    <string name="v213e_tool_data_sub">Data access</string>
+    <string name="v213e_tool_tracking_sub">Network activity</string>
+    <string name="v213e_tool_dns_sub">DNS settings</string>
+    <string name="v213e_tool_auto_sub">Scan schedule</string>
+
+    <!-- Live status tags. -->
+    <string name="v213e_tag_limited">Limited</string>
+    <string name="v213e_tag_all_on">All on</string>
+    <string name="v213e_tag_smart">Smart</string>
+    <string name="v213e_tag_auto">Auto</string>
+    <string name="v213e_tag_auto_next_fmt">Auto · %1$s</string>
+    <plurals name="v213e_tag_off_count">
+        <item quantity="one">%1$d off</item>
+        <item quantity="other">%1$d off</item>
+    </plurals>
+    <plurals name="v213e_tag_restricted_count">
+        <item quantity="one">%1$d restricted</item>
+        <item quantity="other">%1$d restricted</item>
+    </plurals>
+
+    <!-- Advanced tools. -->
+    <string name="v213e_advanced_tools">Advanced tools</string>
+    <string name="v213e_pd_sub">Erases already-deleted data forever</string>
+    <string name="v213e_vpn_off_sub">Choose country · Off</string>
+    <string name="v213e_vpn_on_fmt">On · %1$s</string>
+    <string name="v213e_vpn_selected_fmt">%1$s · Off</string>
+
+    <!-- Offline database line + footer. -->
+    <string name="v213e_db_line_fmt">%1$s offline signatures · Updated %2$s</string>
+    <string name="v213e_footer_line">On-device processing · No account · No ads</string>
+
+    <!-- Settings: dashboard design picker. -->
+    <string name="v213e_design_title">Dashboard design</string>
+    <string name="v213e_design_sub">Applies instantly — no restart.</string>
+    <string name="v213e_design_halo">Halo</string>
+    <string name="v213e_design_halo_sub">Double-ring orbs · 2-column tools</string>
+    <string name="v213e_design_orbit">Orbit</string>
+    <string name="v213e_design_orbit_sub">Single-ring orbs · 3-column tools</string>
+    <string name="v213e_design_classic">Classic</string>
+    <string name="v213e_design_classic_sub">The v2.1.2 mint glass design</string>
+    <string name="v213e_design_selected_desc">Selected design: %1$s</string>
+    <string name="v213e_dynamic_classic_note">Material You applies to Classic only.</string>
+</resources>

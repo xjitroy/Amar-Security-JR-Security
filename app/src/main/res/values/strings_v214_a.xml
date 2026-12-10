@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 (Worker A): Background Apps selector/header fix,
+     No-Shizuku mode guidance, availability reasons. -->
+<resources>
+    <string name="v214_battery_tier0_banner">Direct control needs Shizuku. Without it, tap a circle for steps, then change the mode in system battery settings. Circles show the state Android lets Amar read (Restricted = Disable, Unrestricted = Allow; no circle = unreadable).</string>
+    <string name="v214_battery_guide_title">%1$s — %2$s</string>
+    <string name="v214_battery_guide_disable">On the next screen, tap Battery, then choose Restricted. %1$s will not run in the background; messages may arrive late.</string>
+    <string name="v214_battery_guide_smart">On the next screen, tap Battery, then choose Optimized. Android manages %1$s in the background (the default).</string>
+    <string name="v214_battery_guide_allow">On the next screen, tap Battery, then choose Unrestricted. %1$s can always run in the background — best for messaging, calls and alarms.</string>
+    <string name="v214_battery_guide_common">Android names these choices Restricted, Optimized and Unrestricted (on Xiaomi: Restrict background activity, Battery saver, No restrictions). Some phones word them a little differently — pick the closest match. When you come back here, the circle updates to the real setting.</string>
+    <string name="v214_battery_guide_already">%1$s is already set to %2$s. Open settings only if you want to change it.</string>
+    <string name="v214_battery_guide_unreadable">This phone does not let Amar read %1$s\'s current battery mode, so no circle is shown as selected.</string>
+    <string name="v214_battery_unchangeable_system">Cannot be changed on this phone — core system app; Android offers no battery modes for it.</string>
+    <string name="v214_battery_unchangeable_persistent">Cannot be changed on this phone — always-running system app.</string>
+    <string name="v214_battery_unchangeable_owner">Cannot be changed on this phone — device management app; its background running is protected.</string>
+    <string name="v214_battery_unchangeable_role">Cannot be changed here — default phone app (home, dialer, SMS or keyboard); its background running is protected so calls and messages keep working.</string>
+    <string name="v214_battery_unchangeable_exempt">Cannot be changed on this phone — Android always lets this app run (fixed battery exemption).</string>
+    <string name="v214_battery_unchangeable_generic">Cannot be changed on this phone.</string>
+    <string name="v214_empty_filter_unreadable">Amar cannot read these apps\' battery modes on this phone, so this filter cannot be checked. Choose “All” to see every app.</string>
+    <string name="v214_battery_tier0_hint_line">Tap a circle for guided steps</string>
+    <string name="v214_state_on">On</string>
+    <string name="v214_state_off">Off</string>
+    <plurals name="v214_system_hidden_count">
+        <item quantity="one">%1$d system component hidden</item>
+        <item quantity="other">%1$d system components hidden</item>
+    </plurals>
+    <plurals name="v214_system_shown_count">
+        <item quantity="one">Showing %1$d system component</item>
+        <item quantity="other">Showing %1$d system components</item>
+    </plurals>
+    <string name="v214_usage_today_fmt">Used %1$s today</string>
+    <string name="v214_usage_none_today">Not used today</string>
+    <string name="v214_battery_badge_fmt">%1$s%% · BG %2$s%% · FG %3$s%% · %4$dd</string>
+    <string name="v214_battery_badge_desc">Battery use %1$s percent of a full charge: background %2$s percent, foreground %3$s percent, %4$d day average</string>
+    <string name="v214_battery_badge_desc_estimated">Estimated battery use %1$s percent of a full charge: background %2$s percent, foreground %3$s percent, %4$d day average</string>
+</resources>

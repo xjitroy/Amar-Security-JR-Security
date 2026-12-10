@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AmarSecurity" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:statusBarColor">@color/splash_background</item>
+        <item name="android:navigationBarColor">@color/splash_background</item>
+        <!-- Android 12+ SplashScreen API: same background as the in-app intro
+             and the dashboard's BrandDark, with a dedicated safe-zone splash
+             icon (see drawable/ic_splash_icon.xml) so the handoff into
+             SplashOverlay is continuous: no double-splash, no icon jump. -->
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+    </style>
+</resources>

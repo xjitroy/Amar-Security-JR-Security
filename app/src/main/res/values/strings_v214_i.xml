@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 Worker I: History redesign strings. -->
+<resources>
+    <!-- Date group headers -->
+    <string name="v214i_history_today">Today</string>
+    <string name="v214i_history_yesterday">Yesterday</string>
+
+    <!-- Filter chips -->
+    <string name="v214i_filter_all">All</string>
+    <string name="v214i_filter_malware">Malware</string>
+    <string name="v214i_filter_warnings">Warnings</string>
+    <string name="v214i_filter_resolved">Closed</string>
+    <string name="v214i_history_filter_empty">Nothing in this list yet.</string>
+    <string name="v214i_show_all">Show all</string>
+
+    <!-- Status chips -->
+    <string name="v214i_outcome_resolved">Resolved</string>
+    <!-- Deleted/Contained chips reuse Worker H's v214h_outcome_* strings. -->
+    <string name="v214i_outcome_marked_non_threat">Trusted</string>
+    <string name="v214i_outcome_kept_safe">Kept safe</string>
+    <string name="v214i_outcome_allowed">Allowed</string>
+    <string name="v214i_outcome_checked_safe">Safe</string>
+
+    <!-- Row meta is time-only (I-1): the status chip states the outcome, so no verb strings. -->
+
+    <!-- Simple score effect -->
+    <string name="v214i_points_deducted_fmt">−%1$d points</string>
+    <string name="v214i_points_restored">Points restored</string>
+
+    <!-- Finding line: plain label + plain capability -->
+    <string name="v214i_finding_with_cap_fmt">%1$s: %2$s</string>
+    <string name="v214i_finding_allowed_fmt">Allowed risky connection · %1$s</string>
+    <string name="v214i_finding_checked_new">New app checked · Safe</string>
+    <string name="v214i_finding_checked_update">App update checked · Safe</string>
+    <string name="v214i_revoke_allow">Block again</string>
+    <string name="v214i_revoke_failed">Could not block this connection again. It is still allowed.</string>
+
+    <!-- Status badge content descriptions -->
+    <string name="v214i_badge_deleted_cd">Deleted by Danger Mode</string>
+    <string name="v214i_badge_contained_cd">Contained by Danger Mode</string>
+    <string name="v214i_badge_kept_safe_cd">Kept safe by your Safe List</string>
+
+    <string name="v214i_badge_allowed_cd">Risky connection allowed by you</string>
+
+    <!-- Recorded-details outcome line for a Kept safe record -->
+    <string name="v214i_detail_kept_safe">This app is on your Safe List, so this permission finding is kept as information only — no danger, no score deduction.</string>
+    <string name="v214i_detail_allowed_fmt">You allowed this risky connection on %1$s. It stays allowed until you block it again from History or the network screen.</string>
+    <string name="v214i_badge_checked_safe_cd">Checked — nothing risky found</string>
+    <string name="v214i_check_title_new">New app checked</string>
+    <string name="v214i_check_title_update">App update checked</string>
+    <string name="v214i_check_reason">No malware or risky permissions were found in this check.</string>
+    <string name="v214i_detail_checked_safe_fmt">Amar Security checked this app on %1$s and found nothing risky.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#101715</color>
+    <!-- Splash background = BrandDark (#0B1210, see GlassTheme.kt) so the
+         system splash, the in-app intro and the dark dashboard share one
+         colour: no flash or colour step at either handoff. -->
+    <color name="splash_background">#0B1210</color>
+</resources>

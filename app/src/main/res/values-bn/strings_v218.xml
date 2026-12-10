@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.8 Permanent Delete (Jit, 9 Dec 2026 22:04 IST) -->
+    <string name="v218_pd_dash_sub">আগে মোছা ডেটা চিরতরে মুছে দেয়</string>
+    <string name="v218_pd_dash_tag">ফাইল নিরাপদ</string>
+    <string name="v218_pd_safe_line">আপনার বর্তমান ফাইল নিরাপদ — এখন যা আছে তার কিছুই মোছা হবে না।</string>
+    <string name="v218_pd_erased_line">আগে মোছা ডেটা স্থায়ীভাবে মুছে যাবে এবং আর কখনোই ফেরত পাওয়া যাবে না।</string>
+    <string name="v218_pd_how_title">কীভাবে কাজ করে</string>
+    <string name="v218_pd_how_1">আপনি আগে যেসব জিনিস মুছেছেন, সেগুলোর ফেলে যাওয়া স্টোরেজ জায়গা খুঁজে বের করে।</string>
+    <string name="v218_pd_how_2">সেই জায়গা গভীরভাবে বারবার ওভাররাইট করে, যাতে পুরনো ডেটা চিরতরে শেষ হয়ে যায়।</string>
+    <string name="v218_pd_how_3">এরপর ওই মোছা জিনিসগুলো আর কখনোই ফেরত আনা যাবে না — কারো পক্ষেই নয়।</string>
+    <string name="v218_pd_how_4">আপনার বর্তমান ফাইল, ছবি ও অ্যাপ কখনোই ছোঁয়া হয় না।</string>
+    <string name="v218_scan_resumed_fmt">আবার চালু হওয়া স্ক্যান — %1$d/%2$d অ্যাপ</string>
+    <string name="v218_scan_notif_progress_fmt">%1$d%% সম্পূর্ণ · %2$d/%3$d অ্যাপ</string>
+    <string name="v218_scan_notif_resumed_fmt">আবার চালু হওয়া স্ক্যান · %1$d%% সম্পূর্ণ · %2$d/%3$d অ্যাপ</string>
+    <string name="v218_scan_complete_safe_title">স্ক্যান শেষ — সুরক্ষিত</string>
+    <string name="v218_scan_complete_safe_body_fmt">%1$dটি অ্যাপ যাচাই করা হয়েছে। কোনো হুমকি পাওয়া যায়নি।</string>
+    <string name="v218_scan_complete_danger_title">স্ক্যান শেষ — ব্যবস্থা দরকার</string>
+    <plurals name="v218_scan_complete_danger_body">
+        <item quantity="one">%1$dটি হুমকিতে মনোযোগ দরকার। দেখতে ট্যাপ করুন।</item>
+        <item quantity="other">%1$dটি হুমকিতে মনোযোগ দরকার। দেখতে ট্যাপ করুন।</item>
+    </plurals>
+</resources>

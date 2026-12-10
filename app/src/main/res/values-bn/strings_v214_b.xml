@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.4 Worker B: reversible bulk selection + usage ranking. -->
+    <string name="v214_mode_restrict">সীমাবদ্ধ করুন</string>
+    <string name="v214_mode_allow">অনুমতি দিন</string>
+    <string name="v214_mode_turn_off">বন্ধ করুন</string>
+    <string name="v214_mode_turn_on">চালু করুন</string>
+    <string name="v214_reason_already_allowed">ইতিমধ্যে অনুমোদিত — বদলানোর কিছু নেই</string>
+    <string name="v214_reason_already_on">ইতিমধ্যে চালু — বদলানোর কিছু নেই</string>
+    <string name="v214_restrict_again">আবার সীমাবদ্ধ করুন</string>
+    <string name="v214_turn_off_again">আবার বন্ধ করুন</string>
+    <plurals name="v214_data_restore_button">
+        <item quantity="one">1টি অ্যাপকে অনুমতি দিন</item>
+        <item quantity="other">%dটি অ্যাপকে অনুমতি দিন</item>
+    </plurals>
+    <plurals name="v214_data_restore_title">
+        <item quantity="one">1টি অ্যাপের ব্যাকগ্রাউন্ড ডেটা অনুমোদন করবেন?</item>
+        <item quantity="other">%dটি অ্যাপের ব্যাকগ্রাউন্ড ডেটা অনুমোদন করবেন?</item>
+    </plurals>
+    <string name="v214_data_restore_body">নির্বাচিত অ্যাপগুলির ব্যাকগ্রাউন্ড ডেটা আবার অনুমোদিত হবে, এবং প্রতিটি অ্যাপ পরিবর্তনের পর যাচাই করা হবে।</string>
+    <plurals name="v214_notif_restore_button">
+        <item quantity="one">1টি অ্যাপ চালু করুন</item>
+        <item quantity="other">%dটি অ্যাপ চালু করুন</item>
+    </plurals>
+    <plurals name="v214_notif_restore_title">
+        <item quantity="one">1টি অ্যাপের নোটিফিকেশন চালু করবেন?</item>
+        <item quantity="other">%dটি অ্যাপের নোটিফিকেশন চালু করবেন?</item>
+    </plurals>
+    <string name="v214_notif_restore_body">নির্বাচিত অ্যাপগুলির নোটিফিকেশন আবার চালু হবে, এবং প্রতিটি অ্যাপ পরিবর্তনের পর যাচাই করা হবে।</string>
+    <string name="v214_walkthrough_data_restore_body">প্রতিটি অ্যাপ খুলুন, Mobile data &amp; Wi-Fi-তে ট্যাপ করুন (Vivo-তে: Network management), Background data use চালু করুন, তারপর Done টিক দিন।</string>
+    <string name="v214_walkthrough_notif_restore_body">প্রতিটি অ্যাপ খুলুন, Notifications-এ ট্যাপ করুন, Allow notifications চালু করুন, তারপর Done টিক দিন।</string>
+    <string name="v214_used_today_fmt">আজ %1$s ব্যবহার</string>
+    <string name="v214_duration_hm_fmt">%1$d ঘণ্টা %2$d মিনিট</string>
+    <string name="v214_duration_h_fmt">%1$d ঘণ্টা</string>
+    <string name="v214_duration_m_fmt">%1$d মিনিট</string>
+    <string name="v214_ranking_note">দৈনিক ব্যবহার বেশি এমন অ্যাপ আগে</string>
+    <string name="v214_badge_per_day_fmt">%1$s/দিন</string>
+    <string name="v214_badge_approx_fmt">≈ %1$s</string>
+    <string name="v214_window_avg_fmt">%1$d দিনের গড়</string>
+    <string name="v214_badge_notif_desc_fmt">প্রতিদিন %1$sটি নোটিফিকেশন, %2$d দিনের গড়</string>
+    <string name="v214_badge_data_desc_fmt">প্রতিদিন %1$s ব্যাকগ্রাউন্ড ডেটা, %2$d দিনের গড়</string>
+</resources>

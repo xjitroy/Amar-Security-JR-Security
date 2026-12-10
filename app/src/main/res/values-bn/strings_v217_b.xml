@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2.1.7 Problem 3/5: simple dashboard status + protections + scan control (BN). -->
+<resources>
+    <string name="v217_status_protected">সুরক্ষিত</string>
+    <string name="v217_status_action_needed">ব্যবস্থা নেওয়া দরকার</string>
+    <string name="v217_status_scanning">স্ক্যান চলছে…</string>
+    <string name="v217_status_not_scanned">এখনো স্ক্যান হয়নি</string>
+    <string name="v217_stop_scan">স্ক্যান বন্ধ করুন</string>
+    <string name="v217_checking_app_fmt">%1$s পরীক্ষা করা হচ্ছে…</string>
+    <string name="v217_checking_new_app">নতুন অ্যাপ পরীক্ষা করা হচ্ছে…</string>
+    <string name="v217_stop_check">বন্ধ করুন</string>
+    <string name="v217_protections_title">সুরক্ষা ব্যবস্থা</string>
+    <string name="v217_needs_attention_title">আপনার মনোযোগ দরকার</string>
+    <string name="v217_network_protection">নেটওয়ার্ক সুরক্ষা</string>
+    <string name="v217_network_protection_sub">ওয়েবসাইট পরীক্ষা করে বিপজ্জনক সাইট বন্ধ করে</string>
+    <string name="v217_protection_row_desc_fmt">%1$s। %2$s</string>
+</resources>

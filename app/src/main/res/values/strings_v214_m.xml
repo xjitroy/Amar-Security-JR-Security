@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 Worker M: install checks, island Safe result, exact settings guidance. -->
+<resources>
+    <!-- Install-check result notifications -->
+    <string name="v214m_install_channel_name">App install checks</string>
+    <string name="v214m_install_channel_desc">Result of each new or updated app check</string>
+    <string name="v214m_install_safe_title_fmt">%1$s is safe</string>
+    <string name="v214m_install_safe_new_body">New app checked. No malware or risky permissions were found.</string>
+    <string name="v214m_install_safe_update_body">Updated app checked. No malware or risky permissions were found.</string>
+    <string name="v214m_install_safe_permission_body">Permission change checked. No malware or risky permissions were found.</string>
+    <string name="v214m_install_attention_title_fmt">%1$s still needs attention</string>
+    <plurals name="v214m_install_attention_body">
+        <item quantity="one">%1$d issue still needs your attention. Tap to review it.</item>
+        <item quantity="other">%1$d issues still need your attention. Tap to review them.</item>
+    </plurals>
+
+    <!-- Brief Safe island transient -->
+    <string name="v214m_island_safe_text">Checked — no threats found</string>
+    <string name="v214m_island_safe_short">Safe</string>
+
+    <!-- Run-history labels for targeted install checks -->
+    <string name="v214m_run_new_app_check">New app check</string>
+    <string name="v214m_run_update_check">Update check</string>
+    <string name="v214m_run_permission_check">Permission check</string>
+
+    <!-- Guided Private DNS path when Shizuku cannot set it automatically -->
+    <string name="v214m_dns_guided_fmt">Private DNS hostname copied: %1$s. Paste it on the Private DNS screen that just opened, then choose Save.</string>
+    <string name="v214m_dns_guided_network_fmt">Network &amp; internet opened. Tap Private DNS there, choose “Private DNS provider hostname”, paste %1$s, then Save. The hostname is copied.</string>
+    <string name="v214m_dns_open_failed_fmt">Could not open the exact Private DNS screen on this phone. Hostname copied: %1$s. Open Settings → Network &amp; internet → Private DNS, choose “Private DNS provider hostname”, paste it, then Save.</string>
+    <string name="v214m_dns_auto_failed_guided_fmt">Automatic DNS set did not finish, so the exact Private DNS screen was opened instead. Hostname copied: %1$s. Paste it there, then choose Save.</string>
+    <string name="v214m_dns_guided_automatic">Private DNS screen opened. Choose “Automatic” there, then return here.</string>
+    <string name="v214m_dns_guided_network_automatic">Network &amp; internet opened. Tap Private DNS there and choose “Automatic”.</string>
+    <string name="v214m_dns_open_failed_automatic">Could not open the exact Private DNS screen on this phone. Open Settings → Network &amp; internet → Private DNS and choose “Automatic”.</string>
+    <string name="v214m_dns_auto_failed_guided_automatic">Automatic DNS set did not finish, so the Private DNS screen was opened instead. Choose “Automatic” there.</string>
+    <string name="v214m_dns_auto_failed_network_fmt">Automatic DNS set did not finish. Network &amp; internet opened instead: tap Private DNS, choose “Private DNS provider hostname”, paste %1$s, then Save. The hostname is copied.</string>
+    <string name="v214m_dns_auto_failed_network_automatic">Automatic DNS set did not finish. Network &amp; internet opened instead: tap Private DNS and choose “Automatic”.</string>
+</resources>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.3 Worker B: unified scheduling + Automatic protection -->
+    <string name="v213_protection_on_title">Automatic protection is on</string>
+    <string name="v213_protection_how_title">How automatic protection works</string>
+    <string name="v213_protection_how_body">Full scans run on your schedule (Settings → Automatic full scan). New installs, downloads and permission changes are checked at once.</string>
+    <string name="v213_next_full_scan_fmt">Next automatic full scan: every %1$d days · %2$s</string>
+    <string name="v213_full_scan_due_fmt">Automatic full scan (every %1$d days) is due — it will run shortly.</string>
+    <string name="v213_scanning_now">Scanning now…</string>
+    <string name="v213_dashboard_summary_next_fmt">Next automatic full scan: %1$s</string>
+    <string name="v213_dashboard_summary_due">Automatic full scan due</string>
+
+    <!-- Run history -->
+    <string name="v213_run_manual_full">Manual full scan</string>
+    <string name="v213_run_automatic_full">Automatic full scan</string>
+    <string name="v213_run_full">Full scan</string>
+    <string name="v213_run_targeted">Targeted check</string>
+    <string name="v213_run_auto_removal">Automatic malware removal</string>
+    <plurals name="v213_apps_checked">
+        <item quantity="one">%1$d app checked</item>
+        <item quantity="other">%1$d apps checked</item>
+    </plurals>
+    <string name="v213_run_clean">No threats found</string>
+    <string name="v213_run_failed">Scan failed</string>
+    <string name="v213_run_cancelled">Scan cancelled</string>
+    <string name="v213_run_removed">Threat removed</string>
+    <string name="v213_run_contained">Threat contained</string>
+    <string name="v213_run_needs_confirmation">Needs your confirmation</string>
+    <string name="v213_run_skipped">Skipped</string>
+    <string name="v213_run_removal_failed">Removal failed</string>
+
+    <!-- Recorded threat details (history / deep links) -->
+    <string name="v213_detail_resolved_fmt">Resolved %1$s. Recorded evidence from detection time.</string>
+    <string name="v213_detail_ignored">You ignored this detection. Recorded evidence from detection time.</string>
+    <string name="v213_detail_non_threat">Trusted by you. Recorded evidence from detection time.</string>
+    <string name="v213_detail_recorded_fmt">Last detected %1$s. Run a scan to check its current state.</string>
+    <string name="v213_detail_app_gone">This app is no longer installed on this phone.</string>
+</resources>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Amar Security v2.1.4 (Worker J): Safe List — keep apps outside the Danger Zone. -->
+<resources>
+    <string name="v214j_title">Keep these apps safe</string>
+    <string name="v214j_empty_line">Apps you add here are left untouched by Danger Mode and never lose score points for permission warnings.</string>
+    <plurals name="v214j_summary">
+        <item quantity="one">%1$d app kept safe</item>
+        <item quantity="other">%1$d apps kept safe</item>
+    </plurals>
+    <string name="v214j_choose_button">Choose apps</string>
+
+    <string name="v214j_picker_title">Keep these apps safe</string>
+    <string name="v214j_picker_subtitle">Safe apps are left untouched by Danger Mode. Malware is never kept safe — a malware match is still deleted.</string>
+    <string name="v214j_search_placeholder">Search apps</string>
+    <string name="v214j_show_system">Show system apps</string>
+    <string name="v214j_add">Keep safe</string>
+    <string name="v214j_remove">Remove</string>
+    <string name="v214j_remove_cd">Remove %1$s from the safe list</string>
+    <string name="v214j_malware_warning">Matches the malware database — Danger Mode will still delete it.</string>
+    <string name="v214j_malware_badge">Malware match</string>
+    <string name="v214j_system_app">System app</string>
+    <string name="v214j_picker_empty">No apps match your search.</string>
+    <string name="v214j_picker_loading">Loading apps…</string>
+    <string name="v214j_done">Done</string>
+    <string name="v214j_load_failed">Could not load the app list. Try again.</string>
+    <string name="v214j_retry">Try again</string>
+    <string name="v214j_cannot_keep_safe">Cannot be kept safe</string>
+    <string name="v214j_cannot_keep_safe_cd">%1$s matches the malware database, so it cannot be kept safe.</string>
+    <string name="v214j_show_all_fmt">Show all %1$d apps</string>
+    <string name="v214j_show_less">Show fewer</string>
+    <string name="v214j_save_failed">Could not save the safe list. Your change was undone.</string>
+
+    <string name="v214j_removed_title">No longer installed</string>
+    <string name="v214j_removed_line">These apps were uninstalled. They stay on the list in case you reinstall them.</string>
+
+    <plurals name="v214j_confirm_safe">
+        <item quantity="one">Kept safe by you: %1$d app</item>
+        <item quantity="other">Kept safe by you: %1$d apps</item>
+    </plurals>
+    <string name="v214j_malware_override_delete_fmt">%1$s was on your safe list, but malware is never kept safe — it will be deleted.</string>
+    <string name="v214j_malware_override_contain_fmt">%1$s was on your safe list, but malware is never kept safe — it will be disabled and network-blocked.</string>
+
+    <plurals name="v214j_report_safe">
+        <item quantity="one">Kept safe by you: %1$d app</item>
+        <item quantity="other">Kept safe by you: %1$d apps</item>
+    </plurals>
+    <string name="v214j_report_safe_deleted_fmt">%1$s was on your safe list — deleted as malware.</string>
+
+    <!-- Badge for safe-list info records (threat details / History). -->
+    <string name="v214j_info_badge">Kept safe by you</string>
+</resources>

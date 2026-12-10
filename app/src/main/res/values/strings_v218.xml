@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v2.1.8 Permanent Delete (Jit, 9 Dec 2026 22:04 IST): back on the
+         dashboard with a correct, plain description — NOT a file cleanup,
+         deletes nothing existing; already-deleted data is erased forever. -->
+    <string name="v218_pd_dash_sub">Erases already-deleted data forever</string>
+    <string name="v218_pd_dash_tag">Files stay safe</string>
+    <string name="v218_pd_safe_line">Your current files are safe — nothing existing will be deleted.</string>
+    <string name="v218_pd_erased_line">Already-deleted data will be erased permanently and can never be recovered.</string>
+    <string name="v218_pd_how_title">How it works</string>
+    <string name="v218_pd_how_1">Finds the storage space left behind by items you already deleted.</string>
+    <string name="v218_pd_how_2">Overwrites that space deeply, again and again, so the old data is gone for good.</string>
+    <string name="v218_pd_how_3">After this, those deleted items can never be recovered — by anyone.</string>
+    <string name="v218_pd_how_4">Your current files, photos and apps are never touched.</string>
+    <string name="v218_scan_resumed_fmt">Resumed scan — %1$d/%2$d apps</string>
+    <string name="v218_scan_notif_progress_fmt">%1$d%% complete · %2$d/%3$d apps</string>
+    <string name="v218_scan_notif_resumed_fmt">Resumed scan · %1$d%% complete · %2$d/%3$d apps</string>
+    <string name="v218_scan_complete_safe_title">Scan complete — Protected</string>
+    <string name="v218_scan_complete_safe_body_fmt">%1$d apps checked. No threats found.</string>
+    <string name="v218_scan_complete_danger_title">Scan complete — action needed</string>
+    <plurals name="v218_scan_complete_danger_body">
+        <item quantity="one">%1$d threat needs attention. Tap to review.</item>
+        <item quantity="other">%1$d threats need attention. Tap to review.</item>
+    </plurals>
+</resources>
