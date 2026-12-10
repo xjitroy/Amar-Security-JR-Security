@@ -1,0 +1,28 @@
+[package]
+name = "acp-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "acp_jni"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+acp-core = { path = "../acp-core" }
+acp-shell = { path = "../acp-shell" }
+acp-db = { path = "../acp-db" }
+acp-net = { path = "../acp-net" }
+acp-geoip = { path = "../acp-geoip" }
+acp-offline = { path = "../acp-offline" }
+acp-security = { path = "../acp-security" }
+acp-power = { path = "../acp-power" }
+acp-backup = { path = "../acp-backup" }
+jni.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+hex.workspace = true
+sha2.workspace = true

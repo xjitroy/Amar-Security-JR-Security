@@ -1,0 +1,21 @@
+   Compiling acp-net v0.1.0 (/home/hatch/workspace/goals/android-permission-manager-app/app-control-pro/crates/acp-net)
+    Finished `release` profile [optimized] target(s) in 9.18s
+     Running `target/release/examples/bench_pipeline`
+== acp-net pipeline benchmark (VM, CPU-side only) ==
+decide: miss w/ host (50k domains)                       53 ops/s  18723086.6 ns/op  300019.00 allocs/op  6877851.7 B/op
+decide: subdomain hit (late in list)                     53 ops/s  18747775.4 ns/op  300018.00 allocs/op  5999759.0 B/op
+decide: IP-only miss (2k CIDRs)                      129969 ops/s     7694.1 ns/op     0.00 allocs/op       0.0 B/op
+legacy per-packet pipeline (parse+decide+agg)            56 ops/s  17773113.9 ns/op  300056.00 allocs/op  5700796.4 B/op
+aggregator record (same flow)                       2361755 ops/s      423.4 ns/op     3.00 allocs/op      31.0 B/op
+(segment cap in use: 1200 bytes)
+downstream packetize 64KiB (seg+build)                20330 ops/s    49187.7 ns/op   166.00 allocs/op  202548.0 B/op
+   -> packetization throughput: 10659 Mbit/s of payload (CPU-side)
+seq tracker accept (1200B segments)                 8988440 ops/s      111.3 ns/op     1.00 allocs/op    1200.0 B/op
+
+== TCP window model: max per-flow throughput = window / RTT ==
+unscaled 64KiB (v2.1.2)          RTT    20ms ->     26.2 Mbit/s per flow
+unscaled 64KiB (v2.1.2)          RTT    50ms ->     10.5 Mbit/s per flow
+unscaled 64KiB (v2.1.2)          RTT   100ms ->      5.2 Mbit/s per flow
+scaled ~4MiB (v2.1.3 target)     RTT    20ms ->   1677.7 Mbit/s per flow
+scaled ~4MiB (v2.1.3 target)     RTT    50ms ->    671.1 Mbit/s per flow
+scaled ~4MiB (v2.1.3 target)     RTT   100ms ->    335.5 Mbit/s per flow
