@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dedicated Android 12+ SplashScreen icon.
+
+  An adaptive icon is masked to a circle by the SplashScreen API and shown at
+  240dp; the 72dp safe zone of the 108dp foreground canvas maps to the inner
+  160dp. The foreground (ic_splash_foreground) places the master emblem
+  entirely inside that safe zone, so nothing is cropped. The background is
+  exactly @color/splash_background, identical to windowSplashScreenBackground,
+  so the circular mask edge is invisible. The in-app intro (SplashOverlay)
+  starts the emblem at the same effective 160dp, screen-centred, so the
+  system-splash -> intro handoff has no size or position jump.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/splash_background" />
+    <foreground android:drawable="@drawable/ic_splash_foreground" />
+</adaptive-icon>

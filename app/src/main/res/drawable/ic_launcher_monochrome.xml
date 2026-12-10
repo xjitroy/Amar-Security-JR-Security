@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome themed icon: shield silhouette with inner 'A' & keyhole inside safe zone -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,26 L75,34.5 L75,52.5 C75,66.2 66.0,76.8 54,82 C42.0,76.8 33,66.2 33,52.5 L33,34.5 Z M54,36.5 L42.5,63 L48.2,63 L50.8,56.5 L57.2,56.5 L59.8,63 L65.5,63 Z M54,44.2 L56.0,51.2 L52.0,51.2 Z M54,59.5 C51.9,59.5 50.3,61.1 50.3,63.2 C50.3,64.6 51.1,65.8 52.2,66.4 L51.4,72 L56.6,72 L55.8,66.4 C56.9,65.8 57.7,64.6 57.7,63.2 C57.7,61.1 56.1,59.5 54,59.5 Z" />
+</vector>
