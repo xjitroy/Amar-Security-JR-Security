@@ -32,3 +32,7 @@
 | T24 | App update/signature drift | `acp-security::scanner::tests` (Signature Drift check) | NOT TESTED |
 | T25 | Reproducible debug build | `build-rust-android.sh debug` + `assembleDebug` + `testDebugUnitTest` | Release APK PENDING JIT APPROVAL |
 | T26 | Non-essential system apps | `acp-core::protection::tests`, `acp-core::planner::tests`, `acp-power::saver::tests` | NOT TESTED |
+
+## 2.1.9 follow-up: background scan and Global VPN
+
+The new source-level regression evidence for T12/T15/T16/T22 is in [VPN startup and connection](VPN-STARTUP-VERIFICATION.md) and [scan re-entry](SCAN-REENTRY-VERIFICATION.md). All existing physical-device acceptance statuses remain unchanged.

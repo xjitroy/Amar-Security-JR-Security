@@ -446,6 +446,9 @@ class DashboardViewModel : ViewModel() {
             }
         }
         viewModelScope.launch {
+            // Bind before history/summary I/O: launcher and the progress
+            // notification both reopen onto the same process-owned run.
+            syncScanStateFromCoordinator()
             val last = runCatching { AppGraph.db.latestScanReport() }.getOrNull()
             if (last != null) applyReport(last)
             _state.update {
@@ -454,14 +457,7 @@ class DashboardViewModel : ViewModel() {
                 )
             }
             refreshDns()
-            // Automatic scan triggers (Jit 18:56): first launch runs a full
-            // scan automatically; every open refreshes findings.
-            if (last == null) {
-                com.appcontrol.pro.v2.engine.ScanCoordinator
-                    .requestScan(com.appcontrol.pro.v2.engine.ScanCoordinator.Trigger.FIRST_LAUNCH)
-            } else {
-                onAppOpened()
-            }
+            onAppOpened(firstLaunch = last == null)
             // Bind to the coordinator's live state at once (v2.1.2): a
             // scan already running (background-started) shows progress
             // immediately; the loaded report never masks it as idle.
@@ -477,23 +473,16 @@ class DashboardViewModel : ViewModel() {
         )
     }
 
-    /**
-     * Every app open auto-starts a scan (Jit 18:56); coalesced
-     * single-flight. v2.1.8 (Jit, 22:17 IST): when a scan is
-     * already running — e.g. this ViewModel was recreated by
-     * a notification tap — an app-open must NOT queue a new
-     * request behind it or rebind the dashboard to a fresh
-     * zero-progress state. It only mirrors the running scan.
-     * The explicit Stop buttons stay the only stop path.
-     */
-    fun onAppOpened() {
-        if (com.appcontrol.pro.v2.engine.ScanCoordinator.isActive()) {
-            syncScanStateFromCoordinator()
-            return
+    /** Reopening attaches to the active run, even before the first report exists. */
+    private suspend fun onAppOpened(firstLaunch: Boolean) {
+        withContext(Dispatchers.IO) {
+            val trigger = if (firstLaunch) {
+                com.appcontrol.pro.v2.engine.ScanCoordinator.Trigger.FIRST_LAUNCH
+            } else {
+                com.appcontrol.pro.v2.engine.ScanCoordinator.Trigger.APP_OPEN
+            }
+            com.appcontrol.pro.v2.engine.ScanCoordinator.requestScan(trigger)
         }
-        requestScanInstant(
-            com.appcontrol.pro.v2.engine.ScanCoordinator.Trigger.APP_OPEN,
-        )
     }
 
     /** Cancels the running scan (dashboard Cancel while scanning). */

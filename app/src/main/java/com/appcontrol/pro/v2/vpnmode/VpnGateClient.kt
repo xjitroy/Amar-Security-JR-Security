@@ -1,11 +1,7 @@
 package com.appcontrol.pro.v2.vpnmode
 
 import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * VPN Gate public server-list client.
@@ -136,22 +132,7 @@ class VpnGateClient(context: Context) {
         at to (lines.getOrNull(1)?.trim() == "1")
     }.getOrNull()
 
-    private suspend fun fetchText(url: String): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 30_000
-            conn.requestMethod = "GET"
-            conn.setRequestProperty("User-Agent", "AmarSecurity/2.1 (Android)")
-            conn.useCaches = false
-            try {
-                if (conn.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                conn.disconnect()
-            }
-        }.getOrNull()
-    }
+    private suspend fun fetchText(url: String): String? = fetchCatalogText(url)
 
     companion object {
         const val HTTPS_URL: String = "https://www.vpngate.net/api/iphone/"

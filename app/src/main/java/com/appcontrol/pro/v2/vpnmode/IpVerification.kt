@@ -4,9 +4,8 @@ package com.appcontrol.pro.v2.vpnmode
  * "Never fake connected" (Jit 7 Dec 2026 21:52 IST refinement):
  * a VPN session counts as Connected ONLY when
  *  1. the tunnel transport reports established, AND
- *  2. a lightweight IP-echo HTTPS request — which necessarily travels
- *     through the tunnel because VPN Mode does not disallow Amar's own
- *     package — returns a public IP, AND
+ *  2. a fresh HTTPS request explicitly through the encrypted
+ *     tunnel's SOCKS5 path returns a public IP, AND
  *  3. the app's bundled offline GeoIP table places that exit IP in the
  *     SELECTED country.
  *
@@ -16,7 +15,7 @@ package com.appcontrol.pro.v2.vpnmode
  * is never claimed on unknown.
  *
  * The verdict logic is pure and unit-tested; the network fetch lives in
- * [HttpIpVerifier].
+ * [SocksIpVerifier].
  */
 data class IpObservation(
     val ip: String?,
@@ -51,7 +50,7 @@ object IpVerification {
         val ip = observation.ip?.trim()?.takeIf { it.isNotEmpty() }
             ?: return VerificationVerdict.NO_TRAFFIC
         if (!VpnGateParser.isIpLiteral(ip)) return VerificationVerdict.NO_TRAFFIC
-        if (baselineIp != null && ip == baselineIp) {
+        if (baselineIp != null && sameIpLiteral(ip, baselineIp.trim())) {
             return VerificationVerdict.NOT_TUNNELED
         }
         val geo = observation.geoCountry?.uppercase()
@@ -71,6 +70,36 @@ object IpVerification {
 
     fun isSuccess(verdict: VerificationVerdict): Boolean =
         verdict == VerificationVerdict.VERIFIED
+
+    /** Reject non-routable, special-purpose and scoped addresses from live IP echoes. */
+    internal fun isPublicExitLiteral(ip: String): Boolean {
+        if ('%' in ip || !VpnGateParser.isIpLiteral(ip)) return false
+        val bytes = java.net.InetAddress.getByName(ip).address.map { it.toInt() and 0xff }
+        val a = bytes[0]
+        val b = bytes[1]
+        val c = bytes[2]
+        if (bytes.size == 4) {
+            return a !in setOf(0, 10, 127) && a < 224 &&
+                !(a == 100 && b in 64..127) &&
+                !(a == 169 && b == 254) &&
+                !(a == 172 && b in 16..31) &&
+                !(a == 192 && (b == 168 || (b == 0 && c in setOf(0, 2)) ||
+                    (b == 88 && c == 99))) &&
+                !(a == 198 && (b in 18..19 || (b == 51 && c == 100))) &&
+                !(a == 203 && b == 0 && c == 113)
+        }
+        // Present IPv6 global unicast allocation is within 2000::/3.
+        return a in 0x20..0x3f &&
+            !(a == 0x20 && b == 0x01 && c == 0x0d && bytes[3] == 0xb8) &&
+            !(a == 0x3f && b == 0xff && c < 0x10)
+    }
+
+    private fun sameIpLiteral(left: String, right: String): Boolean {
+        if (left == right) return true
+        if (!VpnGateParser.isIpLiteral(right)) return false
+        return java.net.InetAddress.getByName(left.substringBefore('%')) ==
+            java.net.InetAddress.getByName(right.substringBefore('%'))
+    }
 
     /** Extract a bare IP literal from an IP-echo response body. */
     fun parseEchoResponse(body: String): String? {

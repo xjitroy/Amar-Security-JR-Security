@@ -9,10 +9,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -292,6 +296,11 @@ object ScanCoordinator {
      */
     fun requestScan(trigger: Trigger): Long = core.request(trigger)
 
+    /** Sticky service recreation resumes only interrupted work, never starts a new scan. */
+    fun resumeFromServiceRestart(): Long = core.request(
+        Trigger.APP_OPEN, checkpointOnly = true, startShell = false,
+    )
+
     /** True while a scan job is running or queued behind [ScanGate]. */
     fun isActive(): Boolean = core.isActive()
 
@@ -305,8 +314,7 @@ object ScanCoordinator {
 
     /**
      * Suspends until no scan job is active (including a queued
-     * follow-up draining after a terminal state). Event-driven:
-     * joins the active job instead of polling [isActive].
+     * follow-up draining after a terminal state), without polling.
      */
     suspend fun awaitInactive() = core.awaitInactive()
 
@@ -317,9 +325,8 @@ object ScanCoordinator {
      * reopening the app never auto-resumes a stopped scan.
      * Interruption (kill/crash) keeps the checkpoint.
      */
-    fun cancelCurrent() {
-        runCatching { checkpointStore.clear() }
-        core.cancelCurrent()
+    fun cancelCurrent(expectedRunId: Long? = null) {
+        core.cancelCurrent(expectedRunId) { runCatching { checkpointStore.clear() } }
     }
 
     /**
@@ -550,26 +557,41 @@ internal class ScanCoordinatorCore(
     private var pending: PendingRequest? = null
     private var cancelRequested: Boolean = false
 
-    @Volatile
-    private var activeJob: Job? = null
+    private val activeJobState = MutableStateFlow<Job?>(null)
+    private var activeJob: Job?
+        get() = activeJobState.value
+        set(value) { activeJobState.value = value }
 
     private val _state =
         MutableStateFlow<ScanCoordinator.RunState>(ScanCoordinator.RunState.Idle)
     val state: StateFlow<ScanCoordinator.RunState> = _state.asStateFlow()
 
-    fun request(trigger: ScanCoordinator.Trigger): Long {
+    fun request(
+        trigger: ScanCoordinator.Trigger,
+        checkpointOnly: Boolean = false,
+        startShell: Boolean = true,
+    ): Long {
+        // Foregrounding / recreating the UI is an observer attach, not a
+        // second scan request. Check before storage reads and again under
+        // the enqueue lock, covering a run started while checking the schedule.
+        if (trigger.isAppAttach) {
+            synchronized(lock) { attachToCurrent() }?.let { return it }
+        }
         // Full-scan schedule (Jit, 8 Dec 00:13): automatic triggers
         // run only when due (default every 14 days) and battery is
         // not critically low. Manual/danger scans always run.
-        if (trigger.isAutomatic && !automaticAllowed() && !resumeAvailable()) {
+        if ((checkpointOnly || (trigger.isAutomatic && !automaticAllowed())) &&
+            !resumeAvailable()
+        ) {
             log("Automatic scan suppressed ($trigger): interval not due or battery low", null)
             return ScanCoordinator.SUPPRESSED
         }
         var shellRunId: Long? = null
         val runId: Long
         synchronized(lock) {
+            if (trigger.isAppAttach) attachToCurrent()?.let { return it }
             val job = activeJob
-            if (job != null && job.isActive && cancelRequested && trigger.isAutomatic) {
+            if (job != null && cancelRequested && trigger.isAutomatic) {
                 // v2.1.7: an automatic trigger must never revive a
                 // scan the user just stopped. Only an explicit
                 // manual/danger request may queue behind a cancel.
@@ -577,9 +599,9 @@ internal class ScanCoordinatorCore(
                 return ScanCoordinator.SUPPRESSED
             }
             runId = ++runIdCounter
-            if (job != null && job.isActive) {
+            if (job != null) {
                 // A fresh explicit request after Cancel revives the
-                // queue: the cancelling job's finally relaunches
+                // queue: the cancelling job's completion relaunches
                 // this request instead of dropping it.
                 cancelRequested = false
                 pending = mergePending(pending, PendingRequest(trigger, runId))
@@ -593,26 +615,13 @@ internal class ScanCoordinatorCore(
                     progressLabel = null,
                     runId = runId,
                 )
-                val launched = runCatching {
-                    launchJob { executeLoop(PendingRequest(trigger, runId)) }
-                }
-                launched.onFailure { error ->
-                    log("Scan job could not start (trigger=$trigger, run=$runId)", error)
-                    _state.value = ScanCoordinator.RunState.Failed(
-                        message = "Scan could not start: ${error.message ?: "unknown error"}",
-                        kind = ScanCoordinator.FailureKind.START_FAILED,
-                        runId = runId,
-                    )
-                    recordAttempt(ScanCoordinator.FailureKind.START_FAILED)
-                }
-                activeJob = launched.getOrNull()
-                if (activeJob != null) shellRunId = runId
+                if (startJob(PendingRequest(trigger, runId))) shellRunId = runId
             }
         }
         // Foreground shell (progress notification + swipe-away
         // survival) is best-effort: a refused FGS start is logged and
         // the scan still runs in-process. Never a silent no-op.
-        shellRunId?.let { id ->
+        shellRunId?.takeIf { startShell }?.let { id ->
             runCatching { startForegroundShell(trigger, id) }
                 .onFailure { error ->
                     log(
@@ -625,76 +634,97 @@ internal class ScanCoordinatorCore(
         return runId
     }
 
-    fun isActive(): Boolean = activeJob?.isActive == true
-
-    /**
-     * Suspends until the active scan job (and any follow-up it
-     * drains into) completes. Joining the job is the wake-up:
-     * no polling timer runs while waiting (Worker M).
-     */
-    suspend fun awaitInactive() {
-        while (true) {
-            val job = synchronized(lock) { activeJob }
-            if (job == null || !job.isActive) return
-            job.join()
+    /** Start and own a job under [lock], including cancellation before the body runs. */
+    private fun startJob(req: PendingRequest): Boolean {
+        val job = runCatching { launchJob { executeLoop(req) } }
+            .onFailure { error ->
+                log("Scan job could not start (trigger=${req.trigger}, run=${req.runId})", error)
+                _state.value = ScanCoordinator.RunState.Failed(
+                    message = "Scan could not start: ${error.message ?: "unknown error"}",
+                    kind = ScanCoordinator.FailureKind.START_FAILED,
+                    runId = req.runId,
+                )
+                recordAttempt(ScanCoordinator.FailureKind.START_FAILED)
+            }.getOrNull()
+        activeJob = job
+        if (job == null) return false
+        job.invokeOnCompletion {
+            synchronized(lock) {
+                if (activeJob !== job) return@synchronized
+                val queued = pending
+                pending = null
+                if (queued != null && !cancelRequested) {
+                    if (queued.trigger.isAutomatic && !automaticAllowed() && !resumeAvailable()) {
+                        activeJob = null
+                        log(
+                            "Skipping queued automatic scan (${queued.trigger}, " +
+                                "run=${queued.runId}): interval not due",
+                            null,
+                        )
+                    } else {
+                        _state.value = ScanCoordinator.RunState.Running(
+                            trigger = queued.trigger,
+                            progressLabel = null,
+                            runId = queued.runId,
+                        )
+                        startJob(queued)
+                    }
+                } else {
+                    activeJob = null
+                }
+            }
         }
+        return true
+    }
+
+    /** Call while holding [lock]. Terminal state can briefly precede job completion. */
+    private fun attachToCurrent(): Long? {
+        if (activeJob == null) return null
+        if (cancelRequested) return ScanCoordinator.SUPPRESSED
+        return when (val current = _state.value) {
+            is ScanCoordinator.RunState.Running -> current.runId
+            is ScanCoordinator.RunState.Done -> current.runId
+            is ScanCoordinator.RunState.Failed -> current.runId
+            ScanCoordinator.RunState.Idle -> null
+        }
+    }
+
+    fun isActive(): Boolean = activeJob != null
+
+    /** Wait for both the current job and any queued follow-up, without polling. */
+    suspend fun awaitInactive() {
+        activeJobState.first { it == null }
     }
 
     suspend fun awaitTerminal(runId: Long): ScanCoordinator.RunState {
         if (runId == ScanCoordinator.SUPPRESSED) return _state.value
-        // Event-driven wait (Worker M): suspends on the state
-        // flow instead of waking every 100 ms to poll. A
-        // coalesced request may be skipped at drain time
-        // (queued automatic scan, interval no longer due): the
-        // previous terminal state plus an inactive job settles
-        // the wait — StateFlow evaluates the current value
-        // immediately, so that case returns at once.
-        return _state.first { current ->
+        // A queued automatic request can be skipped without another
+        // progress emission. Observe ownership as well as report state.
+        return combine(_state, activeJobState) { current, job ->
             val terminalRunId = when (current) {
                 is ScanCoordinator.RunState.Done -> current.runId
                 is ScanCoordinator.RunState.Failed -> current.runId
                 else -> null
             }
-            terminalRunId != null && (terminalRunId >= runId || !isActive())
-        }
+            current.takeIf { terminalRunId != null && (terminalRunId >= runId || job == null) }
+        }.filterNotNull().first()
     }
 
-    fun cancelCurrent() {
-        val job = synchronized(lock) {
+    fun cancelCurrent(expectedRunId: Long? = null, onAccepted: () -> Unit = {}) {
+        synchronized(lock) {
+            val job = activeJob?.takeIf { it.isActive } ?: return
+            val current = _state.value as? ScanCoordinator.RunState.Running
+            // A queued tap from a notification of an older run must
+            // never stop a newer run or remove its recovery checkpoint.
+            if (expectedRunId != null && current?.runId != expectedRunId) return
             cancelRequested = true
             pending = null
-            activeJob
-        }
-        if (job == null) return
-        // v2.1.4 (instant cancel): publish the terminal CANCELLED
-        // state synchronously, in the tap frame, instead of
-        // waiting for coroutine cancellation to propagate through
-        // the gate wait / engine collect. The partial findings
-        // are exactly what the last Running emission carried, so
-        // the UI stops on truthful "results so far". The job's
-        // own catch re-emits an equivalent Failed (StateFlow
-        // dedupes) and the completion backstop below stays as a
-        // guard for jobs cancelled before their body ran.
-        val current = _state.value
-        if (current is ScanCoordinator.RunState.Running) {
-            _state.value = cancelledFailed(current)
-        }
-        // Record the stop now (v2.1.7): even if the job is
-        // cancelled before its body runs, automatic triggers
-        // must respect the user's Stop.
-        recordAttempt(ScanCoordinator.FailureKind.CANCELLED)
-        job.cancel()
-        // A job cancelled before its body ever ran never reaches
-        // executeLoop's catch, so nothing would emit the CANCELLED
-        // state and the UI would sit in Running forever. Guarantee
-        // the terminal emission here (coordinator fix, 8 Dec 2026).
-        job.invokeOnCompletion { cause ->
-            if (cause is CancellationException) {
-                val current = _state.value
-                if (current is ScanCoordinator.RunState.Running) {
-                    _state.value = cancelledFailed(current)
-                }
-            }
+            // Publish the partial results immediately, including when
+            // cancelled before the job body has started.
+            if (current != null) _state.value = cancelledFailed(current)
+            onAccepted()
+            recordAttempt(ScanCoordinator.FailureKind.CANCELLED)
+            job.cancel()
         }
     }
 
@@ -743,9 +773,11 @@ internal class ScanCoordinatorCore(
                 } else {
                     runOne(req)
                 }
+                currentCoroutineContext().ensureActive()
                 isFirst = false
-                if (cancelRequested) break
-                current = synchronized(lock) { pending.also { pending = null } }
+                current = synchronized(lock) {
+                    if (cancelRequested) null else pending.also { pending = null }
+                }
             }
         } catch (e: CancellationException) {
             val currentState = _state.value
@@ -755,68 +787,39 @@ internal class ScanCoordinatorCore(
             throw e
         } finally {
             if (locked) gate.unlock()
-            synchronized(lock) {
-                val queued = pending
-                pending = null
-                if (queued != null && !cancelRequested &&
-                    queued.trigger.isAutomatic && !automaticAllowed() && !resumeAvailable()
-                ) {
-                    // v2.1.7: a queued automatic request whose
-                    // gate closed while this job finished (the
-                    // completed scan just recorded its finish)
-                    // must not start a second scan.
-                    log(
-                        "Skipping queued automatic scan (${queued.trigger}, " +
-                            "run=${queued.runId}): interval not due",
-                        null,
-                    )
-                    activeJob = null
-                } else if (queued != null && !cancelRequested) {
-                    // A request landed while this job was finishing:
-                    // hand it a fresh job instead of losing it.
-                    _state.value = ScanCoordinator.RunState.Running(
-                        trigger = queued.trigger,
-                        progressLabel = null,
-                        runId = queued.runId,
-                    )
-                    val launched = runCatching { launchJob { executeLoop(queued) } }
-                    launched.onFailure { error ->
-                        log(
-                            "Queued scan job could not start " +
-                                "(trigger=${queued.trigger}, run=${queued.runId})",
-                            error,
-                        )
-                        _state.value = ScanCoordinator.RunState.Failed(
-                            message = "Scan could not start: ${error.message ?: "unknown error"}",
-                            kind = ScanCoordinator.FailureKind.START_FAILED,
-                            runId = queued.runId,
-                        )
-                        recordAttempt(ScanCoordinator.FailureKind.START_FAILED)
-                    }
-                    activeJob = launched.getOrNull()
-                } else {
-                    activeJob = null
-                }
-            }
         }
     }
 
     private suspend fun runOne(req: PendingRequest) {
-        _state.value = ScanCoordinator.RunState.Running(
-            trigger = req.trigger,
-            progressLabel = null,
-            runId = req.runId,
-        )
-        try {
-            val outcome = runScan(req.trigger, req.runId) { progress ->
-                _state.value = progress
-            }
-            _state.value = ScanCoordinator.RunState.Done(
-                report = outcome.report,
-                upToDate = outcome.upToDate,
+        val runContext = currentCoroutineContext()
+        synchronized(lock) {
+            runContext.ensureActive()
+            _state.value = ScanCoordinator.RunState.Running(
+                trigger = req.trigger,
+                progressLabel = null,
                 runId = req.runId,
             )
-            recordAttempt(null)
+        }
+        try {
+            val outcome = runScan(req.trigger, req.runId) { progress ->
+                synchronized(lock) {
+                    runContext.ensureActive()
+                    // The user may have stopped this run just before
+                    // the cancellation is delivered to the engine.
+                    if (_state.value is ScanCoordinator.RunState.Running) {
+                        _state.value = progress
+                    }
+                }
+            }
+            synchronized(lock) {
+                runContext.ensureActive()
+                _state.value = ScanCoordinator.RunState.Done(
+                    report = outcome.report,
+                    upToDate = outcome.upToDate,
+                    runId = req.runId,
+                )
+                recordAttempt(null)
+            }
         } catch (e: CancellationException) {
             // v2.1.3: the cancelled run's findings survive as
             // partial results — from the exception payload when
@@ -879,6 +882,10 @@ internal class ScanCoordinatorCore(
         ScanCoordinator.Trigger.APP_OPEN,
         ScanCoordinator.Trigger.SCHEDULED -> 0
     }
+
+    private val ScanCoordinator.Trigger.isAppAttach: Boolean
+        get() = this == ScanCoordinator.Trigger.APP_OPEN ||
+            this == ScanCoordinator.Trigger.FIRST_LAUNCH
 
     private val ScanCoordinator.Trigger.isAutomatic: Boolean
         get() = this == ScanCoordinator.Trigger.APP_OPEN ||

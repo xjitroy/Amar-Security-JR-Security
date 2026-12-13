@@ -2,7 +2,11 @@ package com.appcontrol.pro.v2.vpnmode
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -24,18 +28,21 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   verification passes ([IpVerification]: GeoIP must confirm the
  *   selected country). Mismatch/unknown → disconnect, mark the server
  *   bad, try the next server in the same country.
- * - Per-server attempt timeout ~15 s; round backoff 2/5/10/20/30 s.
+ * - Bounded probe/handshake/verification stages and a short batch of
+ *   candidates before publishing Waiting; round backoff 2/5/10/20/30 s.
  *
  * Pure orchestration over [VpnConnector] + [IpVerifierPort] +
  * [QualityPort]; delay/clock injectable for unit tests.
  */
 data class FailoverConfig(
     val attemptTimeoutMs: Long = 15_000L,
-    val verifyTimeoutMs: Long = 20_000L,
+    val verifyTimeoutMs: Long = 5_500L,
     /** Pre-probe this many top candidates before each round's attempts. */
     val probeTopK: Int = 8,
-    val probeConcurrency: Int = 5,
-    val probeTimeoutMs: Long = 3_000L,
+    val probeConcurrency: Int = 8,
+    val probeTimeoutMs: Long = 850L,
+    val attemptsPerRound: Int = 3,
+    val refreshTimeoutMs: Long = 8_000L,
 )
 
 sealed interface FailoverEvent {
@@ -123,17 +130,17 @@ class FailoverEngine(
         var servers = filterCountry(initialServers, country)
         var round = 0
         var reconnecting = false
+        val triedThisSweep = mutableSetOf<String>()
         try {
             while (true) {
                 if (servers.isEmpty()) {
                     val wait = backoffForRound(round)
                     onEvent(FailoverEvent.NoServersWaiting(country, round, wait))
-                    delayFn(wait)
-                    round++
-                    servers = filterCountry(
-                        runCatching { refreshServers(round >= 1) }.getOrDefault(emptyList()),
-                        country,
-                    )
+                    servers = refresh(country, force = round > 0, refreshServers)
+                    if (servers.isEmpty()) {
+                        delayFn(wait)
+                        round++
+                    }
                     continue
                 }
 
@@ -143,16 +150,22 @@ class FailoverEngine(
                     val wait = (until - clock()).coerceIn(1_000L, MAX_COOLDOWN_WAIT_MS)
                     onEvent(FailoverEvent.CoolingDown(country, wait))
                     delayFn(wait)
+                    servers = refresh(country, force = false, refreshServers).ifEmpty { servers }
                     continue
                 }
 
                 // Pre-probe top candidates so the first full attempt
                 // usually succeeds (retries are the fallback, not the norm).
-                val ordered = probeAndOrder(country, ranked.ready)
+                val notTried = ranked.ready.filterNot { it.id in triedThisSweep }
+                val eligible = notTried.ifEmpty {
+                    triedThisSweep.clear()
+                    ranked.ready
+                }
+                val ordered = probeAndOrder(country, eligible).take(config.attemptsPerRound.coerceAtLeast(1))
 
-                var connectedServer: VpnServer? = null
-                var connectedSinceMs = 0L
+                var sessionDropped = false
                 for ((index, server) in ordered.withIndex()) {
+                    triedThisSweep += server.id
                     val attempt = index + 1
                     onEvent(
                         FailoverEvent.Trying(
@@ -160,27 +173,17 @@ class FailoverEngine(
                             pingMs = lastProbeLatencies[server.id] ?: server.pingMs,
                         ),
                     )
-                    val since = tryAttempt(server, country, baselineIp, attempt, ordered.size)
-                    if (since != null) {
-                        connectedServer = server
-                        connectedSinceMs = since
+                    if (tryAttempt(server, country, baselineIp, attempt, ordered.size)) {
+                        sessionDropped = true
                         break
                     }
                 }
 
-                if (connectedServer != null) {
-                    val dropReason = connector.awaitSessionEnd()
-                    val duration = clock() - connectedSinceMs
-                    quality.recordSessionEnd(connectedServer, duration, dropped = true, clock())
-                    onEvent(FailoverEvent.SessionDropped(connectedServer, dropReason))
-                    withContext(NonCancellable) { runCatching { connector.disconnect() } }
+                if (sessionDropped) {
                     reconnecting = true
                     round = 0
-                    // Fresh list + fresh ranking for the reconnect, same country.
-                    servers = filterCountry(
-                        runCatching { refreshServers(true) }.getOrDefault(servers),
-                        country,
-                    ).ifEmpty { servers }
+                    // Retry known candidates first rather than blocking on
+                    // catalog I/O before trying another same-country tunnel.
                     continue
                 }
 
@@ -188,24 +191,39 @@ class FailoverEngine(
                 onEvent(FailoverEvent.RoundBackoff(round, wait))
                 delayFn(wait)
                 round++
-                // A full round failed: force-refresh the server list
-                // (stale entries pruned, new servers appear) before
-                // the next round (Jit, 8 Dec 00:39).
-                servers = filterCountry(
-                    runCatching { refreshServers(true) }.getOrDefault(servers),
-                    country,
-                ).ifEmpty { servers }
+                if (servers.all { it.id in triedThisSweep } ||
+                    quality.rank(servers, clock()).ready.none { it.id !in triedThisSweep }) {
+                    // Refresh only when the locally available sweep is exhausted.
+                    // A new server, or a server below the first batch, must not
+                    // wait on a slow directory request or starve behind top ranks.
+                    servers = refresh(country, force = true, refreshServers).ifEmpty { servers }
+                    triedThisSweep.retainAll(servers.mapTo(mutableSetOf()) { it.id })
+                }
             }
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) { runCatching { connector.disconnect() } }
-            throw e
+        } finally {
+            withContext(NonCancellable) { connector.disconnect() }
         }
     }
 
+    private suspend fun refresh(
+        country: String,
+        force: Boolean,
+        refreshServers: suspend (Boolean) -> List<VpnServer>,
+    ): List<VpnServer> = withTimeoutOrNull(config.refreshTimeoutMs) {
+        try {
+            filterCountry(refreshServers(force), country)
+        } catch (err: CancellationException) {
+            throw err
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }.orEmpty()
+
     /** Probe the top candidates in parallel and re-order best-first. */
     private suspend fun probeAndOrder(country: String, ready: List<VpnServer>): List<VpnServer> {
+        lastProbeLatencies = emptyMap()
         val activeProber = prober ?: return ready
-        if (ready.size <= 1) return ready
+        if (ready.isEmpty()) return ready
         val candidates = ready.take(config.probeTopK)
         onEvent(FailoverEvent.Probing(country, candidates.size))
         val results = ProbeRanking.probeAll(
@@ -221,40 +239,48 @@ class FailoverEngine(
         }
     }
 
-    /** One connect+verify attempt. Returns connect time when verified. */
+    /**
+     * Try one candidate and own its full verified session. Returns true iff the
+     * verified session subsequently dropped, false on failure before verification.
+     */
     private suspend fun tryAttempt(
         server: VpnServer,
         country: String,
         baselineIp: String?,
         attempt: Int,
         total: Int,
-    ): Long? {
+    ): Boolean = coroutineScope {
         val outcome = withTimeoutOrNull(config.attemptTimeoutMs) {
             connector.connect(server)
         }
-        when (outcome) {
-            null -> {
-                quality.recordFailure(server, clock())
-                onEvent(FailoverEvent.AttemptFailed(server, "timeout", attempt, total))
-                runCatching { connector.disconnect() }
-                return null
-            }
-            is ConnectOutcome.Failed -> {
-                quality.recordFailure(server, clock())
-                onEvent(FailoverEvent.AttemptFailed(server, outcome.reason, attempt, total))
-                runCatching { connector.disconnect() }
-                return null
-            }
-            ConnectOutcome.Established -> Unit
+        if (outcome != ConnectOutcome.Established) {
+            val reason = (outcome as? ConnectOutcome.Failed)?.reason ?: "timeout"
+            quality.recordFailure(server, clock())
+            onEvent(FailoverEvent.AttemptFailed(server, reason, attempt, total))
+            connector.disconnect()
+            return@coroutineScope false
         }
 
+        // Observe transport loss while verification is in progress. Never
+        // publish Connected for a session already known to have dropped.
         onEvent(FailoverEvent.Verifying(server, attempt, total))
-        val observation = withTimeoutOrNull(config.verifyTimeoutMs) {
-            ipVerifier.observe()
-        } ?: IpObservation(null, null)
-        // Verify against the SELECTED (locked) country — for normal
-        // servers this equals server.countryShort; for blank-country
-        // imports it is what enforces the lock (discover + gate).
+        val ended = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { connector.awaitSessionEnd() }
+        val verified = async {
+            withTimeoutOrNull(config.verifyTimeoutMs) { ipVerifier.observe() }
+                ?: IpObservation(null, null)
+        }
+        val observation = select<IpObservation?> {
+            ended.onAwait { null }
+            verified.onAwait { it }
+        }
+        if (observation == null || ended.isCompleted) {
+            verified.cancel()
+            quality.recordFailure(server, clock())
+            onEvent(FailoverEvent.AttemptFailed(server, "transport-lost-before-verification", attempt, total))
+            connector.disconnect()
+            return@coroutineScope false
+        }
+        // Verify against the selected country, including blank-country imports.
         val verdict = IpVerification.evaluate(country, baselineIp, observation)
         if (!IpVerification.isSuccess(verdict)) {
             when (verdict) {
@@ -273,8 +299,16 @@ class FailoverEngine(
                     publicIp = observation.ip,
                 ),
             )
-            runCatching { connector.disconnect() }
-            return null
+            ended.cancel()
+            connector.disconnect()
+            return@coroutineScope false
+        }
+        coroutineContext.ensureActive()
+        if (ended.isCompleted) {
+            quality.recordFailure(server, clock())
+            onEvent(FailoverEvent.AttemptFailed(server, "transport-lost-before-verification", attempt, total))
+            connector.disconnect()
+            return@coroutineScope false
         }
         val since = clock()
         quality.recordSuccess(server, since)
@@ -287,7 +321,11 @@ class FailoverEngine(
                 pingMs = lastProbeLatencies[server.id] ?: server.pingMs,
             ),
         )
-        return since
+        val dropReason = ended.await()
+        quality.recordSessionEnd(server, clock() - since, dropped = true, clock())
+        onEvent(FailoverEvent.SessionDropped(server, dropReason))
+        connector.disconnect()
+        true
     }
 
     companion object {

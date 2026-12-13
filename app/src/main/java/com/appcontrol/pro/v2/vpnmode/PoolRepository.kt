@@ -1,6 +1,9 @@
 package com.appcontrol.pro.v2.vpnmode
 
 import android.content.Context
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -34,8 +37,14 @@ class PoolRepository(context: Context) {
     private var lastResult: PoolResult? = null
 
     /** Merged pool from caches only (offline display). */
-    fun loadCached(): PoolResult {
-        lastResult?.let { return it }
+    fun loadCached(): PoolResult = lastResult ?: readSourceCaches().also { result ->
+        if (lastResult == null) lastResult = result
+    }
+
+    /** Read each source's latest completed result even if the other source is still refreshing. */
+    fun loadCachedForEngine(): List<VpnServer> = readSourceCaches().servers
+
+    private fun readSourceCaches(): PoolResult {
         val gate = vpnGate.loadCached()
         val rise = riseup.loadCached()
         val imported = imports.loadAll()
@@ -48,18 +57,19 @@ class PoolRepository(context: Context) {
             httpFallback = gate.httpFallback,
             error = null,
         )
-        lastResult = result
         return result
     }
 
-    /** Refresh both sources (throttled inside each client) and merge. */
-    suspend fun refresh(force: Boolean): PoolResult {
-        val gate = vpnGate.fetch(
+    /** Refresh both sources independently so an unavailable provider cannot block the other. */
+    suspend fun refresh(force: Boolean): PoolResult = withContext(Dispatchers.IO) {
+        val gateTask = async { vpnGate.fetch(
             minIntervalMs = if (force) 0 else VpnGateClient.SOFT_INTERVAL_MS,
-        )
-        val rise = riseup.fetch(
+        ) }
+        val riseTask = async { riseup.fetch(
             minIntervalMs = if (force) 0 else RiseupClient.SOFT_INTERVAL_MS,
-        )
+        ) }
+        val gate = gateTask.await()
+        val rise = riseTask.await()
         val imported = imports.loadAll()
         val errors = listOfNotNull(gate.error, rise.error)
         val result = merge(
@@ -72,7 +82,7 @@ class PoolRepository(context: Context) {
             error = errors.firstOrNull(),
         )
         lastResult = result
-        return result
+        result
     }
 
     /** Freshest pool for the failover engine (refreshes sources). */

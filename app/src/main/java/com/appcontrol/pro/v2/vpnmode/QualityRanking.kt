@@ -107,10 +107,10 @@ object QualityRanking {
         statsById: Map<String, ServerStats>,
         nowMs: Long,
     ): RankedServers {
-        val cooling = servers.filter { QualityPolicy.isCoolingDown(statsById[it.id], nowMs) }
-        val ready = servers.filter { it !in cooling }
+        val (cooling, ready) = servers.partition { QualityPolicy.isCoolingDown(statsById[it.id], nowMs) }
         val sortedReady = ready.sortedWith(
-            compareByDescending<VpnServer> { score(it, statsById[it.id], nowMs) }
+            compareBy<VpnServer> { if (ProbeRanking.isPreferredPing(it.pingMs)) 0 else 1 }
+                .thenByDescending { score(it, statsById[it.id], nowMs) }
                 .thenBy { it.pingMs ?: Int.MAX_VALUE }
                 .thenBy { it.hostName },
         )
@@ -133,7 +133,7 @@ object QualityRanking {
      * - UDP OpenVPN remotes +3 (lower latency than TCP relays)
      */
     fun score(server: VpnServer, stats: ServerStats?, nowMs: Long): Double {
-        val pingScore = when (val ping = server.pingMs) {
+        val pingScore = when (val ping = server.pingMs?.takeIf { it > 0 }) {
             null -> 10.0
             else -> (40.0 - (ping / 10.0)).coerceIn(0.0, 40.0)
         }

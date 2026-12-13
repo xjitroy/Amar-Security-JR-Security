@@ -16,42 +16,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Persisted egress desire. [active] distinguishes "country selected
- * but VPN stopped" from "country locked and connecting" so a service
- * restart (START_STICKY) resumes only a live lock — never a stopped
- * one, and never anything after a phone restart (no boot start).
- */
-object DesiredEgress {
-    const val PREFS_NAME: String = "vpnmode_desired"
-    const val KEY_ACTIVE: String = "active"
-    const val KEY_COUNTRY: String = "country"
-
-    fun save(context: Context, selection: EgressSelection, active: Boolean) {
-        val prefs = context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit()
-            .putBoolean(KEY_ACTIVE, active && selection is EgressSelection.Country)
-            .putString(KEY_COUNTRY, (selection as? EgressSelection.Country)?.countryCode ?: "")
-            .apply()
-    }
-
-    /** The locked country to resume, or null for monitoring-only. */
-    fun activeCountry(context: Context): String? {
-        val prefs = context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(KEY_ACTIVE, false)) return null
-        return prefs.getString(KEY_COUNTRY, "")?.takeIf { it.length == 2 }
-    }
-
-    /** Last selected country (even when stopped), for UI restore. */
-    fun selectedCountry(context: Context): String? {
-        val prefs = context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_COUNTRY, "")?.takeIf { it.length == 2 }
-    }
-}
-
-/**
  * AppGraph-level egress controller (replaces the old XOR
  * VpnModeController). Owns the merged free-server pool state and the
  * user's egress selection; the country-locked failover loop itself
@@ -133,10 +97,8 @@ class EgressController(
         val country = (selection as? EgressSelection.Country)?.countryCode
             ?: return StartResult.Failed("No country selected")
         prepareConsentIntent()?.let { return StartResult.NeedsConsent(it) }
-        DesiredEgress.save(appContext, selection, active = true)
-        // Monitoring must be on for egress to exist; starting it also
-        // registers the service listener. The service resumes the
-        // persisted lock as soon as the engine is established.
+        // Start monitoring first. Only the service's explicit connect action
+        // can arm Global VPN, so a failed launch cannot leave a live preference.
         when (val trackingResult = tracking.start()) {
             is TrackingController.StartResult.NeedsConsent ->
                 return StartResult.NeedsConsent(trackingResult.intent)

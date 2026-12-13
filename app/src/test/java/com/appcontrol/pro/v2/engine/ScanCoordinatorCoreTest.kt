@@ -376,9 +376,9 @@ class ScanCoordinatorCoreTest {
 
             val manualRun = core.request(ScanCoordinator.Trigger.MANUAL)
             awaitState(core) { fake.invocations.size == 1 }
-            // Queued while due; by drain time the interval gate closes
-            // (the manual scan just recorded a full scan).
-            core.request(ScanCoordinator.Trigger.APP_OPEN)
+            // A schedule request queues while due; the running manual
+            // scan closes the interval gate by drain time.
+            core.request(ScanCoordinator.Trigger.SCHEDULED)
             allowed = false
             gate.complete(Unit)
 
@@ -612,13 +612,13 @@ class ScanCoordinatorCoreTest {
             val gate = fake.gateNext()
             val core = newCore(scope, fake = fake)
             core.request(ScanCoordinator.Trigger.MANUAL)
-            awaitState(core) { it is ScanCoordinator.RunState.Running }
+            awaitState(core) { it is ScanCoordinator.RunState.Running && it.checkedCount == 1 }
             core.cancelCurrent()
             // Explicit manual request may queue behind the cancel.
             val second = core.request(ScanCoordinator.Trigger.MANUAL)
             assertTrue(second > 0)
             gate.complete(Unit)
-            awaitInactive(core)
+            withTimeout(5_000) { core.awaitInactive() }
             assertEquals(
                 listOf(
                     ScanCoordinator.Trigger.MANUAL,
@@ -626,6 +626,50 @@ class ScanCoordinatorCoreTest {
                 ),
                 fake.invocations.toList(),
             )
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun manualRequestAfterCancelBeforeFirstDispatchIsNotLost() = kotlinx.coroutines.test.runTest {
+        val dispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val fake = FakeScan()
+            val core = newCore(scope, fake = fake)
+            core.request(ScanCoordinator.Trigger.MANUAL)
+            core.cancelCurrent()
+            val second = core.request(ScanCoordinator.Trigger.MANUAL)
+            testScheduler.advanceUntilIdle()
+            assertEquals(listOf(ScanCoordinator.Trigger.MANUAL), fake.invocations.toList())
+            assertEquals(second, (core.state.value as ScanCoordinator.RunState.Done).runId)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun skippedScheduledFollowUpUnblocksItsTerminalWaiter() = kotlinx.coroutines.test.runTest {
+        val dispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val fake = FakeScan()
+            val held = fake.gateNext()
+            var allowed = true
+            val core = newCore(scope, fake = fake, automaticAllowed = { allowed })
+            val first = core.request(ScanCoordinator.Trigger.MANUAL)
+            testScheduler.runCurrent()
+            val scheduled = core.request(ScanCoordinator.Trigger.SCHEDULED)
+            val waiter = async { core.awaitTerminal(scheduled) }
+            testScheduler.runCurrent()
+            assertFalse(waiter.isCompleted)
+            allowed = false
+            held.complete(Unit)
+            testScheduler.advanceUntilIdle()
+            val terminal = withTimeout(1_000) { waiter.await() } as ScanCoordinator.RunState.Done
+            assertEquals(first, terminal.runId)
+            assertEquals(listOf(ScanCoordinator.Trigger.MANUAL), fake.invocations.toList())
         } finally {
             scope.cancel()
         }
@@ -643,9 +687,9 @@ class ScanCoordinatorCoreTest {
             )
             core.request(ScanCoordinator.Trigger.SCHEDULED)
             awaitState(core) { it is ScanCoordinator.RunState.Running }
-            // A second automatic request queues as pending while
+            // A second scheduled request queues as pending while
             // the first runs…
-            core.request(ScanCoordinator.Trigger.APP_OPEN)
+            core.request(ScanCoordinator.Trigger.SCHEDULED)
             // …but by completion the schedule gate has closed
             // (the completed scan recorded its finish), so the
             // queued automatic request must not start a new scan.
@@ -751,6 +795,87 @@ class ScanCoordinatorCoreTest {
                 "scan body ran exactly once",
                 1, fake.invocations.size,
             )
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun launcherAndNotificationAttachEvenWhenScheduleRemainsDue() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val fake = FakeScan()
+            val held = fake.gateNext()
+            val shellRequests = CopyOnWriteArrayList<Long>()
+            val core = newCore(scope, fake = fake, shell = { _, runId -> shellRequests += runId })
+            val runId = core.request(ScanCoordinator.Trigger.MANUAL)
+            val running = awaitState(core) {
+                it is ScanCoordinator.RunState.Running && it.checkedCount == 1
+            }
+            repeat(3) {
+                assertEquals(runId, core.request(ScanCoordinator.Trigger.APP_OPEN))
+                assertEquals(runId, core.request(ScanCoordinator.Trigger.FIRST_LAUNCH))
+            }
+            assertEquals(running, core.state.value)
+            assertEquals(listOf(runId), shellRequests.toList())
+            held.complete(Unit)
+            withTimeout(5_000) { core.awaitInactive() }
+            assertEquals(listOf(ScanCoordinator.Trigger.MANUAL), fake.invocations.toList())
+            assertEquals(runId, (core.state.value as ScanCoordinator.RunState.Done).runId)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun staleNotificationCancelCannotStopDifferentRun() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val fake = FakeScan()
+            val core = newCore(scope, fake = fake)
+            val firstId = core.request(ScanCoordinator.Trigger.MANUAL)
+            withTimeout(5_000) { core.awaitInactive() }
+            val held = fake.gateNext()
+            val secondId = core.request(ScanCoordinator.Trigger.MANUAL)
+            awaitState(core) {
+                it is ScanCoordinator.RunState.Running && it.runId == secondId && it.checkedCount == 1
+            }
+            var checkpointClears = 0
+            core.cancelCurrent(firstId) { checkpointClears++ }
+            assertEquals(secondId, (core.state.value as ScanCoordinator.RunState.Running).runId)
+            assertEquals(0, checkpointClears)
+            core.cancelCurrent(secondId) { checkpointClears++ }
+            assertEquals(secondId, (core.state.value as ScanCoordinator.RunState.Failed).runId)
+            assertEquals(1, checkpointClears)
+            held.complete(Unit)
+            withTimeout(5_000) { core.awaitInactive() }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun stickyRecoveryRequiresCheckpointAndDoesNotRestartItsShell() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val fake = FakeScan()
+            var hasCheckpoint = false
+            val shellRequests = CopyOnWriteArrayList<Long>()
+            val core = newCore(
+                scope, fake = fake, resumeAvailable = { hasCheckpoint },
+                shell = { _, id -> shellRequests += id },
+            )
+            val trigger = ScanCoordinator.Trigger.APP_OPEN
+            assertEquals(
+                ScanCoordinator.SUPPRESSED,
+                core.request(trigger, checkpointOnly = true, startShell = false),
+            )
+            hasCheckpoint = true
+            val runId = core.request(trigger, checkpointOnly = true, startShell = false)
+            assertTrue(runId > 0)
+            withTimeout(5_000) { core.awaitInactive() }
+            assertEquals(listOf(trigger), fake.invocations.toList())
+            assertTrue(shellRequests.isEmpty())
         } finally {
             scope.cancel()
         }

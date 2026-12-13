@@ -1,6 +1,10 @@
 package com.appcontrol.pro.v2.vpnmode
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,8 +40,11 @@ class EgressRunner(
     private val _state = MutableStateFlow<VpnSessionState>(VpnSessionState.Idle)
     val state: StateFlow<VpnSessionState> = _state.asStateFlow()
 
+    @Volatile
     private var engineJob: Job? = null
     private var statsJob: Job? = null
+    private var transitionJob: Job? = null
+    private var generation = 0L
 
     @Volatile
     private var activeCountry: String? = null
@@ -50,8 +57,10 @@ class EgressRunner(
      * Start (or restart) country-locked failover for [countryCode].
      * Returns immediately; progress is published on [state].
      */
+    @Synchronized
     fun start(countryCode: String, initialServers: List<VpnServer>) {
-        stopInternal()
+        val previous = cancelCurrent()
+        val justStarted = generation
         val country = countryCode.uppercase()
         activeCountry = country
         VpnSecurityEvents.onSelectionChanged()
@@ -71,34 +80,65 @@ class EgressRunner(
             prober = prober,
             delayFn = delayFn,
             clock = clock,
-        ) { event -> onEvent(country, countryName, event) }
-        engineJob = scope.launch {
-            val baseline = runCatching { baselineProvider() }.getOrNull()
-            runCatching {
+        ) { event ->
+            synchronized(this) {
+                if (generation == justStarted) onEvent(country, countryName, event)
+            }
+        }
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            previous?.join()
+            val baseline = withTimeoutOrNull(BASELINE_BUDGET_MS) {
+                try {
+                    baselineProvider()
+                } catch (err: CancellationException) {
+                    throw err
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            coroutineContext.ensureActive()
+            try {
                 engine.run(country, initialServers, baseline, refreshServers)
-            }.onFailure { err ->
-                if (err !is kotlinx.coroutines.CancellationException) {
-                    android.util.Log.w("EgressRunner", "VPN engine failed", err)
-                    _state.value = VpnSessionState.Failed("VPN engine error")
+            } catch (err: CancellationException) {
+                throw err
+            } catch (err: Exception) {
+                android.util.Log.w("EgressRunner", "VPN engine failed", err)
+                synchronized(this@EgressRunner) {
+                    if (generation == justStarted) _state.value = VpnSessionState.Failed("VPN engine error")
                 }
             }
         }
+        engineJob = job
+        job.start()
     }
 
     /** Stop VPN egress: end the loop, tear down the tunnel, go Idle. */
+    @Synchronized
     fun stop() {
-        stopInternal()
+        cancelCurrent()
         activeCountry = null
         VpnSecurityEvents.onSelectionChanged()
         _state.value = VpnSessionState.Idle
     }
 
-    private fun stopInternal() {
+    /** Chain teardown so a cancelled replacement cannot leapfrog its predecessor. */
+    private fun cancelCurrent(): Job? {
+        generation++
         statsJob?.cancel()
         statsJob = null
-        engineJob?.cancel()
+        val current = engineJob
         engineJob = null
-        scope.launch { runCatching { connector.disconnect() } }
+        if (current == null) return transitionJob
+        val predecessor = transitionJob
+        current.cancel()
+        return scope.launch {
+            predecessor?.join()
+            current.join() // The engine owns teardown in finally.
+        }.also { transitionJob = it }
+    }
+
+    private companion object {
+        const val BASELINE_BUDGET_MS = 1_200L
     }
 
     private fun onEvent(country: String, countryName: String, event: FailoverEvent) {
@@ -219,16 +259,25 @@ class EgressRunner(
 
     private fun startStatsTicker() {
         statsJob?.cancel()
+        val sessionGeneration = generation
         statsJob = scope.launch {
             while (true) {
                 delayFn(statsIntervalMs)
-                val counters = runCatching { connector.stats() }.getOrNull() ?: continue
-                val current = _state.value
-                if (current is VpnSessionState.Connected) {
-                    _state.value = current.copy(
-                        txBytes = counters.txBytes,
-                        rxBytes = counters.rxBytes,
-                    )
+                val observed = _state.value as? VpnSessionState.Connected ?: continue
+                val counters = try {
+                    connector.stats()
+                } catch (err: CancellationException) {
+                    throw err
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                synchronized(this@EgressRunner) {
+                    if (generation == sessionGeneration) {
+                        _state.compareAndSet(observed, observed.copy(
+                            txBytes = counters.txBytes,
+                            rxBytes = counters.rxBytes,
+                        ))
+                    }
                 }
             }
         }

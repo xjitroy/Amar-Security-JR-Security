@@ -25,7 +25,10 @@ internal fun activateTunnelEgress(): Boolean {
     val port = TunnelNative.nativeSocksPort()
     if (port <= 0) return false
     val reply = runCatching { NativeBridge.nativeSetEgress(port) }.getOrNull() ?: return false
-    return runCatching { JSONObject(reply).optBoolean("ok", false) }.getOrDefault(false)
+    return runCatching {
+        val ack = JSONObject(reply)
+        ack.optBoolean("ok", false) && ack.optJSONObject("data")?.optBoolean("egressTunnel", false) == true
+    }.getOrDefault(false)
 }
 
 /** Restore direct (monitoring-only) egress. */
@@ -50,6 +53,8 @@ class OpenVpnTunnelConnector(
 
     @Volatile
     private var nativeJob: Job? = null
+
+    private val activationLock = Any()
 
     @Volatile
     private var connected: Boolean = false
@@ -83,11 +88,14 @@ class OpenVpnTunnelConnector(
         val callback = OvpnBridgeCallback(
             protectSocket = protectSocket,
             onConnected = {
-                connected = true
-                if (activateTunnelEgress()) {
-                    established.complete(ConnectOutcome.Established)
-                } else {
-                    established.complete(ConnectOutcome.Failed("egress-switch-failed"))
+                synchronized(activationLock) {
+                    // A native callback from a stopped profile must never
+                    // switch the Rust router back into that old tunnel.
+                    if (sessionEnd === end && !end.isCompleted && !established.isCompleted) {
+                        connected = activateTunnelEgress()
+                        established.complete(if (connected) ConnectOutcome.Established
+                            else ConnectOutcome.Failed("egress-switch-failed"))
+                    }
                 }
             },
             onFatal = { reason ->
@@ -112,22 +120,19 @@ class OpenVpnTunnelConnector(
             }
             end.complete(message)
         }
-        val outcome = withTimeoutOrNull(budgetMs) { established.await() }
-        if (outcome == null) {
-            stopNative()
-            return ConnectOutcome.Failed("openvpn-timeout")
-        }
-        if (outcome is ConnectOutcome.Failed) stopNative()
-        return outcome
+        return withTimeoutOrNull(budgetMs) { established.await() }
+            ?: ConnectOutcome.Failed("openvpn-timeout")
     }
 
-    override suspend fun disconnect() {
-        deactivateTunnelEgress()
-        stopNative()
-        connected = false
-    }
+    override suspend fun disconnect() = stopNative()
 
     private suspend fun stopNative() {
+        synchronized(activationLock) {
+            sessionEnd?.complete("disconnected")
+            sessionEnd = null
+            connected = false
+            deactivateTunnelEgress()
+        }
         runCatching { OpenVpnNative.nativeStop() }
         withTimeoutOrNull(3_000L) { nativeJob?.join() }
         nativeJob = null

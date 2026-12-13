@@ -1,12 +1,9 @@
 package com.appcontrol.pro.v2.vpnmode
 
 import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -75,7 +72,13 @@ class RiseupClient(context: Context) {
         if (fetchedAt != null && cached.servers.isNotEmpty() && now - fetchedAt < minIntervalMs) {
             return cached
         }
-        val fresh = runCatching { fetchFresh() }.getOrNull()
+        val fresh = try {
+            fetchFresh()
+        } catch (err: CancellationException) {
+            throw err
+        } catch (_: Exception) {
+            null
+        }
         if (fresh == null) {
             return cached.copy(
                 error = if (cached.servers.isEmpty()) {
@@ -138,42 +141,9 @@ class RiseupClient(context: Context) {
         metaFile.readText().trim().toLongOrNull()
     }.getOrNull()
 
-    private suspend fun fetchText(url: String): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 30_000
-            conn.requestMethod = "GET"
-            conn.setRequestProperty("User-Agent", "AmarSecurity/2.1 (Android)")
-            conn.useCaches = false
-            try {
-                if (conn.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                conn.disconnect()
-            }
-        }.getOrNull()
-    }
+    private suspend fun fetchText(url: String): String? = fetchCatalogText(url)
 
-    private suspend fun postCert(url: String): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 30_000
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.setRequestProperty("User-Agent", "AmarSecurity/2.1 (Android)")
-            conn.setRequestProperty("Content-Type", "application/x-pem-file")
-            conn.useCaches = false
-            try {
-                conn.outputStream.use { it.write(ByteArray(0)) }
-                if (conn.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                conn.disconnect()
-            }
-        }.getOrNull()
-    }
+    private suspend fun postCert(url: String): String? = fetchCatalogText(url, enrollCredential = true)
 
     companion object {
         const val PROVIDER_URL: String = "https://riseup.net/provider.json"

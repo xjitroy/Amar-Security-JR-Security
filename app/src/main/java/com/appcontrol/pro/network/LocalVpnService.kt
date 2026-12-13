@@ -12,6 +12,7 @@ import android.net.Network
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.appcontrol.pro.MainActivity
@@ -32,16 +33,22 @@ import com.appcontrol.pro.v2.vpnmode.VpnNavIntents
 import com.appcontrol.pro.v2.vpnmode.VpnNotificationMapper
 import com.appcontrol.pro.v2.vpnmode.VpnNotificationStrings
 import com.appcontrol.pro.v2.vpnmode.VpnSecurityEvents
+import com.appcontrol.pro.v2.vpnmode.VpnServer
 import com.appcontrol.pro.v2.vpnmode.VpnSessionState
 import com.appcontrol.pro.v2.vpnmode.WaitingReason
 import com.appcontrol.pro.v2.vpnmode.WireGuardTunnelConnector
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet6Address
 import java.net.InetSocketAddress
 import java.util.concurrent.Executors
@@ -66,9 +73,9 @@ import java.util.concurrent.Executors
  * the in-app toggle (pauses tracking; an active Global VPN tunnel
  * keeps running — v2.1.2), while a full service stop flips
  * controller state Off via [Listener.onStopped]; the notification
- * opens the Network Intelligence page; nothing starts on boot
- * (BootReceiver never touches this service); malware scans never
- * need this service.
+ * opens the Network Intelligence page. Local Monitoring may restart
+ * after boot with prior consent; Global VPN never restores a previous
+ * boot's tunnel. Malware scans do not need this service.
  *
  * The country-locked Global VPN retry loop lives here (service-owned
  * [EgressRunner]) so it survives screen-off and UI teardown. The
@@ -119,6 +126,13 @@ class LocalVpnService : VpnService() {
     private var monitoringStartedAtMs: Long = 0L
 
     private var egressRunner: EgressRunner? = null
+    // Accessed on the service's main thread, including after preparation I/O.
+    private var egressStartJob: Job? = null
+    private var egressObserverJob: Job? = null
+    private var preparingCountry: String? = null
+    private val catalogLock = Any()
+    private var catalogJob: Deferred<List<VpnServer>>? = null
+    private var lastCatalogStartMs: Long? = null
     private var pool: PoolRepository? = null
 
     init {
@@ -135,6 +149,7 @@ class LocalVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                clearDesiredEgress()
                 stopVpn()
                 return START_NOT_STICKY
             }
@@ -190,6 +205,7 @@ class LocalVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        egressObserverJob?.cancel()
         stopVpn()
         super.onDestroy()
     }
@@ -198,6 +214,7 @@ class LocalVpnService : VpnService() {
         // Another VPN (possibly always-on) took over, or consent was
         // withdrawn. Report honestly; TrackingController owns the message.
         listener?.onRevoked()
+        clearDesiredEgress()
         stopVpn()
         super.onRevoke()
     }
@@ -306,8 +323,12 @@ class LocalVpnService : VpnService() {
     }
 
     private fun startEgress(country: String) {
-        VpnGeoIp.ensureInit(this)
+        if (egressStartJob?.isActive == true && preparingCountry == country) return
+        if (egressRunner?.isRunning == true && egressRunner?.currentCountry == country) return
+        cancelPendingEgressStart()
         val runner = ensureRunner()
+        if (runner.currentCountry != null) runner.stop()
+        preparingCountry = country
         _egressState.value = VpnSessionState.Connecting(
             countryCode = country,
             countryName = PoolRepository.countryNameEn(country),
@@ -317,25 +338,76 @@ class LocalVpnService : VpnService() {
             round = 0,
         )
         updateNotification()
-        scope.launch {
-            val initial = runCatching { ensurePool().refresh(force = false).servers }
-                .getOrDefault(emptyList())
-            if (engineEstablished) {
+        egressStartJob = scope.launch(Dispatchers.Main) {
+            val initial = withContext(Dispatchers.IO) {
+                // Try cached candidates first. An empty cache is refreshed
+                // and bounded by the failover engine.
+                runCatching {
+                    VpnGeoIp.ensureInit(this@LocalVpnService)
+                    ensurePool().loadCachedForEngine()
+                }.getOrDefault(emptyList())
+            }
+            // Both this check and Stop run on the main thread. A late result
+            // cannot reconnect a stopped tunnel or override a newer country.
+            if (engineEstablished && DesiredEgress.activeCountry(this@LocalVpnService) == country) {
                 runner.start(country, initial)
             }
         }
     }
 
+    private fun cancelPendingEgressStart() {
+        egressStartJob?.cancel()
+        egressStartJob = null
+        preparingCountry = null
+    }
+
     private fun stopEgress() {
-        val selected = DesiredEgress.selectedCountry(this)
-            ?.let { EgressSelection.Country(it) } ?: EgressSelection.Direct
-        DesiredEgress.save(this, selected, active = false)
+        cancelPendingEgressStart()
+        cancelCatalogRefresh()
+        clearDesiredEgress()
         egressRunner?.stop()
         _egressState.value = VpnSessionState.Idle
     }
 
+    private fun clearDesiredEgress() {
+        val selected = DesiredEgress.selectedCountry(this)
+            ?.let { EgressSelection.Country(it) } ?: EgressSelection.Direct
+        DesiredEgress.save(this, selected, active = false)
+    }
+
+    @Synchronized
     private fun ensurePool(): PoolRepository =
         pool ?: PoolRepository(this).also { pool = it }
+
+    private suspend fun refreshEgressCatalog(force: Boolean): List<VpnServer> {
+        val job = synchronized(catalogLock) {
+            val now = SystemClock.elapsedRealtime()
+            catalogJob?.takeIf { !it.isCompleted } ?: if (
+                lastCatalogStartMs?.let { now - it < CATALOG_MIN_INTERVAL_MS } == true
+            ) {
+                null
+            } else {
+                lastCatalogStartMs = now
+                // Service-owned and deduplicated: a short wait by the connection
+                // loop does not abort an in-progress provider/mirror refresh.
+                scope.async {
+                    withTimeoutOrNull(CATALOG_TOTAL_TIMEOUT_MS) {
+                        ensurePool().refreshForEngine(force)
+                    }.orEmpty()
+                }.also { catalogJob = it }
+            }
+        }
+        val result = job?.let { withTimeoutOrNull(CATALOG_WAIT_MS) { it.await() } }
+        return result?.takeIf { it.isNotEmpty() } ?: ensurePool().loadCachedForEngine()
+    }
+
+    private fun cancelCatalogRefresh() {
+        synchronized(catalogLock) {
+            catalogJob?.cancel()
+            catalogJob = null
+            lastCatalogStartMs = null
+        }
+    }
 
     private fun ensureRunner(): EgressRunner {
         egressRunner?.let { return it }
@@ -354,12 +426,13 @@ class LocalVpnService : VpnService() {
             ),
             scope = scope,
             baselineProvider = { verifier.observeDirect() },
-            refreshServers = { force -> ensurePool().refreshForEngine(force) },
+            refreshServers = ::refreshEgressCatalog,
             countryNameOf = { code -> PoolRepository.countryNameEn(code) },
         )
         egressRunner = runner
-        scope.launch {
+        egressObserverJob = scope.launch(Dispatchers.Main) {
             runner.state.collect { session ->
+                if (session is VpnSessionState.Idle && egressStartJob?.isActive == true) return@collect
                 _egressState.value = session
                 updateNotification()
             }
@@ -421,6 +494,11 @@ class LocalVpnService : VpnService() {
      */
     private fun restartTun() {
         if (!engineEstablished && tunInterface == null) return
+        cancelPendingEgressStart()
+        // A rebuilt native router must re-establish and verify its tunnel,
+        // rather than continuing to report a prior router as connected.
+        egressRunner?.stop()
+        _egressState.value = VpnSessionState.Idle
         val pfd = tunInterface
         tunInterface = null
         engineEstablished = false
@@ -436,6 +514,8 @@ class LocalVpnService : VpnService() {
     // -- Lifecycle -----------------------------------------------------------
 
     private fun stopVpn() {
+        cancelPendingEgressStart()
+        cancelCatalogRefresh()
         runCatching { egressRunner?.stop() }
         // Live island cancels with the service (v2.1.4).
         runCatching { com.appcontrol.pro.v2.platform.LiveIsland.onServiceStopped(this) }
@@ -783,6 +863,10 @@ class LocalVpnService : VpnService() {
     }
 
     companion object {
+        private const val CATALOG_WAIT_MS = 6_000L
+        private const val CATALOG_MIN_INTERVAL_MS = 20_000L
+        private const val CATALOG_TOTAL_TIMEOUT_MS = 60_000L
+
         const val ACTION_START = "com.appcontrol.pro.VPN_START"
         const val ACTION_STOP = "com.appcontrol.pro.VPN_STOP"
         const val ACTION_STOP_MONITORING = "com.appcontrol.pro.VPN_STOP_MONITORING"

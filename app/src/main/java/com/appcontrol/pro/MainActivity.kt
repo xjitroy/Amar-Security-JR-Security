@@ -130,6 +130,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleRouteRequest(intent: Intent?) {
+        if (intent?.action == com.appcontrol.pro.v2.engine.ScanService.ACTION_OPEN_PROGRESS) {
+            routeRequests.value = ROUTE_SCAN_PROGRESS
+            return
+        }
         // Danger Mode island/notification tap (Jit, 9 Dec
         // 2026): open the dashboard progress sheet/report.
         if (intent?.getBooleanExtra(
@@ -207,6 +211,10 @@ class MainActivity : ComponentActivity() {
 
     /** Smart Run notification actions (Uninstall fully / Undo). */
     private fun handleSmartRunDeepLink(intent: Intent?) {
+        if (intent?.hasExtra(
+                com.appcontrol.pro.v2.platform.RemovalActions.EXTRA_SMART_RUN_ACTION,
+            ) != true
+        ) return
         kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
         ).launch {
@@ -257,6 +265,9 @@ class MainActivity : ComponentActivity() {
             handleRouteRequest(intent)
             handleDangerDeepLink(intent)
         }
+        val reattachingToScan = intent?.action ==
+            com.appcontrol.pro.v2.engine.ScanService.ACTION_OPEN_PROGRESS ||
+            com.appcontrol.pro.v2.engine.ScanCoordinator.isActive()
         setContent {
             val settings by settingsViewModel.state.collectAsStateWithLifecycle()
             // v2.1.4: only the three fields the theme/context
@@ -268,7 +279,9 @@ class MainActivity : ComponentActivity() {
             val localizedContext = remember(language) {
                 createLocalizedContext(this, language)
             }
-            var showSplash by rememberSaveable { mutableStateOf(true) }
+            // In-flight scan re-entry should show the usable dashboard,
+            // not replay an overlay that consumes the first tap.
+            var showSplash by rememberSaveable { mutableStateOf(!reattachingToScan) }
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -343,6 +356,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_ROUTE: String = "open_route"
         const val ROUTE_PERMANENT_DELETE: String = "permanent_delete"
         const val ROUTE_TRACKING: String = "tracking"
+        const val ROUTE_SCAN_PROGRESS: String = "scan_progress"
         /** #12: island shield tap → Threats list. */
         const val EXTRA_OPEN_THREATS: String = "open_threats"
         const val ROUTE_THREATS: String = "threats"
@@ -380,6 +394,10 @@ private fun V2Root(
     var threatsRequestToken by rememberSaveable { mutableStateOf(0) }
     LaunchedEffect(requestedRoute) {
         when (requestedRoute) {
+            MainActivity.ROUTE_SCAN_PROGRESS -> {
+                route = V2Route.DASHBOARD
+                onRouteConsumed()
+            }
             MainActivity.ROUTE_PERMANENT_DELETE -> {
                 route = V2Route.PERMANENT_DELETE
                 onRouteConsumed()

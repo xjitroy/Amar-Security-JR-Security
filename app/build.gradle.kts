@@ -16,8 +16,8 @@ android {
         applicationId = "com.appcontrol.pro"
         minSdk = 30
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.1.9"
+        versionCode = 13
+        versionName = "2.1.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

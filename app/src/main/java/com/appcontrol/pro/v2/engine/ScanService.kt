@@ -15,6 +15,9 @@ import com.appcontrol.pro.MainActivity
 import com.appcontrol.pro.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -29,6 +32,7 @@ data class ScanNotificationContent(
     val percent: Int = 0,
     val currentAppLabel: String? = null,
     val resumed: Boolean = false,
+    val runId: Long = 0L,
 ) {
     companion object {
         fun from(state: ScanCoordinator.RunState.Running): ScanNotificationContent =
@@ -40,6 +44,7 @@ data class ScanNotificationContent(
                 percent = percentOf(state.checkedCount, state.totalCount),
                 currentAppLabel = state.currentAppLabel,
                 resumed = state.resumed,
+                runId = state.runId,
             )
 
         fun percentOf(checked: Int, total: Int): Int =
@@ -65,82 +70,138 @@ class ScanService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var collectorStarted = false
+    private var latestStartId = 0
+    private var recoveryJob: Job? = null
+    private var stopJob: Job? = null
+    private var pendingProgress: ScanNotificationContent? = null
+    private var progressJob: Job? = null
+    private var lastProgress: ScanNotificationContent? = null
+    private var lastUpdateMs = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_CANCEL -> {
-                ScanCoordinator.cancelCurrent()
+        latestStartId = startId
+        stopJob?.cancel()
+        stopJob = null
+
+        if (intent?.action == ACTION_CANCEL) {
+            val runId = intent.data?.lastPathSegment?.toLongOrNull()
+            if (runId != null) ScanCoordinator.cancelCurrent(expectedRunId = runId)
+            if (!collectorStarted) {
+                stopSelf(startId)
                 return START_NOT_STICKY
+            }
+            stopWhenCoordinatorInactive()
+            return START_STICKY
+        }
+
+        val failure = runCatching {
+            ensureChannel()
+            val current = ScanCoordinator.state.value as? ScanCoordinator.RunState.Running
+            startForegroundWithNotification(
+                current?.let { ScanNotificationContent.from(it) }
+                    ?: ScanNotificationContent(0, 0, 0, indeterminate = true),
+            )
+        }.exceptionOrNull()
+        if (failure != null) {
+            android.util.Log.e(TAG, "startForeground failed; scan continues in-process", failure)
+            // Do not leave a service started by startForegroundService alive
+            // but never promoted. Android may otherwise enforce its deadline
+            // with a fatal exception in the shared application process.
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        if (intent == null) {
+            // Restore on IO after foreground promotion. A sticky service
+            // restart must not schedule fresh work when no checkpoint is left.
+            recoveryJob = scope.launch {
+                withContext(Dispatchers.IO) { ScanCoordinator.resumeFromServiceRestart() }
+                stopWhenCoordinatorInactive()
             }
         }
 
-        ensureChannel()
-        runCatching {
-            startForegroundWithNotification(
-                ScanNotificationContent(0, 0, 0, indeterminate = true),
-            )
-        }.onFailure { error ->
-            android.util.Log.e(
-                TAG,
-                "startForeground failed; scan continues in-process",
-                error,
-            )
-        }
         if (!collectorStarted) {
             collectorStarted = true
             scope.launch {
                 ScanCoordinator.state.collect { state ->
                     when (state) {
-                        is ScanCoordinator.RunState.Running ->
-                            updateNotification(ScanNotificationContent.from(state))
+                        is ScanCoordinator.RunState.Running -> publishProgress(
+                            ScanNotificationContent.from(state),
+                        )
                         is ScanCoordinator.RunState.Done -> {
-                            // v2.1.8 Problem 4: exactly one
-                            // completion summary (Protected /
-                            // threats need attention), then the
-                            // progress shell goes away.
-                            runCatching {
-                                com.appcontrol.pro.v2.platform.SmartRunNotifications
-                                    .notifyScanComplete(this@ScanService, state.report)
+                            clearPendingProgress()
+                            if (claimCompletion(state.runId)) {
+                                runCatching {
+                                    com.appcontrol.pro.v2.platform.SmartRunNotifications
+                                        .notifyScanComplete(this@ScanService, state.report)
+                                }
                             }
                             stopWhenCoordinatorInactive()
                         }
-                        is ScanCoordinator.RunState.Failed ->
+                        is ScanCoordinator.RunState.Failed,
+                        ScanCoordinator.RunState.Idle -> {
+                            clearPendingProgress()
                             stopWhenCoordinatorInactive()
-                        ScanCoordinator.RunState.Idle -> Unit
+                        }
                     }
                 }
             }
         }
-        // v2.1.8: a null intent means the system restarted
-        // this shell after killing the process mid-scan.
-        // Re-requesting a scan resumes the interrupted run
-        // from its checkpoint (24 h window); with no
-        // checkpoint the automatic gate suppresses it.
-        if (intent == null) {
-            ScanCoordinator.requestScan(ScanCoordinator.Trigger.APP_OPEN)
+
+        // Collectors only receive changes. A repeated start may see the
+        // same terminal state and still needs to release its new start id.
+        if (ScanCoordinator.state.value !is ScanCoordinator.RunState.Running) {
+            stopWhenCoordinatorInactive()
         }
         return START_STICKY
     }
 
-    /**
-     * Terminal state reached: a queued follow-up may still be
-     * draining inside the coordinator, so wait for full inactivity
-     * before dropping the foreground shell. (The pre-v2.1.2 shell
-     * stopped on the stale Done replayed by StateFlow and killed
-     * itself before the new scan's first progress emission.)
-     */
     private fun stopWhenCoordinatorInactive() {
-        scope.launch {
-            // Event-driven (Worker M): joins the scan job
-            // instead of waking every 200 ms to poll isActive.
+        if (stopJob?.isActive == true) return
+        val startId = latestStartId
+        stopJob = scope.launch {
+            recoveryJob?.join()
             ScanCoordinator.awaitInactive()
-            if (!ScanCoordinator.isActive()) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+            if (latestStartId == startId && !ScanCoordinator.isActive()) {
+                // Never remove the notification if Android already has a
+                // newer start queued for a fresh run.
+                if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
             }
         }
+    }
+
+    private fun publishProgress(content: ScanNotificationContent) {
+        val elapsed = android.os.SystemClock.elapsedRealtime() - lastUpdateMs
+        val previous = lastProgress
+        if (previous == null || previous.runId != content.runId ||
+            previous.indeterminate != content.indeterminate ||
+            previous.threatsFound != content.threatsFound ||
+            elapsed >= PROGRESS_UPDATE_MS ||
+            (!content.indeterminate && content.checkedCount >= content.totalCount)
+        ) {
+            clearPendingProgress()
+            updateNotification(content)
+        } else {
+            // Per-app emissions arrive in bursts. Coalesce UI-thread Binder
+            // calls while keeping a trailing update and immediate new threats.
+            pendingProgress = content
+            if (progressJob?.isActive != true) {
+                progressJob = scope.launch {
+                    delay((PROGRESS_UPDATE_MS - elapsed).coerceAtLeast(1))
+                    val latest = pendingProgress
+                    pendingProgress = null
+                    if (latest != null) updateNotification(latest)
+                }
+            }
+        }
+    }
+
+    private fun clearPendingProgress() {
+        progressJob?.cancel()
+        progressJob = null
+        pendingProgress = null
     }
 
     override fun onDestroy() {
@@ -158,6 +219,8 @@ class ScanService : Service() {
     }
 
     private fun updateNotification(content: ScanNotificationContent) {
+        lastProgress = content
+        lastUpdateMs = android.os.SystemClock.elapsedRealtime()
         runCatching {
             getSystemService(NotificationManager::class.java)
                 ?.notify(NOTIF_ID, buildNotification(content))
@@ -167,28 +230,16 @@ class ScanService : Service() {
     private fun ensureChannel() = ensureChannel(this)
 
     private fun buildNotification(content: ScanNotificationContent): Notification {
-        // v2.1.8 (Jit, 22:17 IST): SINGLE_TOP (with the
-        // manifest singleTop launchMode) makes a notification
-        // tap deliver onNewIntent to the SAME MainActivity.
-        // CLEAR_TOP alone under the old standard launchMode
-        // destroyed and recreated the activity on every tap —
-        // ViewModels cleared and the running scan looked
-        // stopped/restarted. A tap must only open the app;
-        // the explicit Cancel action below stays the only
-        // stop path.
-        val openIntent = PendingIntent.getActivity(
+        val openIntent = progressOpenIntent(this)
+        val cancelIntent = if (content.runId > 0) PendingIntent.getService(
             this,
-            0,
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val cancelIntent = PendingIntent.getService(
-            this,
-            1,
-            Intent(this, ScanService::class.java).setAction(ACTION_CANCEL),
+            CANCEL_REQUEST_CODE,
+            Intent(this, ScanService::class.java)
+                .setAction(ACTION_CANCEL)
+                // Unlike an extra, data is part of PendingIntent identity.
+                .setData(android.net.Uri.parse("amar-scan://cancel/${content.runId}")),
             PendingIntent.FLAG_IMMUTABLE,
-        )
+        ) else null
         val text = buildString {
             if (content.indeterminate) {
                 append(getString(R.string.v211_scan_notif_starting))
@@ -231,7 +282,9 @@ class ScanService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
-            .addAction(0, getString(R.string.v211_scan_cancel), cancelIntent)
+        if (cancelIntent != null) {
+            builder.addAction(0, getString(R.string.v211_scan_cancel), cancelIntent)
+        }
         if (content.indeterminate) {
             builder.setProgress(0, 0, true)
         } else {
@@ -243,6 +296,19 @@ class ScanService : Service() {
     companion object {
         const val ACTION_START = "com.appcontrol.pro.SCAN_START"
         const val ACTION_CANCEL = "com.appcontrol.pro.SCAN_CANCEL"
+        const val ACTION_OPEN_PROGRESS = "com.appcontrol.pro.SCAN_OPEN_PROGRESS"
+        private const val OPEN_REQUEST_CODE = 4301
+        private const val CANCEL_REQUEST_CODE = 4302
+        private const val PROGRESS_UPDATE_MS = 250L
+        // Android may recreate the foreground shell while the process-wide
+        // StateFlow still replays Done. Post each completion at most once.
+        private var completedRunId = 0L
+
+        private fun claimCompletion(runId: Long): Boolean {
+            if (runId <= completedRunId) return false
+            completedRunId = runId
+            return true
+        }
         const val EXTRA_TRIGGER = "scan_trigger"
         const val EXTRA_RUN_ID = "scan_run_id"
         private const val CHANNEL_ID = "acp_scan_progress"
@@ -265,6 +331,21 @@ class ScanService : Service() {
                 ),
             )
         }
+
+        internal fun progressOpenIntent(context: Context): PendingIntent =
+            // Intent extras don't participate in PendingIntent identity.
+            // The separate action and code keep VPN progress taps isolated.
+            PendingIntent.getActivity(
+                context,
+                OPEN_REQUEST_CODE,
+                Intent(context, MainActivity::class.java)
+                    .setAction(ACTION_OPEN_PROGRESS)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    ),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
 
         fun start(context: Context, trigger: ScanCoordinator.Trigger, runId: Long = 0L) {
             val intent = Intent(context, ScanService::class.java)

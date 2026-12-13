@@ -1,77 +1,75 @@
 package com.appcontrol.pro.v2.vpnmode
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
-import java.net.URL
+import java.net.URI
+import javax.net.ssl.HttpsURLConnection
 
 /**
- * Exit-IP observation THROUGH the tunnel: IP-echo HTTPS requests go
- * via the tunnel's local SOCKS5 proxy (netstack → encrypted tunnel →
- * server), so a response proves tunnel traffic and the bundled
- * offline GeoIP table then confirms the exit country. Amar's own
- * package bypasses the inspection TUN, which is exactly why
- * verification must use the SOCKS path instead of a plain request.
- *
- * [observeDirect] (no proxy) provides the pre-connect baseline IP.
+ * Fresh HTTPS echo THROUGH the active encrypted tunnel's SOCKS5 listener.
+ * Amar's package bypasses its own Android inspection TUN: a direct echo is
+ * only an optional pre-connect comparison, never evidence of tunnel traffic.
  */
 class SocksIpVerifier(
     private val geoCountryOf: (String) -> String?,
     private val socksPortOf: () -> Int = { TunnelNative.nativeSocksPort() },
     private val endpoints: List<String> = HttpIpVerifier.DEFAULT_ENDPOINTS,
-    private val rounds: Int = 3,
-    private val perRequestTimeoutMs: Int = 6_000,
+    private val perRequestTimeoutMs: Int = 2_000,
 ) : IpVerifierPort {
 
     override suspend fun observe(): IpObservation {
-        val port = socksPortOf()
-        if (port <= 0) return IpObservation(null, null)
-        val ip = fetchPublicIp(proxyPort = port)
+        val port = socksPortOf().takeIf { it in 1..65535 } ?: return IpObservation(null, null)
+        val ip = fetchPublicIp(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)))
+        if (socksPortOf() != port) return IpObservation(null, null)
         return IpObservation(ip = ip, geoCountry = ip?.let { geoCountryOf(it) })
     }
 
-    /** Public IP on the direct connection (pre-connect baseline). */
-    suspend fun observeDirect(): String? = fetchPublicIp(proxyPort = null)
+    /** Best-effort comparison; a slow echo must not block starting a tunnel. */
+    suspend fun observeDirect(): String? =
+        endpoints.firstOrNull()?.let { fetchWithBudget(it, Proxy.NO_PROXY, 1_000L) }
 
-    private suspend fun fetchPublicIp(proxyPort: Int?): String? {
-        repeat(rounds) { round ->
-            for (endpoint in endpoints) {
-                val ip = fetchOnce(endpoint, proxyPort)
-                if (ip != null) return ip
-            }
-            if (round < rounds - 1) delay(1_500L)
+    private suspend fun fetchPublicIp(proxy: Proxy): String? {
+        for (endpoint in endpoints) {
+            val ip = fetchWithBudget(endpoint, proxy, perRequestTimeoutMs.toLong())
+            if (ip != null) return ip
         }
         return null
     }
 
-    private suspend fun fetchOnce(endpoint: String, proxyPort: Int?): String? =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val url = URL(endpoint)
-                val conn = if (proxyPort != null) {
-                    val proxy = Proxy(
-                        Proxy.Type.SOCKS,
-                        InetSocketAddress("127.0.0.1", proxyPort),
-                    )
-                    url.openConnection(proxy) as HttpURLConnection
-                } else {
-                    url.openConnection() as HttpURLConnection
-                }
-                conn.connectTimeout = perRequestTimeoutMs
-                conn.readTimeout = perRequestTimeoutMs
+    private suspend fun fetchWithBudget(endpoint: String, proxy: Proxy, budgetMs: Long): String? =
+        withTimeoutOrNull(budgetMs) {
+            cancellableNetworkIo { cleanup ->
+                // Explicit proxy (no direct fallback), platform trust and
+                // hostname validation, no URL redirects or connection reuse.
+                val conn = URI.create(endpoint).toURL().openConnection(proxy) as? HttpsURLConnection
+                    ?: return@cancellableNetworkIo null
+                if (!cleanup { conn.disconnect() }) return@cancellableNetworkIo null
+                conn.connectTimeout = budgetMs.toInt()
+                conn.readTimeout = budgetMs.toInt()
+                conn.instanceFollowRedirects = false
                 conn.requestMethod = "GET"
                 conn.setRequestProperty("User-Agent", "AmarSecurity/2.1")
+                conn.setRequestProperty("Connection", "close")
                 conn.useCaches = false
-                try {
-                    if (conn.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    IpVerification.parseEchoResponse(body)
-                } finally {
-                    conn.disconnect()
+                if (conn.responseCode != HttpURLConnection.HTTP_OK) return@cancellableNetworkIo null
+                conn.inputStream.bufferedReader().use { reader ->
+                    val buffer = CharArray(MAX_ECHO_CHARS + 1)
+                    var length = 0
+                    while (length < buffer.size) {
+                        val count = reader.read(buffer, length, buffer.size - length)
+                        if (count < 0) break
+                        length += count
+                    }
+                    if (length > MAX_ECHO_CHARS) null
+                    else IpVerification.parseEchoResponse(String(buffer, 0, length))
+                        ?.takeIf(IpVerification::isPublicExitLiteral)
                 }
-            }.getOrNull()
+            }
         }
+
+    private companion object {
+        const val MAX_ECHO_CHARS = 512
+    }
 }

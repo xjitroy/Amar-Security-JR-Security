@@ -1,5 +1,6 @@
 package com.appcontrol.pro.v2.vpnmode
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -41,14 +42,20 @@ object ProbeRanking {
      * (still tried eventually — a failed probe is not proof of death,
      * and country lock forbids giving up).
      */
+    const val PREFERRED_LATENCY_MS = 500
+
+    fun isPreferredPing(pingMs: Int?): Boolean = pingMs != null && pingMs in 1 until PREFERRED_LATENCY_MS
+
     fun order(
         ready: List<VpnServer>,
         results: Map<String, ProbeResult>,
         scoreWithPing: (VpnServer, Int?) -> Double,
     ): List<VpnServer> {
-        val reachable = ready.filter { results[it.id]?.reachable == true }
+        val reachable = ready.filter { results[it.id]?.let { result ->
+            result.reachable && (result.latencyMs ?: 0) > 0
+        } == true }
         val unreachable = ready.filter { results[it.id]?.reachable == false }
-        val unprobed = ready.filter { it.id !in results }
+        val unprobed = ready.filter { it !in reachable && it !in unreachable }
         // Best-ping selection (Jit, 8 Dec 00:40): lowest measured
         // ping wins. Among close pings (within 10 ms or 15% of the
         // best), the quality score decides — it carries handshake
@@ -61,13 +68,22 @@ object ProbeRanking {
             reachable.sortedWith(
                 compareBy<VpnServer> {
                     val latency = results[it.id]?.latencyMs ?: Int.MAX_VALUE
+                    if (isPreferredPing(latency)) 0 else 1
+                }.thenBy {
+                    val latency = results[it.id]?.latencyMs ?: Int.MAX_VALUE
                     if (latency <= closeThreshold) 0 else 1
                 }.thenByDescending { scoreWithPing(it, results[it.id]?.latencyMs) }
                     .thenBy { results[it.id]?.latencyMs ?: Int.MAX_VALUE }
                     .thenBy { ready.indexOf(it) },
             )
         }
-        return reachableSorted + unprobed + unreachable
+        val (preferredMeasured, otherMeasured) = reachableSorted.partition {
+            isPreferredPing(results[it.id]?.latencyMs)
+        }
+        val (preferredAdvertised, otherUnprobed) = unprobed.partition {
+            isPreferredPing(it.pingMs)
+        }
+        return preferredMeasured + preferredAdvertised + otherMeasured + otherUnprobed + unreachable
     }
 
     /** Probe [candidates] in parallel with bounded concurrency. */
@@ -82,12 +98,18 @@ object ProbeRanking {
             async {
                 semaphore.withPermit {
                     val result = withTimeoutOrNull(timeoutMs) {
-                        runCatching { prober.probe(server) }.getOrNull()
+                        try {
+                            prober.probe(server)
+                        } catch (err: CancellationException) {
+                            throw err
+                        } catch (_: Exception) {
+                            ProbeResult(server.id, reachable = false, latencyMs = null)
+                        }
                     }
-                    server.id to (result ?: ProbeResult(server.id, reachable = false, latencyMs = null))
+                    server.id to result
                 }
             }
-        }.awaitAll().toMap()
+        }.awaitAll().mapNotNull { (id, result) -> result?.let { id to it } }.toMap()
     }
 }
 
